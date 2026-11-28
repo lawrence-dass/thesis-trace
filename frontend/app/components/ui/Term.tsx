@@ -40,7 +40,7 @@ import { TERM_DEFINITIONS, type TermId } from "./termDefinitions";
  *  pushed out by the length of that label's definition. `w-0` contributes nothing to
  *  the container's size; `min-w-full` then fills whatever width the container gets.
  *  Applied only while collapsed, so an open definition still sizes itself. */
-export const COLLAPSED_WIDTH = "w-0 min-w-full";
+const COLLAPSED_WIDTH = "w-0 min-w-full";
 
 export function Term({ id, children }: { id: TermId; children: React.ReactNode }) {
   const [expanded, setExpanded] = useState(false);

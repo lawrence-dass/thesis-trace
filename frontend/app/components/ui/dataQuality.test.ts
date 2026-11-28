@@ -40,6 +40,27 @@ describe("exactValue (AC 4)", () => {
     expect(exactValue("12345678901234567.125000")).toBe("12,345,678,901,234,567.125");
     expect(exactValue("not a number")).toBe("not a number");
   });
+
+  it.each([
+    [1e-21, "1e-21"],
+    [2e-21, "2e-21"],
+    [-1e-21, "-1e-21"],
+    [1.1e-20, "1.1e-20"],
+    [-0, "-0"],
+  ])("preserves the numeric representation of %s without rounding", (value, expected) => {
+    expect(exactValue(value)).toBe(expected);
+  });
+
+  it.each([
+    ["-12345678901234567.125000", "-12,345,678,901,234,567.125"],
+    ["+1234567.125000", "+1,234,567.125"],
+    ["0.000000000000000000001", "0.000000000000000000001"],
+    ["1.234567890123456789e-30", "1.234567890123456789e-30"],
+    ["+1.234567890123456789E+30", "+1.234567890123456789E+30"],
+    ["", ""],
+  ])("formats or preserves the decimal text %s without parsing it", (value, expected) => {
+    expect(exactValue(value)).toBe(expected);
+  });
 });
 
 describe("describeIssue (AC 3, 6)", () => {
@@ -59,6 +80,27 @@ describe("describeIssue (AC 3, 6)", () => {
     expect(d.values).toEqual(["Company Facts 0.000006", "Inline XBRL 0.00000625"]);
     expect(d.resolution).toMatch(/Company Facts wins/);
     expect(d.sortYear).toBe(2023);
+  });
+
+  it("keeps each Company Facts candidate separate in the ingestion writer's array shape", () => {
+    const d = describeIssue({
+      ...otexParValue,
+      detail: { ...otexParValue.detail, company_facts_value: [100, 200], inline_xbrl_value: 300 },
+    });
+    expect(d.values).toEqual(["Company Facts 100", "Company Facts 200", "Inline XBRL 300"]);
+  });
+
+  it.each(["current_assets", "current_liabilities"])("names both stored operands for the %s identity check", (concept) => {
+    const d = describeIssue({
+      issue_type: `identity_violation:${concept}_gt_total_assets`,
+      status: "needs_review",
+      raised_by: "validation",
+      detail: { fiscal_year: 2025, [concept]: "14532000000.000000", total_assets: "14531000000.000000" },
+    });
+    expect(d.when).toBe("FY2025");
+    expect(d.concept).toBe(`${concept} / total_assets`);
+    expect(d.values).toEqual([`${concept} 14,532,000,000`, "total_assets 14,531,000,000"]);
+    expect(d.label).toBe("Accounting identity check");
   });
 
   it("an unmapped member names the concept and the member as filed", () => {
@@ -95,5 +137,17 @@ describe("describeIssues (AC 5)", () => {
     });
     const out = describeIssues([mk(2008, "a"), mk(null, "z"), mk(2024, "b"), mk(2008, "c"), otexParValue]);
     expect(out.map((d) => d.concept)).toEqual(["b", "dei:EntityListingParValuePerShare", "a", "c", "z"]);
+  });
+
+  it("keeps equal-year fiscal and period issues, and multiple year-less issues, in input order", () => {
+    const unknown = (name: string) => ({ issue_type: name, status: "needs_review", raised_by: "new_writer" });
+    const fiscal = { ...aaplEquity2007, detail: { ...aaplEquity2007.detail, fiscal_year: 2023 } };
+    const input = [unknown("first"), otexParValue, fiscal, unknown("second")];
+    const original = [...input];
+    const out = describeIssues(input);
+    expect(out.map((d) => d.concept ?? d.label)).toEqual([
+      "dei:EntityListingParValuePerShare", "stockholders_equity", "first", "second",
+    ]);
+    expect(input).toEqual(original);
   });
 });

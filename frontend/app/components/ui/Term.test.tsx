@@ -6,7 +6,8 @@
 // aria-expanded — which a pure-function test cannot verify.
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { COLLAPSED_WIDTH, Term } from "./Term";
+import { Term } from "./Term";
+import { Badge } from "./Badge";
 
 afterEach(cleanup);
 
@@ -47,19 +48,25 @@ describe("Term", () => {
     expect(document.getElementById(definitionId!)).not.toBeNull();
   });
 
-  it("a collapsed definition claims no width; an open one sizes itself (Ops 8)", () => {
-    // jsdom does no layout, so this pins the class contract; the row it fixes was
-    // verified by rendering the reverse DCF card in a browser.
-    render(<Term id="discount-rate">Discount rate</Term>);
+  it.each(["flex", "badge", "prose"])("applies the width constraint only while collapsed inside %s (Ops 8)", (context) => {
+    // jsdom does no layout. The expected classes are independent of production
+    // constants: replacing w-0 with w-full must fail this contract check.
+    const term = <Term id="discount-rate">Discount rate</Term>;
+    render(context === "flex" ? <div className="flex">{term}</div>
+      : context === "badge" ? <Badge>{term}</Badge>
+      : <p>The assumption is the {term}</p>);
     const button = screen.getByRole("button", { name: "Discount rate" });
     const definition = document.getElementById(button.getAttribute("aria-controls")!)!;
-    for (const cls of COLLAPSED_WIDTH.split(" ")) {
+    for (const cls of ["w-0", "min-w-full", "grid-rows-[0fr]"]) {
       expect(definition.classList.contains(cls)).toBe(true);
     }
     fireEvent.click(button);
-    for (const cls of COLLAPSED_WIDTH.split(" ")) {
+    for (const cls of ["w-0", "min-w-full", "grid-rows-[0fr]"]) {
       expect(definition.classList.contains(cls)).toBe(false);
     }
+    expect(definition.classList.contains("grid-rows-[1fr]")).toBe(true);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(definition.getAttribute("aria-hidden")).toBe("false");
   });
 
   it("the expand transition is gated behind motion-safe:, never applied unconditionally", () => {

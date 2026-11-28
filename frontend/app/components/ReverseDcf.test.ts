@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   OPERAND_LABEL_KEYS,
+  ReverseDcfCard,
   bandGeometry,
   formatRate,
   hasNoFigure,
@@ -9,6 +12,7 @@ import {
   labelFor,
   priceBasis,
   showsCaveats,
+  type ReverseDcf,
 } from "./ReverseDcf";
 
 describe("priceBasis (Ops 8)", () => {
@@ -31,6 +35,28 @@ describe("priceBasis (Ops 8)", () => {
     expect(priceBasis({ operands: undefined })).toBeNull();
     expect(priceBasis({ operands: [op({ observed_on: null })] })).toBeNull();
     expect(priceBasis({ operands: [op({ name: "market_cap" })] })).toBeNull();
+    expect(priceBasis({ operands: [op({ value: null })] })).toBeNull();
+    expect(priceBasis({ operands: [op({ value: undefined })] })).toBeNull();
+    expect(priceBasis({ operands: [op({ observed_on: "" })] })).toBeNull();
+  });
+
+  it("keeps an actual zero price distinct from a missing price", () => {
+    expect(priceBasis({ operands: [op({ value: 0 })] })).toEqual({ price: "0.00", unit: "USD", date: "2026-09-25" });
+  });
+
+  it("renders a backdated card's stored date verbatim (BCE's FY2023 shape), without timezone conversion", () => {
+    const dcf: ReverseDcf = {
+      fiscal_year: 2023, implied_growth: null, insufficient_data: true, reason: "missing_inputs",
+      range_low: null, range_high: null, resolved_cells: 0, total_cells: 35,
+      discount_rate: 0.1, terminal_growth: 0.025, horizon_years: 5,
+      historical_revenue_cagr: null, historical_from_fiscal_year: null, historical_to_fiscal_year: null,
+      attribution: "Stored attribution.", spec_version: "reverse_dcf_v1",
+      operands: [op({ value: 25.01, unit: "CAD", observed_on: "2023-12-29" })],
+    };
+    const html = renderToStaticMarkup(createElement(ReverseDcfCard, { dcf }));
+    expect(html.replace(/<[^>]*>/g, "")).toContain("FY2023 · price 25.01 CAD on 2023-12-29");
+    expect(html).toContain("Stored attribution.");
+    expect(html).not.toContain("today&#x27;s price");
   });
 });
 

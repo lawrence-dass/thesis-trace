@@ -1,4 +1,4 @@
-// What today's price implies about growth (Epic 6, Story 6.6).
+// What the stored market price implies about growth (Epic 6, Story 6.6).
 //
 // Presentation only — every figure here is computed by the backend solver and
 // read verbatim (AD-8). Nothing on this card is derived in the browser except

@@ -6295,6 +6295,12 @@ data_quality_warnings_hide_year_and_concept:
     MSFT's par values (0.000006 vs 0.00000625) as "0" vs "0". Rendered on the
     dev store: AAPL's 17 are all FY2007-FY2008 (the verified 10-K/A
     restatement), MSFT's 7 ingestion conflicts are par value only.
+    PR review fixes (2026-11-28): multiple Company Facts candidates render
+    separately; the two validation identity checks expose their stored operands.
+    Decimal strings are never parsed into numbers. Existing source-conflict JSON
+    numbers retain their round-trip representation without additional rounding,
+    including tiny values and negative zero. Rendered warning tests cover the
+    actual page component and preserve explicit text boundaries for accessibility.
   found: 2026-11-24
   found_by: Codex review of PR #163 (AAPL's page)
   finding: >

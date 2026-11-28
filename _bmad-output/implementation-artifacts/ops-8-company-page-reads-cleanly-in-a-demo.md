@@ -73,3 +73,31 @@ behaviour and is out of this story's AC 1, which is about the collapsed state.
 
 Seen while rendering, not caused or changed here: OTEX's Beneish resolves only
 FY2011-FY2019, already recorded (depreciation tag covers FY2008-2019 only).
+
+## PR review fixes — 2026-11-28
+
+- AC 3-4: ingestion can store several Company Facts candidates, not just one.
+  Each now renders separately with its source; `[100, 200]` cannot read as
+  the single figure `100,200`. The two existing validation identity checks now
+  show both concept names and their stored values as well.
+- AC 4: decimal strings still use text operations only, including signed and
+  fractional values. Scientific notation is preserved verbatim. Legacy JSON
+  numbers use their round-trip string rather than a 20-fractional-digit formatter:
+  `1e-21` and `2e-21` remain distinct, and negative zero keeps its sign. This adds
+  no rounding and cannot recover precision already lost upstream of the API.
+- AC 1: the Term test now asserts its expected classes independently of the
+  implementation, in flex, Badge and prose parents. Replacing the width rule with
+  `w-full` fails all three cases. The working width rule and expanded state are
+  unchanged.
+- The page uses a separately testable warning component. Its rendered tests pin
+  the large-figure and par-value conflicts, source arrays, identity operands,
+  unknown-shape fallback and explicit word boundaries in accessible text.
+- AC 2 and 5: added missing-price, zero-price and backdated-card date checks, plus
+  equal-year fiscal/period ordering and multiple year-less warnings. The correct
+  stored-date and stable-sort implementations are unchanged.
+- Verification: 171 frontend tests pass; TypeScript and ESLint pass. Backend
+  `make test`: 717 pass (the existing pending-fixture warning remains). Checked
+  the rendered local AAPL report (one-row assumptions, price/date and 17 exact
+  warnings) and MSFT report (8 warnings, light theme, distinct par values).
+- The frozen `reverse_dcf_v1` attribution remains deliberately deferred to v2.
+  Story status remains `review`; no sprint-status change.
