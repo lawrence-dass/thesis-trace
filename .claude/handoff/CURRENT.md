@@ -1,45 +1,61 @@
-# Handover — 2026-11-25 07:58 MST | Claude Code (Opus 5.5)
+# Handover — 2026-11-29 19:11 | Claude Code (Opus 5.5)
 
 ## Mode
-General handover — Ops 6a/6b merged and live; Ops 7 (#167) open for review.
+Task complete
 
 ## Focus
-- **Task**: Ops 7, pipeline watchdog (PR #167, branch `claude/pipeline-watchdog-2026-11-25`)
-- **Branch**: work in `.worktrees/pipeline-watchdog`; main checkout is stale at `7408041`
-- **State**: complete-pending-review (Codex round 1 addressed, 730 tests pass)
-- **Progress**: 4 new filers live (AAPL, MSFT, NVDA, KO); all 13 filers on new explanation wording
+- **Task**: Ops 9: the price card reads for anyone (reverse DCF card → mockup D)
+- **Branch**: none active. #168 merged as 1f99209; #169 merged as 2886dd0
+- **State**: complete; post-merge Codex review prompt handed to Lawrence, not yet run
+- **Progress**: 17/17 ACs met, every live-data DoD step done, incl. the live data.sec.gov check
 
 ## Resume Point
-1. Lawrence merges #167, then trigger the watchdog once by hand (Actions > Pipeline watchdog > Run workflow) and confirm it passes in Actions with `github.token`. Tick the story's last box in `ops-7-a-missed-nightly-run-is-noticed.md`.
-2. Confirm the first scheduled `pipeline.yml` run fires at 10:23 UTC on 2026-11-26 (`gh run list --workflow pipeline.yml`). If not, the watchdog alerts at 16:17.
-3. Main checkout: discard the stale uncommitted `CURRENT.md` and the untracked `archive/2026-11-24-10-07.md`, then `git pull`.
+1. If Lawrence brings back Codex's findings on Ops 9: the fixes go on a NEW branch
+   (claude/ops-9-review-fixes-<date>) cut from origin/main. A fix that changes a stored
+   figure needs reverse_dcf_v3; v2 is already stamped on stored rows.
+2. Otherwise, the production deploy is Lawrence's to run, in order: Render Manual Deploy
+   (backend) → `alembic upgrade head` → `make reverse-dcf`. Until then production's card
+   is blank.
 
 ## Uncommitted Files
-- Main checkout: stale `.claude/handoff/CURRENT.md` (Nov 24), `archive/2026-11-24-10-07.md`, `.claude/settings.local.json.bak-2026-10-08`. Superseded by this handover.
+- Main checkout: only `.claude/settings.local.json.bak-2026-10-08` (from Oct 8; never
+  commit it). The earlier uncommitted handovers landed through the handover PR.
 
 ## What Happened This Session
-- Famous-filer trial was already done by a parallel session (#163, #164); NKE not added (Altman insufficient).
-- #165 Ops 6a: `/explanation` never calls the LLM (was ~80 Claude calls per public request; key set on Render).
-- #166 Ops 6b: explanation sentence uses the headline's score format and plain-language signal names (`frontend/app/lib/signalLabels.json`, shared vectors `scoreFormat.vectors.json`).
-- `pipeline.yml`'s schedule had never fired. Ran it by hand 13:37 UTC: 13/13 OK. Ran `dismiss_stale_sga_issues.py --apply` on prod (1 row: SHOP FY2022).
-- `make api`/`make web` take `API_PORT`/`WEB_PORT`.
+- Merged #168 (Ops 8) after checking Codex's fixes and test-merging with `git merge-tree`.
+- Built Ops 9 (story file, then implementation) in .worktrees/ops-9 → PR #169, merged:
+  - reverse_dcf_v2 spec; 8 columns (migration 9c993b00d588); `make reverse-dcf`;
+  - display_name on the overview; the card rebuilt to mockup D; CCJ golden entry.
+- Rendering found and fixed 5 defects: registry name in the sentence, "Campbell's'",
+  ×1.0 for −0.9%/yr, "×01 = no growth", grid 1px too wide at 360px.
+- Live check: 24/24 filer-years of revenue match data.sec.gov (AAPL, CP, SU, BCE).
+- Stopped all servers on 3000-3003 and 8001-8003; removed the sga-mapping,
+  demo-polish, pipeline-watchdog and ops-9 worktrees.
 
 ## Decisions Made
-- LLM polishing parked (`explanation_llm_polish_parked`); readability fixed deterministically.
-- Watchdog measures from `startedAt`, not `updatedAt`; alerts via GitHub's failed-workflow email; no new service.
-- Deferred: `score_display_has_two_formatters`, `explanation_components_read_as_signals_met`, `breakdown_rows_show_internal_keys`.
+- No AI attribution in commits or PR bodies (standing).
+- The SU card keeps its accordion with the inputs only (AC 13 amended in the story).
+- Each card sizes its own bar axis (×6 by default, wider only when a value would clip:
+  NVDA ×15).
+- Dev DB: the Ops 9 columns were added by direct ALTER; the alembic stamp was left at
+  13.5b's c4e8b1d93f27.
 
 ## Context Needed
-- Render auto-deploy is OFF: Manual Deploy after backend merges.
-- After a backend deploy, live pages can show new figures in old wording for up to 1h (data cache); not a defect.
-- `.worktrees/sga-mapping` (Ops 5, merged) and `.worktrees/13-5b` belong to other sessions.
+- #159 (13.5b, another session) must set down_revision = "9c993b00d588" before it
+  merges, or alembic has two heads. Recorded in engineering-findings.yaml
+  (migration_parent_shared_by_ops_9_and_13_5b).
+- Deferred finding reverse_dcf_methodology_page_does_not_render_rationales is a
+  ready-made next story.
+- Still awaiting Lawrence: `dismiss_stale_sga_issues.py --apply` on PRODUCTION (#164).
+- Pull main before any work: `git -C ~/Documents/projects/ThesisTrace pull origin main`.
 
 ## Next Action
-After #167 merges: `gh workflow run pipeline-watchdog.yml -R lawrence-dass/thesis-trace`, then start `score_display_has_two_formatters` (backend sends formatted score on the overview).
+`git -C ~/Documents/projects/ThesisTrace pull origin main`, then ask Lawrence for the
+Codex result, or suggest the methodology-rationale story as the next one.
 
 ## References
-- `_bmad-output/implementation-artifacts/ops-7-a-missed-nightly-run-is-noticed.md`
-- `_bmad-output/implementation-artifacts/engineering-findings.yaml` (the three deferred findings above)
+- _bmad-output/implementation-artifacts/ops-9-the-price-card-reads-for-anyone.md
+- _bmad-output/implementation-artifacts/engineering-findings.yaml (ops_9_price_card_live_verification)
 
 ---
-*Generated by /session-end — 2026-11-25 07:58*
+*Generated by /session-end — 2026-11-29 19:11*
