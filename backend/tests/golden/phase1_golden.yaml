@@ -472,6 +472,20 @@ companies:
           market_cap: 32189182884.592892
           enterprise_value: 32870010884.592892
         implied_growth: 0.348184273
+        # Ops 9 (reverse_dcf_v2 `comparison`): the recent window, FY2019 -> FY2024.
+        # CCJ is the subject because its fixture carries FY2016-FY2025, so the window
+        # is a genuine SUBSET of its history; the trimmed us-gaap fixtures hold 3-4
+        # years, where the recent figure would merely restate the long-run one
+        # (DoD 6, checked 2026-11-29). Hand-read from the fixture: ifrs-full:Revenue,
+        # CAD, one value per year and both filings carrying each year agree.
+        # cagr = (3135772000 / 1862925000) ^ (1/5) - 1, plain Decimal arithmetic.
+        recent_revenue:
+          from_fiscal_year: 2019
+          to_fiscal_year: 2024
+          revenue_from: 1862925000
+          revenue_to: 3135772000
+          cagr: 0.1097619274
+          multiple: 1.6832518754
 
   - ticker: BCE
     status: active
