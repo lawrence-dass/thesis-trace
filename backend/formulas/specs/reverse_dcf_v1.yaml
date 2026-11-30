@@ -149,7 +149,7 @@ assumptions:
     default: "0.10"
     default_origin: convention_not_computed
     rationale: >
-      The discount rate — how much less a future pound is worth than one today — is
+      The discount rate — how much less a future dollar is worth than one today — is
       set by you, not calculated by ThesisTrace. It starts at 10%, which is a round
       convention rather than a figure derived from this company. It is the single
       most powerful assumption here, and small changes to it move the answer a lot,
@@ -219,7 +219,7 @@ sensitivity_grid:
     render: shown_with_reason
     rationale: >
       Where a combination of assumptions produces no answer, the grid says so rather
-      than leaving a gap. A grid with holes silently quietly implies its own coverage
+      than leaving a gap. A grid with holes silently implies its own coverage
       is complete when it is not.
   leads_with: range
   exposes_midpoint: false

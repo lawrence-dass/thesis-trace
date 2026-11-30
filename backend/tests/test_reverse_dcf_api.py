@@ -9,8 +9,10 @@ future field would actually be added.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
+from pathlib import Path
 
 from api.schemas import CompanyOverviewOut, ReverseDcfOut, SensitivityCellOut
 from explanation.methodology import get_methodology
@@ -273,6 +275,21 @@ def test_the_comparison_rationale_is_published_without_its_note() -> None:
     assert comparison["recent_window_years"] == 5
     assert "answer depends on which period" in " ".join(comparison["rationale"].split())
     assert "note" not in comparison
+
+
+_METHODOLOGY_FIXTURE = (
+    Path(__file__).resolve().parents[2]
+    / "frontend" / "app" / "methodology" / "[model]" / "reverseDcfMethodology.fixture.json"
+)
+
+
+def test_reverse_dcf_methodology_fixture_matches_the_payload() -> None:
+    """Ops 10: the frontend test renders /methodology/reverse_dcf from this fixture and
+    fails when a published rationale is missing from the page. That proof is only as
+    good as the fixture's match with the real payload. When this fails after a spec
+    edit, re-run `make py F=scripts/write_reverse_dcf_methodology_fixture.py`."""
+    fixture = json.loads(_METHODOLOGY_FIXTURE.read_text())
+    assert fixture == {"state": "ok", **get_methodology("reverse_dcf")}
 
 
 def test_the_dcf_reads_only_concepts_the_single_fact_query_can_widen_to() -> None:

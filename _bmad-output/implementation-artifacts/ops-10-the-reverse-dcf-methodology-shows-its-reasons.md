@@ -26,8 +26,11 @@ nothing performs or tests.
 2. **Fix two wording errors in v2 in place.** A-3 says "a future pound" in a US-primary
    universe, so it becomes "a future dollar". `sensitivity_grid.unresolved_cells` says
    "silently quietly", which becomes "silently". The edit is wording only: no stored figure
-   changes and no spec hash exists, so no v3 is needed. v1 gets the same edit so the two
-   versions don't disagree on prose.
+   changes and no spec hash exists, so no v3 is needed. Neither string is copied onto stored
+   rows (only `attribution` and the caveat texts are). v1 gets the same edit:
+   `test_v2_carries_every_v1_assumption_unchanged` requires the two versions to match block
+   for block, prose included, with one exception (`solve_target`'s "today's price" wording).
+   v1 is not a frozen record.
 3. **Render only what the API already publishes.** `sensitivity_grid` (unresolved-cell and
    no-midpoint reasons) and `insufficient_data_when` are not in the payload. They stay out
    and are logged as a deferred finding. Consequence: the "range shown" row names its two
@@ -61,8 +64,8 @@ nothing performs or tests.
    constants, not computed figures, so formatting them on read is presentation (AD-1 is not
    engaged).
 7. The four academic models' pages are unchanged: none of the new sections renders for them.
-8. The two wording edits are made in `reverse_dcf_v2.yaml` and `reverse_dcf_v1.yaml`. No
-   other spec text changes.
+8. The two wording edits are made in `reverse_dcf_v2.yaml` and `reverse_dcf_v1.yaml`, and
+   `test_v2_carries_every_v1_assumption_unchanged` still passes. No other spec text changes.
 9. A shared fixture, `frontend/app/methodology/[model]/reverseDcfMethodology.fixture.json`,
    holds the exact `get_methodology("reverse_dcf")` payload. A backend test fails when the
    payload and the fixture differ. A frontend test renders the section from the fixture and
@@ -72,19 +75,27 @@ nothing performs or tests.
 
 ## Tasks
 
-- [ ] Spec wording: "pound" → "dollar" (A-3) and "silently quietly" → "silently", in v2 and
-      v1 (AC 8). Grep the backend for any test pinning the old strings.
-- [ ] Generate the fixture from `get_methodology("reverse_dcf")` with a script in
+- [x] Spec wording: "pound" → "dollar" (A-3) and "silently quietly" → "silently", in v2
+      and v1 (AC 8). Grep the backend for any test pinning the old strings. *None pinned
+      the strings. The v1/v2 parity test caught the v2-only edit.*
+- [x] Generate the fixture from `get_methodology("reverse_dcf")` with a script in
       `scripts/`, run with `make py F=`. Commit the script so the fixture can be regenerated.
-- [ ] Backend test: payload == fixture (AC 9).
-- [ ] `frontend/app/methodology/[model]/ReverseDcfMethodology.tsx`: a synchronous component
+      *`scripts/write_reverse_dcf_methodology_fixture.py`.*
+- [x] Backend test: payload == fixture (AC 9).
+      *`test_reverse_dcf_methodology_fixture_matches_the_payload`.*
+- [x] `frontend/app/methodology/[model]/ReverseDcfMethodology.tsx`: a synchronous component
       taking the payload. Includes the label map and percent formatter (AC 1, 3-6, 10).
-- [ ] `page.tsx`: extend the `Methodology` type, and render `ReverseDcfMethodology` when the
+      *The solver line states only the published range. It does not paraphrase the stripped
+      maintainer note.*
+- [x] `page.tsx`: extend the `Methodology` type, and render `ReverseDcfMethodology` when the
       payload carries `assumptions` (AC 1, 7).
-- [ ] `ReverseDcfMethodology.test.tsx`: every AC 2 string present; table row count equals
+- [x] `ReverseDcfMethodology.test.tsx`: every AC 2 string present; table row count equals
       the assumption count; an unknown key still renders (AC 4); caveat headings verbatim (AC 5);
       percent formatting (AC 6); the academic payload renders none of the new headings (AC 7).
-- [ ] Run `make test`, frontend `npm test`, `tsc` and `eslint`. All must be clean.
+      *The page-level tests render the real async page with `apiGet` mocked. One more test
+      proves the rationale check can fail.*
+- [x] Run `make test`, frontend `npm test`, `tsc` and `eslint`. All must be clean.
+      *743 backend, 224 frontend, tsc, eslint and ruff all clean.*
 - [ ] Render `/methodology/reverse_dcf` in a browser, light and dark, at desktop and 360px.
       Also render `/methodology/piotroski` to confirm AC 7.
 - [ ] engineering-findings.yaml: close `reverse_dcf_methodology_page_does_not_render_rationales`,
