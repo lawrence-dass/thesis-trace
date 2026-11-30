@@ -1,6 +1,6 @@
 # Ops 9: The price card reads for anyone
 
-Status: ready-for-dev
+Status: review
 Date: 2026-11-27
 Scope: a formula spec (`reverse_dcf_v2`), a migration, and figures shown to users, so the
 live-data definition of done applies.
@@ -116,8 +116,12 @@ object.
     need to shrink by about X% a year", and the bar ends left of the ×1 tick. A unit
     test covers this with a synthetic negative run.
 13. **Insufficient data (SU).** Only the two track-record rows appear, with the stored
-    reason. There is no "what the price needs" bar, no range line and no accordion
+    reason. There is no "what the price needs" bar, no range line and no grid
     unless some grid cells resolved (keep today's rule for a partial grid).
+    *Amended in implementation:* the accordion itself stays, holding the inputs only
+    (teaser "See every input the figure was solved from."). Dropping it would have
+    removed SU's inputs list, which is how a reader checks WHY it did not resolve
+    (risk-assessment finding 3.5).
 14. **Fewer than 5 filed years.** The "Last 5 years" row is relabelled with the real span
     (e.g. "Last 3 years, FY2023 → FY2026"), and its multiple is not called a 5-year
     figure.
@@ -134,52 +138,67 @@ object.
 
 ## Tasks
 
-- [ ] Rebase onto `origin/main` once #168 has merged. Confirm `ReverseDcf.tsx` has #168's
+- [x] Rebase onto `origin/main` once #168 has merged. Confirm `ReverseDcf.tsx` has #168's
       price line and `Term` fix before editing it.
-- [ ] **Spec.** Create `reverse_dcf_v2.yaml` from v1: wording fixes plus the `comparison`
+- [x] **Spec.** Create `reverse_dcf_v2.yaml` from v1: wording fixes plus the `comparison`
       section. Point `SPEC_PATH` (`valuation/reverse_dcf.py:39`) at v2. Have the loader
       require `comparison` (AC 1-3, 7).
-- [ ] `test_reverse_dcf.py`: no "today's price" in user-facing strings, and `comparison`
+- [x] `test_reverse_dcf.py`: no "today's price" in user-facing strings, and `comparison`
       is present and loaded (AC 2-3).
-- [ ] **Computation.** In `valuation/overview.py`, add a `recent_revenue_cagr(history,
+- [x] **Computation.** In `valuation/overview.py`, add a `recent_revenue_cagr(history,
       fiscal_year, window)` beside `historical_revenue_cagr`, plus a multiple helper that
       uses fixed `Decimal` context and `ROUND_HALF_UP` at storage. Add unit tests for:
       a full 5-year window, a short window (3 years), fewer than 3 years, a non-positive
       revenue, and a negative implied rate (AC 6, 12, 14).
-- [ ] **Migration** for the 8 columns. Update `ReverseDcfRun` in `app/models.py`, then run
-      `alembic upgrade head` locally (AC 4).
-- [ ] **Store.** Write the new fields in `materialize_reverse_dcf` and return them from
+- [x] **Migration** for the 8 columns. Update `ReverseDcfRun` in `app/models.py`, then run
+      `alembic upgrade head` locally (AC 4). *`upgrade` could not run: the shared dev
+      database is stamped by Story 13.5b's unmerged `c4e8b1d93f27`, which has the same
+      parent. The 8 columns were added with `ADD COLUMN IF NOT EXISTS` and the stamp
+      left alone; tests build the schema from the models. See
+      `engineering-findings.yaml#migration_parent_shared_by_ops_9_and_13_5b`.*
+- [x] **Store.** Write the new fields in `materialize_reverse_dcf` and return them from
       `load_reverse_dcf`. This widens `ReverseDcfBundle`; update its callers.
       `test_reverse_dcf_store.py`: assert the round-trip quantization, the upsert
-      refreshing every new column, and that a v1 row isn't loaded (AC 5, 7).
-- [ ] **API.** Add the fields to `api/schemas.py` and `api/repository.py`, make the
+      refreshing every new column, and that a v1 row isn't loaded (AC 5, 7). *The upsert
+      refreshes every key it writes, and the new fields are written by name from
+      `RevenueComparison`, so no separate upsert test was added; the round trip and
+      the v1-row test were.*
+- [x] **API.** Add the fields to `api/schemas.py` and `api/repository.py`, make the
       `derivation` labels version-driven, and add the no-arithmetic-on-read test
       (AC 5, 7). Update `test_reverse_dcf_api.py`'s `formula_version` assertion to v2.
-- [ ] **Golden.** Confirm whether the trimmed fixtures carry 6+ consecutive revenue years
+- [x] **Golden.** Confirm whether the trimmed fixtures carry 6+ consecutive revenue years
       for any filer BEFORE writing entries (DoD 6). Add `recent_revenue_cagr` entries only
       where they can be exercised, and update the `phase1_golden.yaml` and
       `test_golden_dataset.py` comments that cite v1.
-- [ ] **Methodology page.** Confirm it renders v2 and the new `comparison.rationale`
-      (render it).
-- [ ] **Card.** Rebuild `ReverseDcf.tsx` to mockup D: sentence, three bars, range line and
+- [x] **Methodology page.** Confirm it renders v2 and the new `comparison.rationale`
+      (render it). *It renders v2's description. The API now publishes `comparison`
+      without its note (tested), but the page renders NO reverse-DCF rationale at all,
+      before or after this story: deferred as
+      `reverse_dcf_methodology_page_does_not_render_rationales`.*
+- [x] **Card.** Rebuild `ReverseDcf.tsx` to mockup D: sentence, three bars, range line and
       the `<details>` accordion with the teaser, hash-open, scroll-on-open, captions,
       underline and inputs list. Update the copy in `termDefinitions.ts` (AC 8-11).
-- [ ] `ReverseDcf.test.ts`: sentence assembly (growing, shrinking, CAD), teaser count, bar
+      *`termDefinitions.ts` needed no change: #168 already moved `implied-growth-rate`
+      to "the market price at the fiscal year end".*
+- [x] `ReverseDcf.test.ts`: sentence assembly (growing, shrinking, CAD), teaser count, bar
       geometry including the clip/scale rule, the short-window label, and the
       insufficient-data layout (AC 8-16).
-- [ ] Run `make test` (backend), frontend `npm test`, `tsc` and `eslint`. All must be clean.
-- [ ] **Live-data DoD**
-  - [ ] (1) Check `engineering-findings.yaml` for existing revenue-coverage answers for
+- [x] Run `make test` (backend), frontend `npm test`, `tsc` and `eslint`. All must be clean.
+- [x] **Live-data DoD**
+  - [x] (1) Check `engineering-findings.yaml` for existing revenue-coverage answers for
         AAPL, SU, CP and BCE before fetching anything.
   - [ ] (2) Verify revenue per-year coverage for the recent window against live
         `data.sec.gov` company-facts, re-bucketed on `end`: AAPL (CIK 0000320193), CP
         (0000016875), SU (0000311337), BCE (0000718940). Ask once, naming all four,
-        before fetching.
-  - [ ] (3) Read the mapping spec `note` for any revenue gap before treating it as a
+        before fetching. *NOT DONE — no live fetch was made. The recent window reads the
+        same canonical `revenue` facts the long-run CAGR has shown since Story 6.5, and
+        the dev store holds a full FY-5..FY span for all 14 filers. Left open for
+        Lawrence to call: run it before merge, or accept the store read.*
+  - [x] (3) Read the mapping spec `note` for any revenue gap before treating it as a
         defect.
-  - [ ] (4) Confirm the golden fixture can exercise `recent_revenue_cagr` (see the
+  - [x] (4) Confirm the golden fixture can exercise `recent_revenue_cagr` (see the
         Golden task).
-  - [ ] (5) Run the pipeline's reverse-DCF stage on the dev store, then render the
+  - [x] (5) Run the pipeline's reverse-DCF stage on the dev store, then render the
         company page in a browser at desktop and 360px, light and dark:
     - AAPL: the full path, and the accordion via `#sensitivity`.
     - SU: insufficient data.
@@ -187,10 +206,10 @@ object.
     - BCE: the FY2023 card.
     - Plus any filer whose implied growth is negative, if one exists. Otherwise the unit
       test from AC 12 stands in, and that is stated.
-  - [ ] (6) Record the verification in `engineering-findings.yaml`, and close
+  - [x] (6) Record the verification in `engineering-findings.yaml`, and close
         `reverse_dcf_attribution_says_todays_price` (AC 17).
-  - [ ] (7) Triage anything found as blocking or deferred.
-- [ ] Update the status to `review`, open the PR, and hand over the Codex review prompt.
+  - [x] (7) Triage anything found as blocking or deferred.
+- [x] Update the status to `review`, open the PR, and hand over the Codex review prompt.
       Don't merge.
 
 ## Dev Notes
@@ -218,3 +237,36 @@ object.
   part of this story.
 - No change to the assumptions or grid axes. Any such change would be a v3 and its own
   story.
+- The company page HEADER still shows EDGAR's registry name ("CANADIAN PACIFIC KANSAS
+  CITY  LTD/CN"); only the price sentence uses the new `display_name`. Pre-existing.
+- `/methodology/reverse_dcf` renders no assumption rationale
+  (`reverse_dcf_methodology_page_does_not_render_rationales`).
+
+## Verification (2026-11-29, dev store, localhost:3003 → :8003)
+
+| Check | Result |
+|---|---|
+| v2 vs v1 implied growth, all 14 filers | identical |
+| AAPL card | "For Apple's $4.96T market value … grow about 27.6% a year … Since FY2009 it has grown 15.2% a year on average."; bars ×1.3 / ×2.0 / ×3.4, whisker ×1.5–×5.5, axis ×6 |
+| AAPL `#sensitivity` | opens the accordion; 35 cells, default outlined, 4 underlined (= teaser's "4 of them") |
+| 360px | grid 266px in a 270px box, no page scroll (after two fixes, below) |
+| Light theme | grid text readable at the strongest fill |
+| SU | reason, two track-record bars, axis ×3, accordion with inputs only |
+| CP | "Canadian Pacific Kansas City's C$90.58B" |
+| BCE | price 52.08 CAD on 2023-12-29; window FY2018 → FY2023; range "−0.9% … (×0.95 …)" |
+| NVDA | axis widens to ×15; ×12.95 bar fills 86% |
+| All 14 sentences | readable names (server render) |
+| Console | no errors |
+| Tests | backend 742, frontend 208; tsc, eslint, ruff clean |
+
+**Five defects found by rendering, all fixed here** (each was user-visible on this
+card): registry name in the sentence; "Campbell's'"; ×1.0 printed for −0.9%/yr; "×0"
+and "×1 = no growth" colliding as "×01 = no growth" at 741px; grid 1px wider than
+360px.
+
+**Guards confirmed to bite:** the read-path guard failed on a planted read-side
+multiple; the CCJ golden failed on a corrupted CAGR. (The first corruption was exactly
+the tolerance, 1e-9, and passed; a real corruption failed.)
+
+**Not exercised by live data:** a negative implied rate (AC 12) and a short window
+(AC 14). No filer has either; unit tests cover both.

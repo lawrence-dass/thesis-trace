@@ -265,6 +265,16 @@ def test_public_methodology_does_not_leak_maintainer_notes() -> None:
     assert "AD-" not in str(methodology)
 
 
+def test_the_comparison_rationale_is_published_without_its_note() -> None:
+    """Ops 9: reverse_dcf_v2's comparison windows reach the methodology API with the
+    public rationale and without the maintainer note (which quotes AAPL's figures)."""
+    comparison = get_methodology("reverse_dcf")["comparison"]
+    assert comparison["multiple_years"] == 5
+    assert comparison["recent_window_years"] == 5
+    assert "answer depends on which period" in " ".join(comparison["rationale"].split())
+    assert "note" not in comparison
+
+
 def test_the_dcf_reads_only_concepts_the_single_fact_query_can_widen_to() -> None:
     """AD-1: the block reuses the caller's existing fact pass rather than issuing its
     own query. If a new operand were added here without widening that query, the
