@@ -6,6 +6,7 @@ import {
   axisTicks,
   barRows,
   barsAriaLabel,
+  barsCaption,
   formatMultiple,
   marketValueText,
   possessive,
@@ -116,6 +117,10 @@ describe("shortName and possessive", () => {
     ["Microsoft Corporation", "Microsoft"],
     ["Canadian Pacific Kansas City Limited", "Canadian Pacific Kansas City"],
     ["BCE Inc.", "BCE"],
+    // The universe's readable names, which the page now passes (display_name).
+    ["The Campbell's Company", "Campbell's"],
+    ["Cameco Corporation", "Cameco"],
+    ["NVIDIA Corporation", "NVIDIA"],
     ["Inc.", "Inc."],
   ])("%s → %s", (name, short) => {
     expect(shortName(name)).toBe(short);
@@ -124,6 +129,11 @@ describe("shortName and possessive", () => {
   it("does not add 's to a name ending in s", () => {
     expect(possessive("Zoetis")).toBe("Zoetis'");
     expect(possessive("Apple")).toBe("Apple's");
+  });
+
+  it("leaves an already-possessive name alone — CPB rendered 'Campbell's'' live", () => {
+    expect(possessive(shortName("The Campbell's Company"))).toBe("Campbell's");
+    expect(possessive("McDonald’s")).toBe("McDonald’s");
   });
 });
 
@@ -196,10 +206,18 @@ describe("the shared axis", () => {
     expect(trackPct(-1, 6)).toBe(0);
   });
 
-  it("labels ×0, ×1 = no growth, a midpoint and the end", () => {
-    expect(axisTicks(6).map((t) => t.label)).toEqual(["×0", "×1 = no growth", "×3", "×6"]);
-    // At ×2 the midpoint would collide with the ×1 label, which is the same point.
-    expect(axisTicks(2).map((t) => t.label)).toEqual(["×0", "×1 = no growth", "×2"]);
+  it("labels ×0, ×1, a midpoint and the end, every label short", () => {
+    expect(axisTicks(6).map((t) => t.label)).toEqual(["×0", "×1", "×3", "×6"]);
+    // At ×2 the midpoint IS ×1.
+    expect(axisTicks(2).map((t) => t.label)).toEqual(["×0", "×1", "×2"]);
+    // Found rendering AAPL at 741px: a long ×1 label 50px from ×0 read "×01 = no growth".
+    // NVDA's axis is ×0 ×1 ×7.5 ×15: four characters at most.
+    expect(Math.max(...axisTicks(15).map((t) => t.label.length))).toBeLessThanOrEqual(4);
+  });
+
+  it("states what ×1 means in the caption instead", () => {
+    expect(barsCaption(true, 5)).toContain("(×1 = no growth)");
+    expect(barsCaption(false, 5)).toContain("(×1 = no growth)");
   });
 });
 
@@ -210,6 +228,17 @@ describe("the range line (AC 10)", () => {
 
   it("keeps the sign of a range that crosses zero", () => {
     expect(rangeFigures(aapl({ range_low: -0.0103 }))?.low).toBe("−1.0%");
+  });
+
+  it("never prints ×1.0 for a multiple that is not 1 — BCE's range low, live", () => {
+    // −0.9% a year is ×0.96; one decimal read "between −0.9% … (×1.0 …)".
+    expect(rangeFigures(aapl({ range_low: -0.0092, range_low_multiple: 0.9557 }))).toMatchObject({
+      low: "−0.9%",
+      lowMultiple: "×0.96",
+    });
+    expect(formatMultiple(1.04)).toBe("×1.04");
+    expect(formatMultiple(1)).toBe("×1.0");
+    expect(formatMultiple(1.31)).toBe("×1.3");
   });
 
   it("is null without a band", () => {

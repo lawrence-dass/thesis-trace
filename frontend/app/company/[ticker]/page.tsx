@@ -91,6 +91,8 @@ type Overview = {
   cik?: string;
   ticker?: string;
   name?: string;
+  /** The readable name (Ops 9), for prose; `name` is EDGAR's registry form. */
+  display_name?: string | null;
   scores?: LensScore[];
   // ThesisTrace presentation rule (PRD OQ9, Story 5.6). Newest year first.
   near_term_debt_share?: NearTermDebtShare[];
@@ -495,7 +497,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
             data.reverse_dcf?.operands?.find((o) => o.period_end)?.period_end ?? null
           }
         />
-        <ReverseDcfCard dcf={data.reverse_dcf} cik={data.cik} companyName={data.name} />
+        <ReverseDcfCard dcf={data.reverse_dcf} cik={data.cik} companyName={data.display_name ?? data.name} />
       </section>
 
       {/* What changed since the latest filing (FR-22) now lives in its own

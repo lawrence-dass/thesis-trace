@@ -337,7 +337,12 @@ class ReportFooterOut(BaseModel):
 class CompanyOverviewOut(BaseModel):
     cik: str
     ticker: str
+    #: EDGAR's conformed registry name as stored ("CANADIAN PACIFIC KANSAS CITY  LTD/CN").
     name: str
+    #: The name as a reader says it, from the universe ("Canadian Pacific Kansas City
+    #: Limited"); falls back to `name` for an issuer outside it. Used inside prose,
+    #: where a registry name reads as shouting (Ops 9's price sentence).
+    display_name: str | None = None
     lenses_live: list[str]
     lenses_pending: list[str]
     verdict: list[VerdictItem]

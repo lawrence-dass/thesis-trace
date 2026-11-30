@@ -17,6 +17,7 @@
 import {
   axisTicks,
   barRows,
+  barsCaption,
   barsAriaLabel,
   formatMultiple,
   pct,
@@ -286,9 +287,7 @@ export function ReverseDcfCard({
         {rows.length > 0 ? (
           <div className="space-y-3">
             <p className="text-caption text-[var(--color-ink-muted)]">
-              {sentence
-                ? `The same comparison as how much bigger revenue gets over ${dcf.horizon_years} years:`
-                : `What the company has actually done, as how much bigger revenue got over ${dcf.horizon_years} years:`}
+              {barsCaption(sentence !== null, dcf.horizon_years)}
             </p>
             <MultipleBars rows={rows} years={dcf.horizon_years} />
           </div>
@@ -534,7 +533,9 @@ function SensitivityGrid({
               </th>
             </tr>
             <tr>
-              <th className="w-11 px-0.5 text-right align-bottom text-[11px] leading-tight font-medium text-[var(--color-ink-muted)] sm:w-auto sm:whitespace-nowrap">
+              {/* 10px on phones: in monospace "Discount" cannot wrap narrower, and at 11px
+                  this column alone pushed the grid 1px past a 360px screen. */}
+              <th className="w-10 px-0.5 text-right align-bottom text-[10px] leading-tight sm:text-[11px] font-medium text-[var(--color-ink-muted)] sm:w-auto sm:whitespace-nowrap">
                 Discount rate ↓
               </th>
               {growths.map((t) => (
@@ -561,7 +562,7 @@ function SensitivityGrid({
                     <td
                       key={t}
                       title={g === null ? (cell?.reason ?? "no answer") : undefined}
-                      className={`h-8 min-w-[42px] rounded-[2px] px-0.5 text-center tabular-nums text-[var(--color-ink)] sm:h-[34px] sm:w-[74px] ${
+                      className={`h-8 min-w-[40px] rounded-[2px] px-0.5 text-center tabular-nums text-[var(--color-ink)] sm:h-[34px] sm:w-[74px] ${
                         isBase ? "font-bold outline-2 -outline-offset-2 outline-[var(--color-ink)]" : ""
                       } ${met ? "shadow-[inset_0_-3px_0_var(--color-signal-pass)]" : ""}`}
                       style={{

@@ -35,9 +35,14 @@ export function pct(rate: number, digits = 1): string {
 }
 
 /** A multiple: "×3.4". One decimal, so ×1.31 and ×1.34 both read ×1.3, matching the
- *  precision a reader compares bars at. */
+ *  precision a reader compares bars at — EXCEPT where one decimal would print ×1.0
+ *  for a value that is not 1. BCE's range low is −0.9% a year, ×0.96, which printed
+ *  "between −0.9% … (×1.0 …)": shrinking and no change side by side. Two decimals
+ *  there keep the multiple on the same side of ×1 as its rate. */
 export function formatMultiple(multiple: number): string {
-  return `×${multiple.toFixed(1)}`;
+  const one = multiple.toFixed(1);
+  if (one === "1.0" && Math.abs(multiple - 1) >= 0.005) return `×${multiple.toFixed(2)}`;
+  return `×${one}`;
 }
 
 /** The name as a reader says it: "Apple Inc." → "Apple", "The Coca-Cola Company" →
@@ -51,8 +56,10 @@ export function shortName(name: string): string {
   return out.trim() || name.trim();
 }
 
-/** "Apple's", but "Siemens'" for a name already ending in s. */
+/** "Apple's", but "Zoetis'" for a name ending in s, and a name that is ALREADY
+ *  possessive is left alone: "The Campbell's Company" rendered live as "Campbell's'". */
 export function possessive(name: string): string {
+  if (/['’]s$/i.test(name)) return name;
   return /s$/i.test(name) ? `${name}'` : `${name}'s`;
 }
 
@@ -186,17 +193,27 @@ export function trackPct(multiple: number, max: number): number {
   return Math.min(100, Math.max(0, (multiple / max) * 100));
 }
 
-/** The four axis labels: ×0, ×1 = no growth, a midpoint, and the end. */
+/** The axis labels: ×0, ×1, a midpoint, and the end. Every label is short ON
+ *  PURPOSE: mockup D's "×1 = no growth" sat 50px from "×0" on a 741px screen and
+ *  rendered as "×01 = no growth". The meaning of ×1 is stated in the caption above
+ *  the bars instead (`barsCaption`), where it has room at any width. */
 export function axisTicks(max: number): { at: number; label: string }[] {
   const mid = max / 2;
   const ticks = [
     { at: 0, label: "×0" },
-    { at: 1, label: "×1 = no growth" },
+    { at: 1, label: "×1" },
     { at: max, label: `×${max}` },
   ];
-  // The midpoint only when it is clear of the ×1 label, which is wide.
+  // The midpoint only when it is well clear of ×1.
   if (mid >= 2.5) ticks.splice(2, 0, { at: mid, label: `×${Number.isInteger(mid) ? mid : mid.toFixed(1)}` });
   return ticks;
+}
+
+/** The line above the bars, which also says what the ×1 tick means. */
+export function barsCaption(hasPriceRow: boolean, years: number): string {
+  return hasPriceRow
+    ? `The same comparison as how much bigger revenue gets over ${years} years (×1 = no growth):`
+    : `What the company has actually done, as how much bigger revenue got over ${years} years (×1 = no growth):`;
 }
 
 /** The bar group's accessible description (AC 9: every value, both units). */

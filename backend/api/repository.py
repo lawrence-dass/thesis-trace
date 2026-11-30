@@ -60,11 +60,15 @@ from debt.profile import PROFILE_CONCEPTS, profile_for_facts
 from fundamentals.engine import FUNDAMENTALS_CONCEPTS, FundamentalsFigure, fundamentals_for_facts
 from raw_store.market_prices import resolve_fye_price
 from report_footer.engine import FormulaVersion, build_report_footer
+from pipeline.universe import PHASE1_UNIVERSE
 from valuation.overview import DCF_CONCEPTS
 from valuation.store import load_reverse_dcf
 from diff.engine import diff_company_since, latest_filing_pivot
 from trajectory.engine import trajectories_for_scores
 from rewards_risks.engine import rewards_risks_for_overview
+
+#: cik -> the readable name the universe declares for it (Ops 9's price sentence).
+_DISPLAY_NAMES: dict[str, str] = {e.cik: e.name for e in PHASE1_UNIVERSE if e.cik}
 
 _DERIVATION_OPERANDS = {rule.rule: rule.operands for rule in DERIVATION_RULES}
 _DERIVATION_OPERATIONS = {rule.rule: rule.operation for rule in DERIVATION_RULES}
@@ -777,6 +781,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
         cik=issuer.cik,
         ticker=issuer.ticker,
         name=issuer.name,
+        display_name=_DISPLAY_NAMES.get(issuer.cik, issuer.name),
         lenses_live=lenses_live,
         lenses_pending=PENDING_LENSES,
         verdict=verdict,

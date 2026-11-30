@@ -283,3 +283,24 @@ def test_the_dcf_reads_only_concepts_the_single_fact_query_can_widen_to() -> Non
         "revenue",
         "total_assets",
     }
+
+
+def test_every_universe_filer_has_a_readable_display_name() -> None:
+    """The price sentence names the company (Ops 9). EDGAR's stored names are registry
+    forms: "CANADIAN PACIFIC KANSAS CITY  LTD/CN" rendered live as "For CANADIAN
+    PACIFIC KANSAS CITY  LTD/CN's C$90.58B market value". The universe holds the
+    readable form; this pins that every filer with a CIK has one."""
+    from api.repository import _DISPLAY_NAMES
+    from pipeline.universe import PHASE1_UNIVERSE
+
+    with_cik = [e for e in PHASE1_UNIVERSE if e.cik]
+    # 13: NKE was trialled and not added (universe.py); an issuer outside the
+    # universe falls back to its stored name, which for NKE is "NIKE, Inc.".
+    assert len(with_cik) >= 13
+    assert set(_DISPLAY_NAMES) == {e.cik for e in with_cik}
+    assert _DISPLAY_NAMES["0000016875"] == "Canadian Pacific Kansas City Limited"
+    for name in _DISPLAY_NAMES.values():
+        assert "  " not in name and "/" not in name, name
+        assert not name.isupper() or len(name) <= 5, name  # "BCE Inc." is fine; "COCA COLA CO" is not
+
+    assert "display_name" in CompanyOverviewOut.model_fields
