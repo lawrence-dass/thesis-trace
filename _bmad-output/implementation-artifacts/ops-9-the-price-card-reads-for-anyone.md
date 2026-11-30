@@ -187,13 +187,13 @@ object.
 - [x] **Live-data DoD**
   - [x] (1) Check `engineering-findings.yaml` for existing revenue-coverage answers for
         AAPL, SU, CP and BCE before fetching anything.
-  - [ ] (2) Verify revenue per-year coverage for the recent window against live
+  - [x] (2) Verify revenue per-year coverage for the recent window against live
         `data.sec.gov` company-facts, re-bucketed on `end`: AAPL (CIK 0000320193), CP
         (0000016875), SU (0000311337), BCE (0000718940). Ask once, naming all four,
-        before fetching. *NOT DONE — no live fetch was made. The recent window reads the
-        same canonical `revenue` facts the long-run CAGR has shown since Story 6.5, and
-        the dev store holds a full FY-5..FY span for all 14 filers. Left open for
-        Lawrence to call: run it before merge, or accept the store read.*
+        before fetching. *Run 2026-11-29 after Lawrence approved: 24 of 24 filer-years
+        match the stored value on the same tag, none missing. Two restated comparatives
+        (SU FY2022, BCE FY2019) are not window endpoints and reach no displayed figure.
+        `engineering-findings.yaml#ops_9_price_card_live_verification`.*
   - [x] (3) Read the mapping spec `note` for any revenue gap before treating it as a
         defect.
   - [x] (4) Confirm the golden fixture can exercise `recent_revenue_cagr` (see the

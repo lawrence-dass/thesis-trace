@@ -6776,11 +6776,23 @@ ops_9_price_card_live_verification:
   status: verified
   verified: 2026-11-29
   scope: >
-    Ops 9 (reverse_dcf_v2 + mockup D). Dev store only; NO live EDGAR fetch was made:
-    the new figures are revenue CAGRs over already-canonicalized `revenue` facts that
-    every filer's long-run CAGR has read since Story 6.5, so per-year coverage was
-    read from the store (re-bucketed fiscal years, as canonicalization stores them)
-    rather than re-fetched.
+    Ops 9 (reverse_dcf_v2 + mockup D). Dev store, plus ONE live data.sec.gov
+    company-facts fetch each for AAPL 0000320193, CP 0000016875, SU 0000311337 and
+    BCE 0000718940 (approved by Lawrence 2026-11-29, named before fetching).
+  live_revenue_coverage: >
+    DoD step 2, 2026-11-29. For every year of each card's recent window (AAPL
+    FY2021-26, CP FY2020-25, SU FY2020-25, BCE FY2018-23; 24 filer-years), live annual
+    facts were re-bucketed on `end` and compared with the stored canonical revenue and
+    the raw tag it was selected from. 24 of 24 match on the same tag and the same
+    value; no year is missing. Tags: AAPL
+    us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax; CP us-gaap:Revenues
+    (CP also files the narrower contract-revenue tag, ~1% lower every year; the
+    mapping's choice is consistent across the window); SU and BCE
+    ifrs-full:RevenueFromContractsWithCustomers. Two years carry a second, later value
+    under the same tag (SU FY2022 58.467B vs 62.907B; BCE FY2019 23.964B vs 23.793B),
+    a restated comparative; the store holds the as-originally-filed value (AD-3's
+    first tiebreak). Neither is a window ENDPOINT, and the recent CAGR reads only
+    FY-5 and FY, so no displayed figure depends on either.
   findings: >
     `make reverse-dcf` materialized all 14 dev-store issuers under v2. Every implied
     growth equals its v1 value exactly. Every recent window is a full FY-5..FY span,
