@@ -110,3 +110,26 @@ nothing performs or tests.
       *Added as `reverse_dcf_methodology_omits_grid_and_no_answer_reasons`.*
 - [x] Commit, push, open the PR, and hand over a Codex review prompt. Do not merge.
       *PR #171.*
+
+## Codex review, round 1 (2026-11-30, commit 9a0ef10): MERGE AFTER FIXES
+
+All four findings were real, and all four are fixed on this branch.
+
+1. **Blocking.** The new finding was missing from `CURATED_SECTIONS`, so
+   `test_every_finding_is_curated` failed. The "743 pass" claim above was measured
+   BEFORE the finding was added; after that only the three YAML-parsing test files were
+   re-run. Fixed in `backend/tests/test_sprint_status.py`. The full suite was re-run:
+   743 passed.
+2. **Should-fix.** The fidelity test normalised both sides with the production
+   `collapse()`, so a `collapse()` that dropped "not" passed 16/16. The expectations now
+   use an independent whitespace-only `squash()`, and a new test pins the three guard
+   sentences literally. Codex's mutation was re-run and now fails 3 tests.
+3. **Should-fix.** `hidden` on `<thead>` removed the column headers from the
+   accessibility tree below 640px. It is now `sr-only sm:not-sr-only`, with explicit
+   table/row/columnheader/cell roles. Verified in the browser: visible at 1280px, 1px and
+   absolutely positioned at 360px, no horizontal overflow.
+4. **Should-fix.** `percent()` lost digits past 6 places and read "" or " " as 0%. It now
+   validates `^-?\d+(\.\d+)?$` and shifts the decimal point as a string. Invalid input
+   returns null, and the caller shows no setting (tested).
+
+After the fixes: 743 backend, 240 frontend, tsc, eslint and ruff all clean.

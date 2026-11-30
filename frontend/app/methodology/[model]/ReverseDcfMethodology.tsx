@@ -30,17 +30,28 @@ export function collapse(text: string | undefined): string {
   return (text ?? "").split(/\s+/).filter(Boolean).join(" ");
 }
 
+const DECIMAL = /^(-?)(\d+)(?:\.(\d+))?$/;
+
 /**
  * A spec constant such as "0.025" as "2.5%". These are declared settings, not
  * computed figures, so formatting them on read is presentation (AD-1 not engaged).
- * Rounding to 6 places first keeps 0.07 from printing as 7.000000000000001%.
+ *
+ * Exact: the decimal point is moved two places as a STRING operation, so no digit
+ * is lost to float error or a rounding cap ("0.000000001" is 0.0000001%, not 0%).
+ * Anything that is not a plain decimal, including "" and " ", returns null: the
+ * caller shows nothing rather than inventing a setting (Ops 10 Codex review).
  */
-export function percent(decimal: string, signed = false): string {
-  const value = Number((Number(decimal) * 100).toFixed(6));
-  if (!Number.isFinite(value)) return decimal;
-  const magnitude = `${Math.abs(value)}%`;
-  if (value < 0) return `−${magnitude}`;
-  return signed && value > 0 ? `+${magnitude}` : magnitude;
+export function percent(decimal: string, signed = false): string | null {
+  const match = DECIMAL.exec(decimal);
+  if (!match) return null;
+  const [, sign, whole, fraction = ""] = match;
+  const padded = fraction.padEnd(2, "0");
+  const integerPart = (whole + padded.slice(0, 2)).replace(/^0+(?=\d)/, "");
+  const fractionPart = padded.slice(2).replace(/0+$/, "");
+  const magnitude = `${integerPart}${fractionPart ? `.${fractionPart}` : ""}%`;
+  if (/^0+$/.test(whole + fraction)) return "0%";
+  if (sign) return `−${magnitude}`;
+  return signed ? `+${magnitude}` : magnitude;
 }
 
 const AXIS_LABELS: Record<string, string> = {
@@ -56,20 +67,17 @@ function describeAssumption(key: string, a: Assumption): Row {
   switch (key) {
     case "forecast_horizon":
       return { label: "Forecast horizon", choice: typeof a.years === "number" ? `${a.years} years` : null };
-    case "terminal_value_method":
-      return {
-        label: "After year five",
-        choice:
-          typeof a.default_terminal_growth === "string"
-            ? `Grows forever at ${percent(a.default_terminal_growth)}`
-            : null,
-      };
-    case "discount_rate":
+    case "terminal_value_method": {
+      const growth = typeof a.default_terminal_growth === "string" ? percent(a.default_terminal_growth) : null;
+      return { label: "After year five", choice: growth ? `Grows forever at ${growth}` : null };
+    }
+    case "discount_rate": {
+      const rate = typeof a.default === "string" ? percent(a.default) : null;
       return {
         label: "Discount rate",
         choice: (
           <>
-            {typeof a.default === "string" ? `${percent(a.default)}, your setting` : "Your setting"}
+            {rate ? `${rate}, your setting` : "Your setting"}
             {a.default_origin === "convention_not_computed" ? (
               <>
                 <br />
@@ -79,6 +87,7 @@ function describeAssumption(key: string, a: Assumption): Row {
           </>
         ),
       };
+    }
     case "solve_target":
       return { label: "What it solves for", choice: "Revenue growth, cash margin held" };
     case "sensitivity_axes":
@@ -111,7 +120,8 @@ const prose = "text-sm leading-relaxed text-[var(--color-ink-muted)]";
 
 export function ReverseDcfMethodology({ m }: { m: ReverseDcfMethodologyPayload }) {
   const assumptions = Object.entries(m.assumptions ?? {});
-  const solver = m.solver;
+  const lowerBound = m.solver?.lower_bound ? percent(m.solver.lower_bound, true) : null;
+  const upperBound = m.solver?.upper_bound ? percent(m.solver.upper_bound, true) : null;
 
   return (
     <>
@@ -144,31 +154,39 @@ export function ReverseDcfMethodology({ m }: { m: ReverseDcfMethodologyPayload }
         <section className="space-y-3">
           <SectionHeading>What we assumed, and why</SectionHeading>
           <Card className="p-0">
-            <table className="w-full border-collapse text-sm">
-              <thead className="hidden sm:table-header-group">
-                <tr className="border-b border-[var(--color-border)] text-left text-xs uppercase tracking-wide text-[var(--color-ink-faint)]">
-                  <th className="px-4 py-2.5 font-semibold">Assumption</th>
-                  <th className="px-4 py-2.5 font-semibold">Our choice</th>
-                  <th className="px-4 py-2.5 font-semibold">Why</th>
+            {/* Below 640px the rows stack. The headers are then hidden VISUALLY only
+                (sr-only, never display:none, which would drop them from the
+                accessibility tree), and the explicit roles keep table semantics in
+                browsers that discard them once CSS changes a table's display. */}
+            <table role="table" className="w-full border-collapse text-sm">
+              <thead role="rowgroup" className="sr-only sm:not-sr-only sm:table-header-group">
+                <tr
+                  role="row"
+                  className="border-b border-[var(--color-border)] text-left text-xs uppercase tracking-wide text-[var(--color-ink-faint)]"
+                >
+                  <th role="columnheader" scope="col" className="px-4 py-2.5 font-semibold">Assumption</th>
+                  <th role="columnheader" scope="col" className="px-4 py-2.5 font-semibold">Our choice</th>
+                  <th role="columnheader" scope="col" className="px-4 py-2.5 font-semibold">Why</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {assumptions.map(([key, a], i) => {
                   const row = describeAssumption(key, a);
                   const last = i === assumptions.length - 1;
                   return (
                     <tr
                       key={key}
+                      role="row"
                       data-assumption={key}
                       className={`block py-2 sm:table-row sm:py-0 ${last ? "" : "border-b border-[var(--color-border)]"}`}
                     >
-                      <td className="block px-4 py-1 align-top text-[var(--color-ink-muted)] sm:table-cell sm:py-3">
+                      <td role="cell" className="block px-4 py-1 align-top text-[var(--color-ink-muted)] sm:table-cell sm:py-3">
                         {row.label}
                       </td>
-                      <td className="block px-4 py-1 align-top font-semibold text-[var(--color-ink)] sm:table-cell sm:whitespace-nowrap sm:py-3">
+                      <td role="cell" className="block px-4 py-1 align-top font-semibold text-[var(--color-ink)] sm:table-cell sm:whitespace-nowrap sm:py-3">
                         {row.choice}
                       </td>
-                      <td className={`block px-4 py-1 align-top sm:table-cell sm:py-3 ${prose}`}>
+                      <td role="cell" className={`block px-4 py-1 align-top sm:table-cell sm:py-3 ${prose}`}>
                         {collapse(a.rationale)}
                       </td>
                     </tr>
@@ -232,10 +250,9 @@ export function ReverseDcfMethodology({ m }: { m: ReverseDcfMethodologyPayload }
               free_cash_flow = {m.free_cash_flow.expression}
             </p>
           ) : null}
-          {solver?.lower_bound && solver?.upper_bound ? (
+          {lowerBound && upperBound ? (
             <p className="text-xs text-[var(--color-ink-faint)]">
-              The implied growth is searched for between {percent(solver.lower_bound, true)} and{" "}
-              {percent(solver.upper_bound, true)} a year.
+              The implied growth is searched for between {lowerBound} and {upperBound} a year.
             </p>
           ) : null}
         </Card>

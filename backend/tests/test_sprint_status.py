@@ -146,6 +146,7 @@ CURATED_SECTIONS = (
     "reverse_dcf_attribution_says_todays_price",
     "ops_9_price_card_live_verification",
     "reverse_dcf_methodology_page_does_not_render_rationales",
+    "reverse_dcf_methodology_omits_grid_and_no_answer_reasons",
     "migration_parent_shared_by_ops_9_and_13_5b",
 )
 

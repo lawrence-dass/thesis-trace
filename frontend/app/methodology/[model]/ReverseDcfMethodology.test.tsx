@@ -9,7 +9,17 @@
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "./reverseDcfMethodology.fixture.json";
-import { collapse, percent, ReverseDcfMethodology } from "./ReverseDcfMethodology";
+import { percent, ReverseDcfMethodology } from "./ReverseDcfMethodology";
+
+/**
+ * Whitespace-only normalisation, written independently of the component's
+ * collapse(). If both sides of the check shared collapse(), a collapse() that
+ * dropped words would corrupt the expectation and the output identically and the
+ * check would still pass (Codex review of #171: removing "not" passed 16/16).
+ */
+function squash(text: string): string {
+  return text.replace(/\s+/g, " ").trim();
+}
 
 // vi.mock is hoisted above every import and const, so the mock fn must be too.
 const { apiGet } = vi.hoisted(() => ({ apiGet: vi.fn() }));
@@ -26,11 +36,11 @@ function publishedTexts(): string[] {
     fixture.comparison.rationale,
     ...Object.values(fixture.assumptions).map((a) => a.rationale),
     ...fixture.caveats.map((c) => c.rationale),
-  ].map(collapse);
+  ].map(squash);
 }
 
 function pageText(container: HTMLElement): string {
-  return collapse(container.textContent ?? "");
+  return squash(container.textContent ?? "");
 }
 
 describe("ReverseDcfMethodology", () => {
@@ -41,12 +51,23 @@ describe("ReverseDcfMethodology", () => {
     expect(missing).toEqual([]);
   });
 
+  it("keeps every negation in the guard sentences", () => {
+    // The sentences whose meaning flips if one word is lost. Pinned literally, not
+    // read from the fixture, so a corrupted fixture can't vouch for itself.
+    const { container } = render(<ReverseDcfMethodology m={fixture} />);
+    const text = pageText(container);
+    expect(text).toContain("This is not a valuation and not a price target.");
+    expect(text).toContain("It is deliberately not a valuation: it produces no fair value and no target price.");
+    expect(text).toContain("is set by you, not calculated by ThesisTrace.");
+    expect(text).not.toMatch(/This is a valuation/);
+  });
+
   it("fails the check when a rationale is dropped", () => {
     // Guards the guard: an assertion that cannot fail proves nothing.
     const withoutA3 = structuredClone(fixture);
     withoutA3.assumptions.discount_rate.rationale = "";
     const { container } = render(<ReverseDcfMethodology m={withoutA3} />);
-    expect(pageText(container)).not.toContain(collapse(fixture.assumptions.discount_rate.rationale));
+    expect(pageText(container)).not.toContain(squash(fixture.assumptions.discount_rate.rationale));
   });
 
   it("has one table row per published assumption, in payload order", () => {
@@ -58,7 +79,7 @@ describe("ReverseDcfMethodology", () => {
   it("builds each choice cell from published fields", () => {
     const { container } = render(<ReverseDcfMethodology m={fixture} />);
     const choice = (key: string) =>
-      collapse(container.querySelector(`tr[data-assumption="${key}"] td:nth-child(2)`)?.textContent ?? "");
+      squash(container.querySelector(`tr[data-assumption="${key}"] td:nth-child(2)`)?.textContent ?? "");
     expect(choice("forecast_horizon")).toBe("5 years");
     expect(choice("terminal_value_method")).toBe("Grows forever at 2.5%");
     expect(choice("discount_rate")).toMatch(/^10%, your setting/);
@@ -80,7 +101,7 @@ describe("ReverseDcfMethodology", () => {
   it("heads each caveat with its published applies_when, verbatim", () => {
     const { container } = render(<ReverseDcfMethodology m={fixture} />);
     const text = pageText(container);
-    for (const c of fixture.caveats) expect(text).toContain(`…${collapse(c.applies_when)}`);
+    for (const c of fixture.caveats) expect(text).toContain(`…${squash(c.applies_when)}`);
     // Found rendering the page: "Read it with care when… …when the filer" said "when" twice.
     expect(text).not.toContain("…when");
   });
@@ -88,6 +109,32 @@ describe("ReverseDcfMethodology", () => {
   it("states the solver's search range", () => {
     const { container } = render(<ReverseDcfMethodology m={fixture} />);
     expect(pageText(container)).toContain("between −50% and +100% a year");
+  });
+
+  it("shows no setting at all when a published rate is malformed", () => {
+    const blank = structuredClone(fixture);
+    blank.assumptions.terminal_value_method.default_terminal_growth = " ";
+    blank.assumptions.discount_rate.default = "";
+    blank.solver.lower_bound = "abc";
+    const { container } = render(<ReverseDcfMethodology m={blank} />);
+    const choice = (key: string) =>
+      squash(container.querySelector(`tr[data-assumption="${key}"] td:nth-child(2)`)?.textContent ?? "");
+    expect(choice("terminal_value_method")).toBe("");
+    expect(choice("discount_rate")).toMatch(/^Your setting/);
+    // No invented "0%" in any choice cell (the rationales legitimately say "10%").
+    expect(choice("terminal_value_method") + choice("discount_rate")).not.toContain("%");
+    expect(pageText(container)).not.toContain("searched for between");
+  });
+
+  it("keeps the column headers in the accessibility tree at every width", () => {
+    // display:none (Tailwind `hidden`) would drop them on mobile; sr-only only hides
+    // them visually (Codex review of #171).
+    const { container, getAllByRole } = render(<ReverseDcfMethodology m={fixture} />);
+    const thead = container.querySelector("thead");
+    expect(thead?.className.split(/\s+/)).not.toContain("hidden");
+    expect(thead?.className.split(/\s+/)).toContain("sr-only");
+    expect(getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["Assumption", "Our choice", "Why"]);
+    expect(getAllByRole("cell")).toHaveLength(3 * Object.keys(fixture.assumptions).length);
   });
 });
 
@@ -99,13 +146,23 @@ describe("percent", () => {
     ["-0.50", true, "−50%"],
     ["1.00", true, "+100%"],
     ["0", true, "0%"],
+    ["-0", true, "0%"],
+    ["0.0000001", false, "0.00001%"],
+    // Codex review of #171: the old 6-place cap turned both of these into "0%".
+    ["0.000000001", false, "0.0000001%"],
+    ["-0.000000001", false, "−0.0000001%"],
+    ["12", false, "1200%"],
+    ["0.5", false, "50%"],
   ])("%s → %s", (input, signed, expected) => {
     expect(percent(input, signed)).toBe(expected);
   });
 
-  it("returns the input unchanged when it is not a number", () => {
-    expect(percent("n/a")).toBe("n/a");
-  });
+  it.each(["", " ", "n/a", "1e-3", "0.1.2", "+0.1", ".5", "Infinity"])(
+    "rejects %j rather than reading it as a number",
+    (input) => {
+      expect(percent(input)).toBeNull();
+    },
+  );
 });
 
 describe("MethodologyPage", () => {
@@ -131,7 +188,7 @@ describe("MethodologyPage", () => {
     expect(text).toContain("What we assumed, and why");
     expect(publishedTexts().filter((t) => !text.includes(t))).toEqual([]);
     // The description renders once, not once from the page and once from the section.
-    expect(text.split(collapse(fixture.description)).length - 1).toBe(1);
+    expect(text.split(squash(fixture.description)).length - 1).toBe(1);
   });
 
   it("leaves an academic model's page without the reverse DCF sections", async () => {
