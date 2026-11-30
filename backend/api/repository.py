@@ -60,11 +60,15 @@ from debt.profile import PROFILE_CONCEPTS, profile_for_facts
 from fundamentals.engine import FUNDAMENTALS_CONCEPTS, FundamentalsFigure, fundamentals_for_facts
 from raw_store.market_prices import resolve_fye_price
 from report_footer.engine import FormulaVersion, build_report_footer
+from pipeline.universe import PHASE1_UNIVERSE
 from valuation.overview import DCF_CONCEPTS
 from valuation.store import load_reverse_dcf
 from diff.engine import diff_company_since, latest_filing_pivot
 from trajectory.engine import trajectories_for_scores
 from rewards_risks.engine import rewards_risks_for_overview
+
+#: cik -> the readable name the universe declares for it (Ops 9's price sentence).
+_DISPLAY_NAMES: dict[str, str] = {e.cik: e.name for e in PHASE1_UNIVERSE if e.cik}
 
 _DERIVATION_OPERANDS = {rule.rule: rule.operands for rule in DERIVATION_RULES}
 _DERIVATION_OPERATIONS = {rule.rule: rule.operation for rule in DERIVATION_RULES}
@@ -464,7 +468,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
     reverse_dcf = None
     dcf = await load_reverse_dcf(session, issuer.cik)
     if dcf is not None:
-        base, grid, (cagr, cagr_from, cagr_to) = dcf
+        base, grid, (cagr, cagr_from, cagr_to), comparison = dcf
         facts_by_name = {
             fact.canonical_concept: fact
             for fact in debt_facts
@@ -496,7 +500,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                     name="free_cash_flow",
                     value=float(base.free_cash_flow),
                     derived_from=["cash_from_operations", "capex"],
-                    derivation="reverse_dcf_v1.free_cash_flow",
+                    derivation=f"{base.spec_version}.free_cash_flow",
                     operation="subtract",
                     unit=(cash_from_operations_fact or capex_fact).unit
                     if cash_from_operations_fact or capex_fact
@@ -526,7 +530,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                     name="market_cap",
                     value=float(base.market_cap),
                     derived_from=["shares_outstanding", "market_price"],
-                    derivation="reverse_dcf_v1.market_cap",
+                    derivation=f"{base.spec_version}.market_cap",
                     operation="multiply",
                     unit=reporting_currency,
                     observed_on=base.market_price_date.isoformat()
@@ -582,7 +586,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                     name="enterprise_value",
                     value=float(base.enterprise_value),
                     derived_from=["market_cap", "total_debt", "cash_and_equivalents"],
-                    derivation="reverse_dcf_v1.enterprise_value",
+                    derivation=f"{base.spec_version}.enterprise_value",
                     operation="add_then_subtract",
                     unit=reporting_currency,
                 )
@@ -612,6 +616,15 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
             historical_revenue_cagr=float(cagr) if cagr is not None else None,
             historical_from_fiscal_year=cagr_from,
             historical_to_fiscal_year=cagr_to,
+            # Read back as stored (AD-1): a float conversion, never arithmetic.
+            implied_multiple=_f(comparison.implied_multiple),
+            range_low_multiple=_f(comparison.range_low_multiple),
+            range_high_multiple=_f(comparison.range_high_multiple),
+            historical_multiple=_f(comparison.historical_multiple),
+            recent_revenue_cagr=_f(comparison.recent_revenue_cagr),
+            recent_multiple=_f(comparison.recent_multiple),
+            recent_from_fiscal_year=comparison.recent_from_fiscal_year,
+            recent_to_fiscal_year=comparison.recent_to_fiscal_year,
             caveats=list(base.caveats),
             attribution=base.attribution,
             spec_version=base.spec_version,
@@ -768,6 +781,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
         cik=issuer.cik,
         ticker=issuer.ticker,
         name=issuer.name,
+        display_name=_DISPLAY_NAMES.get(issuer.cik, issuer.name),
         lenses_live=lenses_live,
         lenses_pending=PENDING_LENSES,
         verdict=verdict,

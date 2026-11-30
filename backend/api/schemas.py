@@ -188,7 +188,7 @@ class SensitivityCellOut(BaseModel):
 
 
 class ReverseDcfOut(BaseModel):
-    """What growth today's price implies (Epic 6).
+    """What growth the fiscal-year-end price implies (Epic 6).
 
     Deliberately carries NO fair value, target price or upside, and the grid carries
     no midpoint. Running the model backwards exists precisely to avoid producing a
@@ -220,6 +220,19 @@ class ReverseDcfOut(BaseModel):
     historical_revenue_cagr: float | None
     historical_from_fiscal_year: int | None
     historical_to_fiscal_year: int | None
+    #: The price card's comparison figures (Ops 9, reverse_dcf_v2). Each multiple is
+    #: (1+rate)^5, computed and STORED on the write path; this schema only carries
+    #: them. NULL exactly when the rate it is the multiple of is NULL.
+    implied_multiple: float | None = None
+    range_low_multiple: float | None = None
+    range_high_multiple: float | None = None
+    historical_multiple: float | None = None
+    #: Revenue growth over FY-5 to FY. The from-year is later when FY-5 is not filed,
+    #: and the card names the real span rather than calling it five years.
+    recent_revenue_cagr: float | None = None
+    recent_multiple: float | None = None
+    recent_from_fiscal_year: int | None = None
+    recent_to_fiscal_year: int | None = None
     #: Annotations that never alter the figure (capital intensity, interest
     #: classification). Text comes from the spec, not inferred downstream.
     caveats: list[str] = []
@@ -324,7 +337,12 @@ class ReportFooterOut(BaseModel):
 class CompanyOverviewOut(BaseModel):
     cik: str
     ticker: str
+    #: EDGAR's conformed registry name as stored ("CANADIAN PACIFIC KANSAS CITY  LTD/CN").
     name: str
+    #: The name as a reader says it, from the universe ("Canadian Pacific Kansas City
+    #: Limited"); falls back to `name` for an issuer outside it. Used inside prose,
+    #: where a registry name reads as shouting (Ops 9's price sentence).
+    display_name: str | None = None
     lenses_live: list[str]
     lenses_pending: list[str]
     verdict: list[VerdictItem]

@@ -236,7 +236,8 @@ async def test_active_companies_match_golden(db_session) -> None:
 
 
 def _present_value(fcf0: float, growth: float, discount: float, terminal: float, years: int) -> float:
-    """PV of `years` explicit cash flows plus a perpetuity, per reverse_dcf_v1.
+    """PV of `years` explicit cash flows plus a perpetuity, per reverse_dcf_v1/v2
+    (v2 carries every v1 assumption unchanged; `test_v2_carries_every_v1_assumption_unchanged`).
 
     Free cash flow grows at exactly the revenue growth rate because the spec holds
     the free-cash-flow margin constant (A-4), so one rate drives both.
@@ -357,6 +358,48 @@ async def _assert_reverse_dcf(db_session, cik: str, company: dict) -> None:
         f"{ticker} FY{fiscal_year} implied growth: independent solve gave {implied!r}, "
         f"golden says {expected['implied_growth']!r}"
     )
+
+    if "recent_revenue" in expected:
+        await _assert_recent_revenue(db_session, cik, ticker, fiscal_year, expected["recent_revenue"])
+
+
+async def _assert_recent_revenue(db_session, cik: str, ticker: str, fiscal_year: int, want: dict) -> None:
+    """Ops 9: the price card's recent window, FY-5 to FY (reverse_dcf_v2 `comparison`).
+
+    Three checks, in order of independence: the canonical revenue equals the figures
+    hand-read from the fixture; plain arithmetic on those equals the golden CAGR; and
+    the PRODUCTION function over the same canonical facts agrees. Only the last
+    imports valuation/, and it is what the golden value exists to pin.
+    """
+    from valuation.overview import growth_multiple, recent_revenue_cagr
+
+    rows = (
+        await db_session.execute(
+            select(CanonicalFact).where(
+                CanonicalFact.issuer_cik == cik,
+                CanonicalFact.mapping_version == MAPPING_VERSION,
+                CanonicalFact.superseded.is_(False),
+                CanonicalFact.canonical_concept == "revenue",
+            )
+        )
+    ).scalars().all()
+    by_year = {r.fiscal_year: r for r in rows}
+    # Assert the data exists before anything about it (the vacuous-test lesson).
+    assert len(by_year) >= 6, f"{ticker}: only {sorted(by_year)} revenue years; the window is not a subset"
+
+    first, last = want["from_fiscal_year"], want["to_fiscal_year"]
+    assert last == fiscal_year and first == fiscal_year - 5
+    assert float(by_year[first].value) == want["revenue_from"], f"{ticker} FY{first} revenue"
+    assert float(by_year[last].value) == want["revenue_to"], f"{ticker} FY{last} revenue"
+
+    independent = (want["revenue_to"] / want["revenue_from"]) ** (1 / 5) - 1
+    assert abs(independent - want["cagr"]) < 1e-9, f"{ticker}: golden cagr disagrees with its own operands"
+
+    history = {year: {"revenue": fact} for year, fact in by_year.items() if year <= fiscal_year}
+    cagr, got_from, got_to = recent_revenue_cagr(history, fiscal_year)
+    assert (got_from, got_to) == (first, last), f"{ticker} recent window"
+    assert abs(float(cagr) - want["cagr"]) < 1e-9, f"{ticker} recent cagr: production gave {cagr}"
+    assert abs(float(growth_multiple(cagr)) - want["multiple"]) < 1e-9, f"{ticker} recent multiple"
 
 
 def test_corrupting_a_golden_implied_growth_fails() -> None:

@@ -29,14 +29,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import CanonicalFact, ReverseDcfCell, ReverseDcfRun
 from canonicalization.mappings import MAPPING_VERSION
-from valuation.overview import DCF_CONCEPTS, reverse_dcf_for_issuer
+from valuation.overview import DCF_CONCEPTS, RevenueComparison, reverse_dcf_for_issuer
 from valuation.reverse_dcf import SPEC_VERSION, ReverseDcf
 from valuation.sensitivity import SensitivityCell, SensitivityGrid
 
 #: What `reverse_dcf_for_issuer` returns and what `load_reverse_dcf` reconstructs.
 ReverseDcfBundle = tuple[
-    ReverseDcf, SensitivityGrid | None, tuple[Decimal | None, int | None, int | None]
+    ReverseDcf,
+    SensitivityGrid | None,
+    tuple[Decimal | None, int | None, int | None],
+    RevenueComparison,
 ]
+
+#: The comparison fields, written and read by name so the two sides cannot drift.
+_COMPARISON_FIELDS = tuple(RevenueComparison.__dataclass_fields__)
 
 
 async def _dcf_facts(session: AsyncSession, issuer_cik: str) -> list[CanonicalFact]:
@@ -83,7 +89,7 @@ async def materialize_reverse_dcf(
     )
     if computed is None:
         return None
-    base, grid, (cagr, cagr_from, cagr_to) = computed
+    base, grid, (cagr, cagr_from, cagr_to), comparison = computed
 
     values = {
         "issuer_cik": issuer_cik,
@@ -115,6 +121,7 @@ async def materialize_reverse_dcf(
         "historical_revenue_cagr": cagr,
         "historical_from_fiscal_year": cagr_from,
         "historical_to_fiscal_year": cagr_to,
+        **{name: getattr(comparison, name) for name in _COMPARISON_FIELDS},
     }
 
     statement = pg_insert(ReverseDcfRun).values(**values)
@@ -258,4 +265,4 @@ async def load_reverse_dcf(
         run.historical_revenue_cagr,
         run.historical_from_fiscal_year,
         run.historical_to_fiscal_year,
-    )
+    ), RevenueComparison(**{name: getattr(run, name) for name in _COMPARISON_FIELDS})

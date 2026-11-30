@@ -252,3 +252,62 @@ def test_horizon_matches_the_declared_assumption() -> None:
     """The solver reads the horizon from the spec rather than hardcoding five, so the
     published assumption and the applied one cannot drift."""
     assert HORIZON_YEARS == load_spec()["assumptions"]["forecast_horizon"]["years"] == 5
+
+
+def _user_facing_strings(node, path=""):
+    """Every string a reader sees: description, attribution, and every `rationale`
+    or `statement`. `note` fields are maintainer-facing and may quote v1's wording."""
+    if isinstance(node, dict):
+        for key, value in node.items():
+            here = f"{path}.{key}" if path else key
+            if key in ("description", "attribution", "rationale", "statement", "reason") and isinstance(value, str):
+                yield here, value
+            else:
+                yield from _user_facing_strings(value, here)
+    elif isinstance(node, list):
+        for index, value in enumerate(node):
+            yield from _user_facing_strings(value, f"{path}[{index}]")
+
+
+def test_no_published_string_calls_the_price_todays() -> None:
+    """The solve uses the fiscal-year-end close, which can be months old (BCE's card
+    is FY2023). Closes engineering-findings.yaml#reverse_dcf_attribution_says_todays_price."""
+    strings = list(_user_facing_strings(load_spec()))
+    assert len(strings) >= 10, "the walker found too few strings to be checking anything"
+    offenders = [path for path, text in strings if "today's price" in " ".join(text.lower().split())]
+    assert offenders == []
+    assert "fiscal year end" in load_spec()["attribution"]
+
+
+def test_the_comparison_windows_are_declared_as_data() -> None:
+    from valuation.reverse_dcf import MINIMUM_FILED_YEARS, MULTIPLE_YEARS, RECENT_WINDOW_YEARS
+
+    comparison = load_spec()["comparison"]
+    assert (MULTIPLE_YEARS, RECENT_WINDOW_YEARS, MINIMUM_FILED_YEARS) == (5, 5, 3)
+    assert MULTIPLE_YEARS == HORIZON_YEARS, "the card reads 'over the next 5 years' for both"
+    assert comparison["rationale"].strip()
+
+
+def test_v2_carries_every_v1_assumption_unchanged() -> None:
+    """v2 is a wording and comparison change only. If any block that feeds the solver
+    or the grid differed, stored v1 and v2 runs would disagree on the implied rate
+    while the methodology page described them as the same model."""
+    import yaml
+
+    from valuation.reverse_dcf import SPEC_PATH
+
+    assert SPEC_PATH.name == "reverse_dcf_v2.yaml"
+    v1 = yaml.safe_load((SPEC_PATH.parent / "reverse_dcf_v1.yaml").read_text())
+    v2 = load_spec()
+    for block in (
+        "enterprise_value", "free_cash_flow", "caveats", "sensitivity_grid", "solver",
+        "insufficient_data_when", "output",
+    ):
+        assert v2[block] == v1[block], block
+    for name, assumption in v1["assumptions"].items():
+        mine = dict(v2["assumptions"][name])
+        theirs = dict(assumption)
+        # Only solve_target's rationale may change (the "today's price" wording).
+        if name == "solve_target":
+            mine.pop("rationale"), theirs.pop("rationale")
+        assert mine == theirs, name

@@ -144,6 +144,9 @@ CURATED_SECTIONS = (
     "breakdown_rows_show_internal_keys",
     "score_display_has_two_formatters",
     "reverse_dcf_attribution_says_todays_price",
+    "ops_9_price_card_live_verification",
+    "reverse_dcf_methodology_page_does_not_render_rationales",
+    "migration_parent_shared_by_ops_9_and_13_5b",
 )
 
 pytestmark = pytest.mark.skipif(

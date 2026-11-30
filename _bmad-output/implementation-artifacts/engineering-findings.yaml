@@ -6437,7 +6437,16 @@ score_display_has_two_formatters:
     than patching each.
 
 reverse_dcf_attribution_says_todays_price:
-  status: open
+  status: resolved
+  resolved: 2026-11-29
+  resolved_by: >
+    Ops 9. `backend/formulas/specs/reverse_dcf_v2.yaml` names the fiscal-year-end
+    price in its description, solve_target rationale and attribution; v1 is
+    untouched. `test_no_published_string_calls_the_price_todays` walks every
+    user-facing string in the loaded spec, and `test_v2_carries_every_v1_assumption_unchanged`
+    proves the wording change moved no figure (all 14 dev-store filers re-solved to
+    the identical implied growth under v2). Production needs `make reverse-dcf` (or
+    the nightly run) after deploy to re-stamp every row.
   found: 2026-11-25
   found_by: Demo-readiness pass over AAPL's live reverse DCF card (Ops 8).
   finding: >
@@ -6452,3 +6461,74 @@ reverse_dcf_attribution_says_todays_price:
     beside the fiscal year, and the frontend's own copy no longer says today's.
     Fix with reverse_dcf_v2 (wording only, no computation change) so the next
     pipeline run re-stamps every row.
+
+ops_9_price_card_live_verification:
+  status: verified
+  verified: 2026-11-29
+  scope: >
+    Ops 9 (reverse_dcf_v2 + mockup D). Dev store only; NO live EDGAR fetch was made:
+    the new figures are revenue CAGRs over already-canonicalized `revenue` facts that
+    every filer's long-run CAGR has read since Story 6.5, so per-year coverage was
+    read from the store (re-bucketed fiscal years, as canonicalization stores them)
+    rather than re-fetched.
+  findings: >
+    `make reverse-dcf` materialized all 14 dev-store issuers under v2. Every implied
+    growth equals its v1 value exactly. Every recent window is a full FY-5..FY span,
+    so no live filer exercises the short-window label (AC 14) and none has a negative
+    implied rate (AC 12, OTEX lowest at 0.6%); both are covered by unit tests only.
+    Four ranges cross x1 (OTEX, BCE, CPB, QSR). NVDA's last five years are x12.95 and
+    SHOP's range reaches x13.77, so the card widens its own axis (x15) instead of
+    using mockup D's fixed x6. AAPL: implied 27.64% (x3.39), range 8.39-40.87%
+    (x1.50-x5.55), long-run 15.25% since FY2009 (x2.03), last 5 years 5.53% (x1.31).
+  rendered: >
+    Browser, localhost:3003 against :8003. AAPL desktop dark + light, #sensitivity
+    deep link opens the accordion, grid measured at a simulated 360px body (266px in
+    a 270px box, no page scroll); SU insufficient data (reason, two track-record bars,
+    inputs only); CP CAD ('C$90.58B'); BCE FY2023 (price 2023-12-29, window
+    FY2018-FY2023); NVDA x15 axis; all 14 sentences read by server render. No console
+    errors.
+  found_while_rendering: >
+    Five defects, all fixed in Ops 9 because each was user-visible on this card: the
+    sentence used EDGAR's registry name ('CANADIAN PACIFIC KANSAS CITY  LTD/CN'), now
+    the universe's display_name; 'Campbell's'' possessive; BCE's -0.9%/yr range low
+    printed as x1.0 (now x0.95); the x1 axis label collided with x0 at 741px; the grid
+    was 1px wider than a 360px screen.
+  golden: >
+    CCJ FY2019-FY2024 pinned (recent cagr 0.1097619274, hand-read from the fixture).
+    The trimmed us-gaap fixtures carry 3-4 revenue years, where the recent window IS
+    the whole history; an entry there would restate the long-run figure.
+
+reverse_dcf_methodology_page_does_not_render_rationales:
+  status: open
+  found: 2026-11-29
+  found_by: Ops 9, checking that /methodology/reverse_dcf shows the new comparison rationale.
+  finding: >
+    reverse_dcf_v2.yaml (and v1) state that each `rationale` "is rendered verbatim on
+    /methodology". The API publishes them (`explanation/methodology.py` returns
+    assumptions, caveats, solver, comparison with notes stripped), but
+    `frontend/app/methodology/[model]/page.tsx` renders none of the reverse DCF's
+    assumption rationales: the page carries the description and the input list only
+    ('Five years is a common convention' appears 0 times, on this branch and on older
+    code). A conformance-rule instance: the spec's prose claims a rendering nothing
+    performs or tests.
+  disposition: >
+    Deferred, not blocking Ops 9: its AC requires the comparison rationale to be
+    PUBLISHED, which the API now does (`test_the_comparison_rationale_is_published_without_its_note`).
+    A follow-up story should render the assumptions, caveats and comparison sections
+    and add a render test that fails when a published rationale is missing.
+
+migration_parent_shared_by_ops_9_and_13_5b:
+  status: open
+  found: 2026-11-29
+  found_by: Ops 9, applying its migration to the shared dev database.
+  finding: >
+    Ops 9's `9c993b00d588` and Story 13.5b's `c4e8b1d93f27` (PR #159, open) both
+    revise `a9d3e7f25c18`. The dev database is stamped c4e8b1d93f27 by the 13.5b
+    session, so Ops 9's columns were added there directly with
+    `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` and the stamp left alone.
+  disposition: >
+    Whichever PR merges SECOND re-parents its migration onto the other's
+    (down_revision), or alembic sees two heads. After both merge, the dev database
+    needs `alembic stamp 9c993b00d588` only if 13.5b lands second; if Ops 9 lands
+    second, its upgrade runs ADD COLUMN on columns that already exist on dev, so
+    stamp it instead of upgrading.

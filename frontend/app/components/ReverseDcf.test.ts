@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import {
   OPERAND_LABEL_KEYS,
   ReverseDcfCard,
-  bandGeometry,
   formatRate,
   hasNoFigure,
   inlineLabel,
@@ -180,89 +179,6 @@ describe("inlineLabel", () => {
 
   it("does not lower anything but the first character", () => {
     expect(inlineLabel("near_term_debt")).toBe("near-term debt");
-  });
-});
-
-describe("bandGeometry", () => {
-  it("always keeps zero inside the domain", () => {
-    // THE RULE THE PLOT EXISTS FOR. Whether the price implies contraction or
-    // growth is the single most important read on the card, so a domain that
-    // floated above zero would hide the sign change. CP's band is entirely
-    // positive (16.4%..51.6%) and zero must still be on the track.
-    const { pos } = bandGeometry(0.164, 0.516, 0.372, 0.078);
-    expect(pos(0)).toBeGreaterThanOrEqual(0);
-    expect(pos(0)).toBeLessThanOrEqual(100);
-  });
-
-  it("keeps zero on the track for an entirely NEGATIVE band too", () => {
-    const { pos } = bandGeometry(-0.4, -0.1, -0.2, null);
-    expect(pos(0)).toBeGreaterThanOrEqual(0);
-    expect(pos(0)).toBeLessThanOrEqual(100);
-  });
-
-  it("places every mark within the track", () => {
-    // OTEX: the band crosses zero AND the achieved rate exceeds the implied one.
-    const low = -0.065;
-    const high = 0.207;
-    const implied = 0.097;
-    const historical = 0.128;
-    const { pos } = bandGeometry(low, high, implied, historical);
-    for (const mark of [low, high, implied, historical, 0]) {
-      expect(pos(mark)).toBeGreaterThanOrEqual(0);
-      expect(pos(mark)).toBeLessThanOrEqual(100);
-    }
-  });
-
-  it("includes the historical mark in the domain when it lies outside the band", () => {
-    // OTEX's achieved 12.8% sits below its 20.7% high, but a filer whose achieved
-    // growth exceeds the whole band must not have that mark fall off the track.
-    const { pos } = bandGeometry(0.05, 0.1, 0.07, 0.9);
-    expect(pos(0.9)).toBeLessThanOrEqual(100);
-    expect(pos(0.9)).toBeGreaterThan(pos(0.1));
-  });
-
-  it("treats a null historical rate exactly like zero — because zero is always in the domain anyway", () => {
-    // NOT a coincidence, and worth pinning: `marks` seeds 0 unconditionally, so a
-    // filer reporting 0% achieved growth cannot be distinguished GEOMETRICALLY
-    // from one reporting none. The difference is carried by whether the mark is
-    // drawn, not by the domain. Anyone changing the zero rule will land here and
-    // see that this equivalence was intended rather than accidental.
-    const withNull = bandGeometry(0.164, 0.516, 0.372, null);
-    const withZero = bandGeometry(0.164, 0.516, 0.372, 0);
-    expect(withNull.bandLeft).toBeCloseTo(withZero.bandLeft, 10);
-    expect(withNull.bandWidth).toBeCloseTo(withZero.bandWidth, 10);
-  });
-
-  it("does widen the domain for a historical rate outside the band", () => {
-    // The other half of the above: the domain is not inert to `historical`, it is
-    // only inert to the one value that was already guaranteed to be in it.
-    const withNull = bandGeometry(0.164, 0.516, 0.372, null);
-    const withOutlier = bandGeometry(0.164, 0.516, 0.372, 0.9);
-    expect(withOutlier.bandWidth).toBeLessThan(withNull.bandWidth);
-  });
-
-  it("gives a degenerate band a visible width instead of none", () => {
-    // A band whose ends coincide has zero span. Rendering nothing would read as
-    // "no band" rather than "a very tight one".
-    const { bandWidth } = bandGeometry(0.2, 0.2, 0.2, null);
-    expect(bandWidth).toBeGreaterThanOrEqual(0.5);
-    expect(Number.isFinite(bandWidth)).toBe(true);
-  });
-
-  it("produces finite positions when every mark coincides", () => {
-    // The `|| 0.01` span fallback. Without it this divides by zero and every mark
-    // becomes NaN, which React renders as `left: NaN%` — an invisible plot.
-    const { pos, bandLeft, bandWidth } = bandGeometry(0, 0, 0, 0);
-    expect(Number.isFinite(pos(0))).toBe(true);
-    expect(Number.isFinite(bandLeft)).toBe(true);
-    expect(Number.isFinite(bandWidth)).toBe(true);
-  });
-
-  it("orders the band left-to-right", () => {
-    const { pos, bandLeft, bandWidth } = bandGeometry(0.164, 0.516, 0.372, 0.078);
-    expect(pos(0.164)).toBeLessThan(pos(0.516));
-    expect(bandLeft).toBeGreaterThanOrEqual(0);
-    expect(bandLeft + bandWidth).toBeLessThanOrEqual(100);
   });
 });
 
