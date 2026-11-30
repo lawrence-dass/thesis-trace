@@ -1,17 +1,34 @@
-// What the stored market price implies about growth (Epic 6, Story 6.6).
+// What the fiscal-year-end price implies about growth (Epic 6, Story 6.6; redesigned
+// in Ops 9 to mockup D so a non-financial reader can answer what is being asked,
+// what the answer is, and how sure it is).
 //
-// Presentation only — every figure here is computed by the backend solver and
-// read verbatim (AD-8). Nothing on this card is derived in the browser except
-// the pixel positions of the marks.
+// Presentation only — every figure here is computed by the backend and read
+// verbatim (AD-8), including the 5-year multiples. The browser picks words and
+// pixel positions, nothing else.
 //
-// Two rules govern the design, both inherited from the API contract:
+// Three layers, in reading order:
+//  1. One sentence (mockup A's wording) and three ×-bars, for anyone.
+//  2. The range, stated as a range, with "doesn't say whether the market is right".
+//  3. The analyst grid and every input, in a closed accordion at the card's foot.
 //
-//  1. THE RANGE IS THE ANSWER. Real bands are ~30 percentage points wide and two
-//     of them cross zero, so the point figure is drawn INSIDE the band rather
-//     than above it — a large solitary number would read as a precise estimate.
-//  2. There is no fair value, price target, upside or midpoint anywhere, because
-//     running the model backwards exists precisely to avoid producing one.
+// Unchanged rule: no fair value, price target, upside or midpoint anywhere, because
+// running the model backwards exists precisely to avoid producing one.
 
+import {
+  axisTicks,
+  barRows,
+  barsAriaLabel,
+  formatMultiple,
+  pct,
+  priceSentence,
+  rangeFigures,
+  scaleMax,
+  shortName,
+  teaserText,
+  trackPct,
+  type BarRow,
+} from "./reverseDcfCard";
+import { SensitivityDetails } from "./SensitivityDetails";
 import { Badge } from "./ui/Badge";
 import { Card } from "./ui/Card";
 import { CitationChip } from "./ui/CitationChip";
@@ -61,6 +78,17 @@ export type ReverseDcf = {
   historical_revenue_cagr: number | null;
   historical_from_fiscal_year: number | null;
   historical_to_fiscal_year: number | null;
+  // reverse_dcf_v2's comparison figures (Ops 9). Stored on the write path; the card
+  // reads them and never raises a rate to a power itself. Optional because a v1
+  // response (an un-migrated API) carries none of them.
+  implied_multiple?: number | null;
+  range_low_multiple?: number | null;
+  range_high_multiple?: number | null;
+  historical_multiple?: number | null;
+  recent_revenue_cagr?: number | null;
+  recent_multiple?: number | null;
+  recent_from_fiscal_year?: number | null;
+  recent_to_fiscal_year?: number | null;
   caveats?: string[];
   attribution: string;
   spec_version: string;
@@ -193,12 +221,25 @@ export function priceBasis(
   };
 }
 
-export function ReverseDcfCard({ dcf, cik }: { dcf?: ReverseDcf | null; cik?: string }) {
+export function ReverseDcfCard({
+  dcf,
+  cik,
+  companyName = "This company",
+}: {
+  dcf?: ReverseDcf | null;
+  cik?: string;
+  companyName?: string;
+}) {
   // `null` means the filer resolved NO fiscal year at all — there is no run to
   // describe, so there is nothing to be missing. This is not the AD-16 case:
   // a filer that ran and could not resolve comes back as an OBJECT carrying
   // `insufficient_data` and a reason, and is rendered in full below.
   if (!dcf) return null;
+
+  const sentence = priceSentence(dcf, companyName);
+  const rows = barRows(dcf);
+  const cells = dcf.sensitivity ?? [];
+  const resolvedCells = cells.filter((c) => c.implied_growth !== null);
 
   return (
     <section className="space-y-3">
@@ -207,42 +248,53 @@ export function ReverseDcfCard({ dcf, cik }: { dcf?: ReverseDcf | null; cik?: st
       </h2>
       {/* AC: the assumptions must read as ThesisTrace's, distinctly from the four
           academic models above, so the page cannot be mistaken for a published
-          model's output. Stated here in the section lead, again on the assumption
-          chips, and once more in the API's own attribution line at the foot. */}
+          model's output. Stated here, on the badge, and in the attribution. */}
       <p className="text-label text-[var(--color-ink-faint)]">
         Not a published model and not a valuation — ThesisTrace runs a discounted cash
         flow backwards to ask what growth the market price would require.
       </p>
 
-      <Card className="space-y-5">
+      <Card className="space-y-5 overflow-hidden">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-label font-semibold text-[var(--color-ink)]">
-              <Term id="implied-growth-rate">Implied revenue growth</Term>
+              <Term id="implied-growth-rate">What is the price betting on?</Term>
             </h3>
             <Badge variant="brand" icon={false}>
               ThesisTrace assumptions
             </Badge>
           </div>
-          <span className="text-caption text-[var(--color-ink-faint)]">
-            FY{dcf.fiscal_year}
-            {(() => {
-              const basis = priceBasis(dcf);
-              return basis ? (
-                <>
-                  {" · price "}
-                  <span className="font-mono tabular-nums">
-                    {basis.price}
-                    {basis.unit ? ` ${basis.unit}` : ""}
-                  </span>
-                  {` on ${basis.date}`}
-                </>
-              ) : null;
-            })()}
-          </span>
+          <PriceLine dcf={dcf} />
         </div>
 
-        {hasNoFigure(dcf) ? <InsufficientData dcf={dcf} /> : <Resolved dcf={dcf} />}
+        {sentence ? (
+          <p className="max-w-[62ch] text-title leading-snug text-[var(--color-ink)]">
+            {sentence.map((s, i) =>
+              s.figure ? (
+                <span key={i} className="font-semibold tabular-nums text-[var(--color-brand-link)]">
+                  {s.text}
+                </span>
+              ) : (
+                <span key={i}>{s.text}</span>
+              ),
+            )}
+          </p>
+        ) : (
+          <InsufficientData dcf={dcf} />
+        )}
+
+        {rows.length > 0 ? (
+          <div className="space-y-3">
+            <p className="text-caption text-[var(--color-ink-muted)]">
+              {sentence
+                ? `The same comparison as how much bigger revenue gets over ${dcf.horizon_years} years:`
+                : `What the company has actually done, as how much bigger revenue got over ${dcf.horizon_years} years:`}
+            </p>
+            <MultipleBars rows={rows} years={dcf.horizon_years} />
+          </div>
+        ) : null}
+
+        {sentence ? <RangeLine dcf={dcf} /> : null}
 
         {showsCaveats(dcf) ? (
           <ul className="space-y-1 border-t border-[var(--color-border)] pt-3">
@@ -254,50 +306,73 @@ export function ReverseDcfCard({ dcf, cik }: { dcf?: ReverseDcf | null; cik?: st
           </ul>
         ) : null}
 
-        {dcf.operands && dcf.operands.length > 0 ? (
-          <Operands operands={dcf.operands} cik={cik} fiscalYear={dcf.fiscal_year} />
-        ) : null}
-
         {/* The API's own words, not a paraphrase — it states that the discount
             rate is a setting rather than a fact about this company. */}
         <p className="border-t border-[var(--color-border)] pt-3 text-caption leading-relaxed text-[var(--color-ink-faint)]">
           {dcf.attribution}
         </p>
+
+        {/* AC 13: an insufficient run gets NO grid unless some cells resolved, but it
+            keeps its inputs — they are how a reader checks why it did not resolve. */}
+        <SensitivityDetails
+          title="For analysts · How sensitive is this?"
+          teaser={teaserText(resolvedCells.length > 0 ? cells : [], dcf.historical_revenue_cagr, companyName)}
+        >
+          {resolvedCells.length > 0 ? (
+            <SensitivityGrid dcf={dcf} cells={cells} companyName={companyName} />
+          ) : null}
+          <Assumptions dcf={dcf} />
+          {dcf.operands && dcf.operands.length > 0 ? (
+            <Operands operands={dcf.operands} cik={cik} fiscalYear={dcf.fiscal_year} />
+          ) : null}
+          <p className="text-caption leading-relaxed text-[var(--color-ink-faint)]">
+            Not a valuation and not a price target. Free cash flow is held at its FY{dcf.fiscal_year}{" "}
+            share of revenue, so revenue growth and cash-flow growth are the same number.
+          </p>
+        </SensitivityDetails>
       </Card>
     </section>
   );
 }
 
-/** AD-16: absence is SHOWN, with the reason. Not the maturity profile's
- *  render-nothing exception — this is a lens capability, so a filer it cannot
- *  cover must say so rather than vanish. */
+/** "FY2026 · price 341.07 USD on 2026-09-25" (Ops 8), from the stored operand. */
+function PriceLine({ dcf }: { dcf: ReverseDcf }) {
+  const basis = priceBasis(dcf);
+  return (
+    <span className="text-caption text-[var(--color-ink-faint)]">
+      FY{dcf.fiscal_year}
+      {basis ? (
+        <>
+          {" · price "}
+          <span className="font-mono tabular-nums">
+            {basis.price}
+            {basis.unit ? ` ${basis.unit}` : ""}
+          </span>
+          {` on ${basis.date}`}
+        </>
+      ) : null}
+    </span>
+  );
+}
+
+/** AD-16: absence is SHOWN, with the reason. The track-record bars still render
+ *  below it, because the company's own growth exists whether or not the DCF
+ *  resolves — Suncor's is 7.7% a year since FY2016. */
 function InsufficientData({ dcf }: { dcf: ReverseDcf }) {
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono text-headline font-semibold tabular-nums text-[var(--color-ink-faint)]">
-              —
-            </span>
-            <Badge variant="pending">Insufficient data</Badge>
-          </div>
-        </div>
-        {/* The achieved CAGR is computed independently of whether the DCF
-            resolves, so it EXISTS here — Suncor's is 7.7% over FY2016-FY2025.
-            Dropping it left the one card with no figure at all showing nothing,
-            when half of the comparison the story exists for was available. */}
-        <Achieved dcf={dcf} />
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-mono text-headline font-semibold tabular-nums text-[var(--color-ink-faint)]">—</span>
+        <Badge variant="pending">Insufficient data</Badge>
       </div>
       {dcf.reason ? (
-        <p className="text-label leading-relaxed text-[var(--color-ink-muted)]">{dcf.reason}</p>
+        <p className="text-label leading-relaxed text-[var(--color-ink-muted)]">
+          There is no answer for FY{dcf.fiscal_year}: {dcf.reason}.
+        </p>
       ) : null}
-      {/* A base can be insufficient while some grid cells still resolve (the
-          implied rate falls outside the solver's search bounds at the base pair
-          but not at every other one). No filer in the universe does this today,
-          so this is unobserved rather than verified — but dropping a resolved
-          band would invert the contract's rule that failed cells are shown, not
-          silently removed. */}
+      {/* A base can be insufficient while some grid cells still resolve. No filer
+          does this today, so this is unobserved rather than verified — but
+          dropping a resolved band would hide cells the contract says are shown. */}
       {dcf.range_low !== null && dcf.range_high !== null ? (
         <p className="text-caption text-[var(--color-ink-muted)]">
           Some assumption combinations still resolve:{" "}
@@ -309,183 +384,210 @@ function InsufficientData({ dcf }: { dcf: ReverseDcf }) {
           </span>
         </p>
       ) : null}
-      <Assumptions dcf={dcf} />
     </div>
   );
 }
 
-/** The filer's own achieved revenue growth. Shared by both branches, because it
- *  is available whether or not the reverse DCF resolved. */
-function Achieved({ dcf }: { dcf: ReverseDcf }) {
-  if (dcf.historical_revenue_cagr === null) return null;
+/** The three ×-bars on one shared axis (AC 9). Filed rows are solid; the price's
+ *  requirement is outlined in brand, with its range as a whisker, so what the
+ *  company did and what the price assumes can never be read as the same kind of
+ *  figure. Positioned divs, no charting library. */
+function MultipleBars({ rows, years }: { rows: BarRow[]; years: number }) {
+  const max = scaleMax(rows);
+  const one = trackPct(1, max);
   return (
-    <div>
-      <div className="font-mono text-title font-semibold tabular-nums text-[var(--color-ink-muted)]">
-        {formatRate(dcf.historical_revenue_cagr)}
-      </div>
-      <p className="text-caption text-[var(--color-ink-faint)]">
-        actually achieved
-        {dcf.historical_from_fiscal_year && dcf.historical_to_fiscal_year
-          ? `, FY${dcf.historical_from_fiscal_year}–FY${dcf.historical_to_fiscal_year}`
-          : ""}
-      </p>
-    </div>
-  );
-}
-
-function Resolved({ dcf }: { dcf: ReverseDcf }) {
-  const implied = dcf.implied_growth!;
-
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-x-6 gap-y-2">
-        <div>
-          <div className="font-mono text-headline font-semibold tabular-nums text-[var(--color-ink)]">
-            {formatRate(implied)}
+    <div
+      role="img"
+      aria-label={barsAriaLabel(rows, years)}
+      className="grid grid-cols-[1fr_5.5rem] items-center gap-x-3.5 gap-y-3 sm:grid-cols-[14rem_1fr_5.75rem]"
+    >
+      {rows.map((r) => (
+        <div key={r.key} className="contents">
+          <div className="col-span-2 -mb-2 text-caption text-[var(--color-ink-muted)] sm:col-span-1 sm:mb-0">
+            <span className="block text-label font-semibold text-[var(--color-ink)]">{r.label}</span>
+            {r.sub}
           </div>
-          <p className="text-caption text-[var(--color-ink-faint)]">
-            a year for {dcf.horizon_years} years, at a {formatRate(dcf.discount_rate, 0)} discount rate
-          </p>
+          <div className="relative h-[22px] rounded-[2px] bg-[var(--color-canvas)]">
+            <div
+              className={
+                r.kind === "assumed"
+                  ? "absolute inset-y-0 left-0 rounded-[2px] border-2 border-dashed border-[var(--color-brand-500)] bg-[var(--color-brand-50)]"
+                  : "absolute inset-y-0 left-0 rounded-[2px] bg-[color-mix(in_srgb,var(--color-ink)_55%,var(--color-surface))]"
+              }
+              style={{ width: `${trackPct(r.multiple, max)}%` }}
+            />
+            <div
+              className="absolute -inset-y-1 border-l border-dashed border-[var(--color-ink-faint)]"
+              style={{ left: `${one}%` }}
+            />
+            {r.whisker ? (
+              <div
+                className="absolute top-1/2 border-t-2 border-[var(--color-ink)] before:absolute before:-top-[7px] before:left-0 before:h-3 before:border-l-2 before:border-[var(--color-ink)] after:absolute after:-top-[7px] after:right-0 after:h-3 after:border-l-2 after:border-[var(--color-ink)]"
+                style={{
+                  left: `${trackPct(r.whisker.low, max)}%`,
+                  width: `${trackPct(r.whisker.high, max) - trackPct(r.whisker.low, max)}%`,
+                }}
+                title={`${formatMultiple(r.whisker.low)} to ${formatMultiple(r.whisker.high)} under other reasonable assumptions`}
+              />
+            ) : null}
+          </div>
+          <div
+            className={`text-right font-mono text-label font-semibold leading-tight tabular-nums ${
+              r.kind === "assumed" ? "text-[var(--color-brand-link)]" : "text-[var(--color-ink)]"
+            }`}
+          >
+            {formatMultiple(r.multiple)}
+            <small className="block text-caption font-normal text-[var(--color-ink-faint)]">
+              {r.rate < 0 ? "−" : ""}
+              {pct(r.rate)}/yr
+            </small>
+          </div>
         </div>
-        <Achieved dcf={dcf} />
+      ))}
+      <div className="relative col-start-1 -mt-1.5 h-4 text-[10.5px] text-[var(--color-ink-faint)] sm:col-start-2">
+        {axisTicks(max).map((t) => {
+          const at = trackPct(t.at, max);
+          const shift = t.at === 0 ? "" : t.at === max ? "-translate-x-full" : "-translate-x-1/2";
+          return (
+            <span key={t.label} className={`absolute top-0 whitespace-nowrap ${shift}`} style={{ left: `${at}%` }}>
+              {t.label}
+            </span>
+          );
+        })}
       </div>
-
-      <BandPlot dcf={dcf} />
-
-      <Assumptions dcf={dcf} />
     </div>
   );
 }
 
-/** The band across the declared assumption grid, with the filer's own achieved
- *  growth marked on the SAME axis — the comparison is the entire point of the
- *  capability, and putting the two on separate scales would defeat it.
- *
- *  Custom SVG-free rendering: positioned spans over a track. No charting
- *  library, per the story's constraint. */
-/** The band plot's geometry, as a pure function so its rules can be tested.
- *
- *  Extracted from `BandPlot` rather than left as a closure because three of these
- *  rules are load-bearing and none of them were enforced by anything:
- *  zero is always inside the domain, a degenerate band still gets a visible width,
- *  and every mark lands within the track.
- *
- *  Returns percentages, which is what the inline styles consume.
- */
-export function bandGeometry(
-  low: number,
-  high: number,
-  implied: number,
-  historical: number | null,
-): { pos: (value: number) => number; bandLeft: number; bandWidth: number } {
-  // Zero is ALWAYS in the domain. Two real bands cross it, and whether the price
-  // implies contraction or growth is the single most important read on this card —
-  // a domain that floated above zero would hide the sign change.
-  const marks = [low, high, implied, 0];
-  if (historical !== null) marks.push(historical);
-  const rawMin = Math.min(...marks);
-  const rawMax = Math.max(...marks);
-  // A band whose ends coincide has zero span; the fallback keeps the division
-  // below finite instead of producing NaN for every mark.
-  const span = rawMax - rawMin || 0.01;
-  const pad = span * 0.08;
-  const domainMin = rawMin - pad;
-  const domainMax = rawMax + pad;
-
-  const pos = (value: number) => ((value - domainMin) / (domainMax - domainMin)) * 100;
-
-  const bandLeft = pos(low);
-  // A floor, not a scale: a band too narrow to see would otherwise render as
-  // nothing at all, which reads as "no band" rather than "a very tight one".
-  const bandWidth = Math.max(pos(high) - bandLeft, 0.5);
-  return { pos, bandLeft, bandWidth };
+/** AC 10: the range in both units, and what the card does not claim. */
+function RangeLine({ dcf }: { dcf: ReverseDcf }) {
+  const r = rangeFigures(dcf);
+  return (
+    <p className="text-caption leading-relaxed text-[var(--color-ink-muted)]">
+      {r ? (
+        <>
+          <span aria-hidden="true">├──┤ </span>
+          How sure is this? It depends on assumptions. Under other reasonable settings the price needs
+          between <b className="text-[var(--color-ink)]">{r.low}</b> and{" "}
+          <b className="text-[var(--color-ink)]">{r.high}</b> a year
+          {r.lowMultiple && r.highMultiple
+            ? ` (${r.lowMultiple} to ${r.highMultiple} over ${dcf.horizon_years} years)`
+            : ""}
+          .{" "}
+          {dcf.resolved_cells < dcf.total_cells
+            ? `${dcf.resolved_cells} of ${dcf.total_cells} settings resolved. `
+            : ""}
+        </>
+      ) : null}
+      ThesisTrace shows what the price assumes; it doesn&apos;t say whether the market is right.
+    </p>
+  );
 }
 
-function BandPlot({ dcf }: { dcf: ReverseDcf }) {
-  const implied = dcf.implied_growth;
-  const historical = dcf.historical_revenue_cagr;
-  const low = dcf.range_low;
-  const high = dcf.range_high;
+/** Rates are compared within a tolerance: they arrive as floats from NUMERIC(18,10). */
+function sameRate(a: number, b: number): boolean {
+  return Math.abs(a - b) < 1e-9;
+}
 
-  // Nothing to plot without a band. The figures above still stand.
-  if (low === null || high === null || implied === null) return null;
-
-  const { pos, bandLeft, bandWidth } = bandGeometry(low, high, implied, historical);
+/** The 35 stored cells (AC 11). Rows are discount rates, columns growth-forever
+ *  rates; stronger colour = more growth needed; the default pair is outlined; a
+ *  green inset underline marks a cell needing no more than the long-run pace (an
+ *  underline, not a dot — the dot collided with the digits at phone width). */
+function SensitivityGrid({
+  dcf,
+  cells,
+  companyName,
+}: {
+  dcf: ReverseDcf;
+  cells: SensitivityCell[];
+  companyName: string;
+}) {
+  const rates = [...new Set(cells.map((c) => c.discount_rate))].sort((a, b) => a - b);
+  const growths = [...new Set(cells.map((c) => c.terminal_growth))].sort((a, b) => a - b);
+  const values = cells.flatMap((c) => (c.implied_growth === null ? [] : [c.implied_growth]));
+  const lo = Math.min(...values);
+  const hi = Math.max(...values);
+  const longRun = dcf.historical_revenue_cagr;
+  const find = (r: number, t: number) =>
+    cells.find((c) => sameRate(c.discount_rate, r) && sameRate(c.terminal_growth, t));
 
   return (
     <div className="space-y-2">
-      <div className="relative h-14">
-        {/* Track */}
-        <div className="absolute inset-x-0 top-5 h-4 rounded-[var(--radius-pill)] bg-[var(--color-canvas)]" />
-
-        {/* The band itself */}
-        <div
-          className="absolute top-5 h-4 rounded-[var(--radius-pill)] bg-[var(--color-brand-500)] opacity-30"
-          style={{ left: `${bandLeft}%`, width: `${bandWidth}%` }}
-        />
-
-        {/* Zero: drawn over the band, because a band crossing zero is the point */}
-        <div
-          className="absolute top-3 h-8 w-px bg-[var(--color-ink-faint)]"
-          style={{ left: `${pos(0)}%` }}
-        />
-        <span
-          className="absolute top-0 -translate-x-1/2 text-[10px] text-[var(--color-ink-faint)]"
-          style={{ left: `${pos(0)}%` }}
-        >
-          0%
-        </span>
-
-        {/* Implied: the point estimate, drawn INSIDE its band.
-            BOTH marks are labelled. Labelling only one leaves a reader with two
-            marks and one name on a card whose entire purpose is telling them
-            apart — caught in browser verification, not by the type checker. */}
-        <div
-          className="absolute top-4 h-6 w-[3px] -translate-x-1/2 rounded-full bg-[var(--color-brand-link)]"
-          style={{ left: `${pos(implied)}%` }}
-        />
-        <span
-          className="absolute top-11 -translate-x-1/2 whitespace-nowrap text-[10px] font-medium uppercase tracking-[var(--tracking-label)] text-[var(--color-brand-link)]"
-          style={{ left: `${pos(implied)}%` }}
-        >
-          implied
-        </span>
-
-        {/* Achieved: visually distinct from the implied mark, because confusing
-            the two would invert the entire reading of the card. */}
-        {historical !== null ? (
-          <>
-            <div
-              className="absolute top-4 h-6 w-[3px] -translate-x-1/2 rounded-full bg-[var(--color-ink)]"
-              style={{ left: `${pos(historical)}%` }}
-            />
-            <span
-              className="absolute top-11 -translate-x-1/2 whitespace-nowrap text-[10px] font-medium uppercase tracking-[var(--tracking-label)] text-[var(--color-ink)]"
-              style={{ left: `${pos(historical)}%` }}
-            >
-              achieved
-            </span>
-          </>
-        ) : null}
+      <h4 className="text-label font-semibold text-[var(--color-ink)]">
+        Growth per year the price needs, under each assumption pair
+      </h4>
+      <p className="max-w-[78ch] text-caption text-[var(--color-ink-muted)]">
+        Each cell re-solves the same discounted cash flow backwards with a different discount rate (rows)
+        and growth-forever rate after year {dcf.horizon_years} (columns). The outlined cell is the default
+        used above.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="border-separate border-spacing-[2px] text-caption sm:border-spacing-[3px]">
+          <thead>
+            <tr>
+              <th />
+              <th
+                colSpan={growths.length}
+                className="pb-0 text-left text-[11px] font-medium text-[var(--color-ink-muted)]"
+              >
+                Growth forever after year {dcf.horizon_years} →
+              </th>
+            </tr>
+            <tr>
+              <th className="w-11 px-0.5 text-right align-bottom text-[11px] leading-tight font-medium text-[var(--color-ink-muted)] sm:w-auto sm:whitespace-nowrap">
+                Discount rate ↓
+              </th>
+              {growths.map((t) => (
+                <th key={t} className="px-0.5 py-1 text-center text-[11px] font-medium text-[var(--color-ink-faint)]">
+                  {pct(t)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rates.map((r) => (
+              <tr key={r}>
+                <th className="px-0.5 text-right text-[11px] font-medium text-[var(--color-ink-faint)]">
+                  {pct(r, 0)}
+                </th>
+                {growths.map((t) => {
+                  const cell = find(r, t);
+                  const g = cell?.implied_growth ?? null;
+                  const isBase = sameRate(r, dcf.discount_rate) && sameRate(t, dcf.terminal_growth);
+                  const met = g !== null && longRun !== null && g <= longRun;
+                  // Capped at 58% so the cell's text stays readable in both themes.
+                  const strength = g === null || hi === lo ? 8 : 8 + (50 * (g - lo)) / (hi - lo);
+                  return (
+                    <td
+                      key={t}
+                      title={g === null ? (cell?.reason ?? "no answer") : undefined}
+                      className={`h-8 min-w-[42px] rounded-[2px] px-0.5 text-center tabular-nums text-[var(--color-ink)] sm:h-[34px] sm:w-[74px] ${
+                        isBase ? "font-bold outline-2 -outline-offset-2 outline-[var(--color-ink)]" : ""
+                      } ${met ? "shadow-[inset_0_-3px_0_var(--color-signal-pass)]" : ""}`}
+                      style={{
+                        background: `color-mix(in srgb, var(--color-brand-500) ${strength.toFixed(1)}%, transparent)`,
+                      }}
+                    >
+                      {g === null ? "—" : `${g < 0 ? "−" : ""}${pct(g)}`}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-2 text-caption text-[var(--color-ink-muted)]">
-        {/* Term ends the span rather than sitting mid-sentence — trailing
-            content after a Term in the same inline run gets pushed onto a
-            new line once expanded (see Term.tsx's own comment on this). */}
-        <span>
-          <span className="font-medium tabular-nums text-[var(--color-ink)]">
-            {formatRate(low)} to {formatRate(high)}
-          </span>{" "}
-          across the <Term id="sensitivity-range">sensitivity range</Term>
-        </span>
-        {/* Stated whenever the grid is not fully resolved, so a partial band is
-            never read as a complete one. */}
-        {dcf.resolved_cells < dcf.total_cells ? (
-          <span className="text-[var(--color-ink-faint)]">
-            {dcf.resolved_cells} of {dcf.total_cells} combinations resolved
+      <div className="flex flex-wrap gap-x-[18px] gap-y-1 text-caption text-[var(--color-ink-muted)]">
+        <span>stronger colour = the price needs more growth</span>
+        {longRun !== null ? (
+          <span>
+            <span className="mr-1 inline-block w-3.5 border-b-[3px] border-[var(--color-signal-pass)] align-middle" />
+            needs no more than {shortName(companyName)}&apos;s long-run pace ({pct(longRun)}/yr)
           </span>
         ) : null}
+        <span>
+          □ default: {pct(dcf.discount_rate, 0)} / {pct(dcf.terminal_growth)}
+        </span>
       </div>
     </div>
   );
@@ -523,8 +625,8 @@ function Assumptions({ dcf }: { dcf: ReverseDcf }) {
 }
 
 /** Every operand, so enterprise value and free cash flow can be recomputed from
- *  the page rather than taken on trust (risk-assessment finding 3.5). Behind a
- *  disclosure because it is verification detail, not the headline. */
+ *  the page rather than taken on trust (risk-assessment finding 3.5). Inside the
+ *  analyst accordion because it is verification detail, not the headline. */
 function Operands({
   operands,
   cik,
@@ -535,10 +637,9 @@ function Operands({
   fiscalYear: number;
 }) {
   return (
-    <details className="border-t border-[var(--color-border)] pt-3">
-      <summary className="cursor-pointer text-caption text-[var(--color-ink-muted)] hover:text-[var(--color-ink)]">
-        Inputs ({operands.length})
-      </summary>
+    // Already inside the analyst accordion (Ops 9), so not collapsed a second time.
+    <div className="border-t border-[var(--color-border)] pt-3">
+      <h4 className="text-caption text-[var(--color-ink-muted)]">Inputs ({operands.length})</h4>
       <ul className="mt-2 space-y-1.5">
         {operands.map((op) => {
           const termId = OPERAND_TERM[op.name];
@@ -597,6 +698,6 @@ function Operands({
           );
         })}
       </ul>
-    </details>
+    </div>
   );
 }

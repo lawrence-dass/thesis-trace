@@ -495,7 +495,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
             data.reverse_dcf?.operands?.find((o) => o.period_end)?.period_end ?? null
           }
         />
-        <ReverseDcfCard dcf={data.reverse_dcf} cik={data.cik} />
+        <ReverseDcfCard dcf={data.reverse_dcf} cik={data.cik} companyName={data.name} />
       </section>
 
       {/* What changed since the latest filing (FR-22) now lives in its own
