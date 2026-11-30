@@ -22,7 +22,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import CanonicalFact
 from pipeline.universe import PHASE1_UNIVERSE
 from raw_store.market_prices import resolve_fye_price, resolve_fye_prices
-from valuation.reverse_dcf import ReverseDcf, compute
+from valuation.reverse_dcf import (
+    MINIMUM_FILED_YEARS,
+    MULTIPLE_YEARS,
+    RECENT_WINDOW_YEARS,
+    ReverseDcf,
+    compute,
+)
 from valuation.sensitivity import SensitivityGrid, grid_for
 
 INTEREST_OUTSIDE_OPERATING_CIKS = frozenset(
@@ -146,7 +152,7 @@ def historical_revenue_cagr(
         if value is None:
             return None, None, None
         revenues[year] = value
-    if len(revenues) < 3:
+    if len(revenues) < MINIMUM_FILED_YEARS:
         return None, None, None
     first, last = min(revenues), max(revenues)
     if any(not value.is_finite() or value <= 0 for value in revenues.values()):
@@ -160,6 +166,77 @@ def historical_revenue_cagr(
         growth = revenues[last] / revenues[first]
         cagr = _decimal_nth_root(growth, years) - Decimal(1)
     return cagr, first, last
+
+
+def recent_revenue_cagr(
+    facts_by_year: dict[int, dict[str, CanonicalFact]],
+    fiscal_year: int,
+) -> tuple[Decimal | None, int | None, int | None]:
+    """The filer's revenue growth over the recent window, FY - N to FY (Ops 9).
+
+    The same computation as the long-run figure over a narrower slice, so the two
+    can never disagree on method. When FY - N is not filed the window starts at the
+    earliest filed year inside it, and the returned from-year says so; fewer than
+    `minimum_filed_years` filed years inside it is (None, None, None).
+    """
+    window = {
+        year: concepts
+        for year, concepts in facts_by_year.items()
+        if fiscal_year - RECENT_WINDOW_YEARS <= year <= fiscal_year
+    }
+    return historical_revenue_cagr(window)
+
+
+def growth_multiple(rate: Decimal | None) -> Decimal | None:
+    """How many times bigger revenue gets over `multiple_years` at `rate`: (1+g)^N.
+
+    Write path only (AD-1). Fixed precision, like every other figure here, so a
+    caller's Decimal context cannot change a stored digit.
+    """
+    if rate is None:
+        return None
+    with localcontext() as context:
+        context.prec = 50
+        base = Decimal(1) + rate
+        if base <= 0:
+            return None
+        return +(base**MULTIPLE_YEARS)
+
+
+@dataclass(frozen=True)
+class RevenueComparison:
+    """The figures the card shows beside the implied rate (reverse_dcf_v2 `comparison`).
+
+    Every field is stored. The read path returns them and computes nothing.
+    """
+
+    implied_multiple: Decimal | None
+    range_low_multiple: Decimal | None
+    range_high_multiple: Decimal | None
+    historical_multiple: Decimal | None
+    recent_revenue_cagr: Decimal | None
+    recent_multiple: Decimal | None
+    recent_from_fiscal_year: int | None
+    recent_to_fiscal_year: int | None
+
+
+def revenue_comparison(
+    base: ReverseDcf,
+    grid: SensitivityGrid | None,
+    history: dict[int, dict[str, CanonicalFact]],
+    historical_cagr: Decimal | None,
+) -> RevenueComparison:
+    recent, recent_from, recent_to = recent_revenue_cagr(history, base.fiscal_year)
+    return RevenueComparison(
+        implied_multiple=growth_multiple(base.implied_growth),
+        range_low_multiple=growth_multiple(grid.low if grid is not None else None),
+        range_high_multiple=growth_multiple(grid.high if grid is not None else None),
+        historical_multiple=growth_multiple(historical_cagr),
+        recent_revenue_cagr=recent,
+        recent_multiple=growth_multiple(recent),
+        recent_from_fiscal_year=recent_from,
+        recent_to_fiscal_year=recent_to,
+    )
 
 
 async def _market_cap(
@@ -234,8 +311,14 @@ async def reverse_dcf_for_issuer(
     issuer_cik: str,
     is_capital_intensive: bool,
     facts: list[CanonicalFact],
-) -> tuple[ReverseDcf, SensitivityGrid | None, tuple[Decimal | None, int | None, int | None]] | None:
-    """The latest resolvable year's reverse DCF, its grid, and the growth history.
+) -> tuple[
+    ReverseDcf,
+    SensitivityGrid | None,
+    tuple[Decimal | None, int | None, int | None],
+    RevenueComparison,
+] | None:
+    """The latest resolvable year's reverse DCF, its grid, the long-run growth
+    history, and the card's comparison figures.
 
     Returns None only when the filer has no canonical facts at all. A filer whose
     model does not apply still returns a result carrying `insufficient_data` and the
@@ -418,4 +501,5 @@ async def reverse_dcf_for_issuer(
     # after that year when the newest complete year was rejected. The comparison
     # history ends at the same fiscal year as the DCF operands.
     history = {year: values for year, values in by_year.items() if year <= fiscal_year}
-    return base, grid, historical_revenue_cagr(history)
+    historical = historical_revenue_cagr(history)
+    return base, grid, historical, revenue_comparison(base, grid, history, historical[0])

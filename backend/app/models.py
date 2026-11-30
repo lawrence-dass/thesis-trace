@@ -459,6 +459,19 @@ class ReverseDcfRun(Base):
     historical_from_fiscal_year: Mapped[int | None] = mapped_column()
     historical_to_fiscal_year: Mapped[int | None] = mapped_column()
 
+    # The price card's comparison figures (Ops 9, reverse_dcf_v2 `comparison`).
+    # Multiples are (1+rate)^5, stored so the read path computes nothing (AD-1).
+    # Each is NULL exactly when the rate it is the multiple of is NULL.
+    implied_multiple: Mapped[float | None] = mapped_column(Numeric(18, 10))
+    range_low_multiple: Mapped[float | None] = mapped_column(Numeric(18, 10))
+    range_high_multiple: Mapped[float | None] = mapped_column(Numeric(18, 10))
+    historical_multiple: Mapped[float | None] = mapped_column(Numeric(18, 10))
+    # The recent window, FY-5 to FY; from-year is later when FY-5 is not filed.
+    recent_revenue_cagr: Mapped[float | None] = mapped_column(Numeric(18, 10))
+    recent_multiple: Mapped[float | None] = mapped_column(Numeric(18, 10))
+    recent_from_fiscal_year: Mapped[int | None] = mapped_column()
+    recent_to_fiscal_year: Mapped[int | None] = mapped_column()
+
     computed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )
