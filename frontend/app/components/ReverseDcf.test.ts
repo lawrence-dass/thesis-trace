@@ -1,14 +1,64 @@
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import {
   OPERAND_LABEL_KEYS,
+  ReverseDcfCard,
   bandGeometry,
   formatRate,
   hasNoFigure,
   inlineLabel,
   joinList,
   labelFor,
+  priceBasis,
   showsCaveats,
+  type ReverseDcf,
 } from "./ReverseDcf";
+
+describe("priceBasis (Ops 8)", () => {
+  const op = (o: Record<string, unknown>) => ({ name: "market_price", value: 341.07, unit: "USD", observed_on: "2026-09-25", ...o });
+
+  it("names the stored price and the day it was observed — AAPL FY2026's real operand", () => {
+    expect(priceBasis({ operands: [op({})] })).toEqual({ price: "341.07", unit: "USD", date: "2026-09-25" });
+  });
+
+  it("keeps the operand's own currency: CP's price is converted into CAD to match its filings", () => {
+    expect(priceBasis({ operands: [op({ value: 100.917278, unit: "CAD", observed_on: "2025-12-31" })] })).toEqual({
+      price: "100.92",
+      unit: "CAD",
+      date: "2025-12-31",
+    });
+  });
+
+  it("returns null rather than inventing a date when the operand or its date is missing", () => {
+    expect(priceBasis({ operands: [] })).toBeNull();
+    expect(priceBasis({ operands: undefined })).toBeNull();
+    expect(priceBasis({ operands: [op({ observed_on: null })] })).toBeNull();
+    expect(priceBasis({ operands: [op({ name: "market_cap" })] })).toBeNull();
+    expect(priceBasis({ operands: [op({ value: null })] })).toBeNull();
+    expect(priceBasis({ operands: [op({ value: undefined })] })).toBeNull();
+    expect(priceBasis({ operands: [op({ observed_on: "" })] })).toBeNull();
+  });
+
+  it("keeps an actual zero price distinct from a missing price", () => {
+    expect(priceBasis({ operands: [op({ value: 0 })] })).toEqual({ price: "0.00", unit: "USD", date: "2026-09-25" });
+  });
+
+  it("renders a backdated card's stored date verbatim (BCE's FY2023 shape), without timezone conversion", () => {
+    const dcf: ReverseDcf = {
+      fiscal_year: 2023, implied_growth: null, insufficient_data: true, reason: "missing_inputs",
+      range_low: null, range_high: null, resolved_cells: 0, total_cells: 35,
+      discount_rate: 0.1, terminal_growth: 0.025, horizon_years: 5,
+      historical_revenue_cagr: null, historical_from_fiscal_year: null, historical_to_fiscal_year: null,
+      attribution: "Stored attribution.", spec_version: "reverse_dcf_v1",
+      operands: [op({ value: 25.01, unit: "CAD", observed_on: "2023-12-29" })],
+    };
+    const html = renderToStaticMarkup(createElement(ReverseDcfCard, { dcf }));
+    expect(html.replace(/<[^>]*>/g, "")).toContain("FY2023 · price 25.01 CAD on 2023-12-29");
+    expect(html).toContain("Stored attribution.");
+    expect(html).not.toContain("today&#x27;s price");
+  });
+});
 
 /** Story 6.6 shipped these as pure, trivially testable, untested functions —
  *  there was no frontend test runner at all. Each block below pins a rule the

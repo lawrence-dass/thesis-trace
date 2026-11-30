@@ -27,9 +27,10 @@ import { caveatReasonText } from "../../components/CaveatReason";
 import { RewardsRisks, type RewardRiskItem } from "../../components/RewardsRisks";
 import { FundamentalsCard, type Fundamentals } from "../../components/Fundamentals";
 import { ProvenanceFooter, type ReportFooter } from "../../components/ProvenanceFooter";
-import { AlertIcon, ChevronIcon } from "../../components/ui/icons";
+import { ChevronIcon } from "../../components/ui/icons";
 import signalLabels from "../../lib/signalLabels.json";
-import { issueLabel } from "../../components/issueLabels";
+import type { DataQualityItem } from "../../components/ui/dataQuality";
+import { DataQualityWarnings } from "../../components/DataQualityWarnings";
 import { apiGet, apiGetAtBuild } from "../../lib/api";
 import { exactScore, formatScore } from "../../components/ui/scoreFormat";
 import { isBackdated, newestVerdictYear, verdictYearLabel } from "../../components/ui/verdictYear";
@@ -84,7 +85,7 @@ type LensScore = {
   // in place of it.
   trajectory?: Trajectory | null;
 };
-type DataQuality = { issue_type: string; status: string; raised_by: string };
+type DataQuality = DataQualityItem;
 type Overview = {
   state: string;
   cik?: string;
@@ -528,26 +529,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
         <h2 className="text-title font-semibold text-[var(--color-ink)]">Integrity & Evidence</h2>
         <FreshnessNote fiscalYear={integrityFreshness.fiscalYear} periodEnd={integrityFreshness.periodEnd} />
         <div className="space-y-3">
-          {data.data_quality && data.data_quality.length > 0 ? (
-            <div className="flex gap-3 rounded-[var(--radius-card)] border border-[var(--color-signal-caveat-border)] bg-[var(--color-signal-caveat-bg)] p-4">
-              <AlertIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-[var(--color-signal-caveat)]" />
-              <div className="space-y-1 text-label">
-                <p className="font-semibold uppercase tracking-[var(--tracking-label)] text-[var(--color-signal-caveat)]">
-                  Data-quality warnings
-                </p>
-                <ul className="space-y-0.5 text-[var(--color-ink-muted)]">
-                  {data.data_quality.map((dq, i) => (
-                    <li key={i}>
-                      {issueLabel(dq.issue_type)}{" "}
-                      <span className="text-caption text-[var(--color-ink-muted)]">
-                        ({dq.status}, raised by {dq.raised_by})
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          ) : null}
+          <DataQualityWarnings items={data.data_quality ?? []} />
           {integrityLenses}
         </div>
       </section>
