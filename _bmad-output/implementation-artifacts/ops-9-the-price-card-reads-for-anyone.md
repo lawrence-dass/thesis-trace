@@ -1,6 +1,6 @@
 # Ops 9: The price card reads for anyone
 
-Status: review
+Status: done
 Date: 2026-11-27
 Scope: a formula spec (`reverse_dcf_v2`), a migration, and figures shown to users, so the
 live-data definition of done applies.
