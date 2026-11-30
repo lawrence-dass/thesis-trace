@@ -80,7 +80,9 @@ describe("ReverseDcfMethodology", () => {
   it("heads each caveat with its published applies_when, verbatim", () => {
     const { container } = render(<ReverseDcfMethodology m={fixture} />);
     const text = pageText(container);
-    for (const c of fixture.caveats) expect(text).toContain(`…when ${collapse(c.applies_when)}`);
+    for (const c of fixture.caveats) expect(text).toContain(`…${collapse(c.applies_when)}`);
+    // Found rendering the page: "Read it with care when… …when the filer" said "when" twice.
+    expect(text).not.toContain("…when");
   });
 
   it("states the solver's search range", () => {

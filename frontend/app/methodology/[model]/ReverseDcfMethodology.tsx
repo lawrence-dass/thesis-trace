@@ -198,7 +198,8 @@ export function ReverseDcfMethodology({ m }: { m: ReverseDcfMethodologyPayload }
                 key={c.id}
                 className="rounded-[var(--radius-control)] border border-[var(--color-signal-caveat-border)] bg-[var(--color-signal-caveat-bg)] px-3.5 py-3 text-sm leading-relaxed text-[var(--color-signal-caveat)]"
               >
-                <p className="font-semibold">…when {collapse(c.applies_when)}</p>
+                {/* Continues the section heading "Read it with care when…". */}
+                <p className="font-semibold">…{collapse(c.applies_when)}</p>
                 <p>{collapse(c.rationale)}</p>
               </div>
             ))}

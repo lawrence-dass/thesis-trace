@@ -1,6 +1,6 @@
 # Ops 10: The reverse DCF methodology page shows its reasons
 
-Status: in-progress
+Status: review
 Date: 2026-11-29
 Closes: `reverse_dcf_methodology_page_does_not_render_rationales` (engineering-findings.yaml)
 Scope: user-visible text and a wording edit to a formula spec (`reverse_dcf_v2`). No stored
@@ -57,8 +57,10 @@ nothing performs or tests.
    - `sensitivity_axes` "The range shown": the two `axes`, joined with ×
 4. An assumption key the frontend does not know still renders a row: the key as its label,
    an empty choice cell, and its rationale. A new spec assumption can never be dropped silently.
-5. A caveat's heading is "…when " + its `applies_when`, verbatim. The frontend writes no
-   caveat prose of its own.
+5. A caveat's heading is "…" + its `applies_when`, verbatim, continuing the section heading
+   "Read it with care when…". The frontend writes no caveat prose of its own. *(Amended
+   after rendering: the story's first draft had "…when ", which made the page say "when"
+   twice.)*
 6. Rates render as percentages with trailing zeros stripped: "0.025" becomes 2.5%, "0.10"
    becomes 10%, and the solver bounds "-0.50" and "1.00" become −50% and +100%. These are spec
    constants, not computed figures, so formatting them on read is presentation (AD-1 is not
@@ -96,9 +98,14 @@ nothing performs or tests.
       proves the rationale check can fail.*
 - [x] Run `make test`, frontend `npm test`, `tsc` and `eslint`. All must be clean.
       *743 backend, 224 frontend, tsc, eslint and ruff all clean.*
-- [ ] Render `/methodology/reverse_dcf` in a browser, light and dark, at desktop and 360px.
+- [x] Render `/methodology/reverse_dcf` in a browser, light and dark, at desktop and 360px.
       Also render `/methodology/piotroski` to confirm AC 7.
-- [ ] engineering-findings.yaml: close `reverse_dcf_methodology_page_does_not_render_rationales`,
+      *Found and fixed one defect: the caveat headings said "when" twice (AC 5 amended, and
+      a test added). 360px was measured in a 360px same-origin iframe because Chrome's
+      minimum window is 606px: scrollWidth equals clientWidth, nothing overflows, and the
+      table stacks. Piotroski shows its usual five sections and none of the new ones.*
+- [x] engineering-findings.yaml: close `reverse_dcf_methodology_page_does_not_render_rationales`,
       and add a deferred finding for the unpublished `sensitivity_grid` and
       `insufficient_data_when` text (decision 3).
+      *Added as `reverse_dcf_methodology_omits_grid_and_no_answer_reasons`.*
 - [ ] Commit, push, open the PR, and hand over a Codex review prompt. Do not merge.
