@@ -162,8 +162,6 @@ function signalRows(r: RunChange): SignalChange[] {
   );
 }
 
-/** prior -> current, in mono. Neutral by default: the arrow marks a transition,
- *  never a judgement about whether it is good news. */
 /** A concept's readable name, or its raw key when the map has none (Ops 15). */
 function conceptName(concept: string): string {
   return CONCEPT_LABEL[concept] ?? concept;
@@ -176,6 +174,8 @@ export function chipLabel(side: "Was" | "Now", chipConcept: string | null | unde
   return chipConcept && chipConcept !== rowConcept ? `${side} · ${conceptName(chipConcept)}` : side;
 }
 
+/** prior -> current, in mono. Neutral by default: the arrow marks a transition,
+ *  never a judgement about whether it is good news. */
 function Transition({ from, to }: { from: string; to: string }) {
   return (
     <span className="inline-flex items-center gap-2 font-mono text-label tabular-nums">

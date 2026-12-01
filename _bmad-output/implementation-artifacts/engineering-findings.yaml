@@ -6500,11 +6500,16 @@ fundamentals_and_maturity_chips_show_raw_concepts:
     The last two raw-concept chips on the company page after Ops 14 and 15. Not a wrong
     figure. conceptLabels.json covers only the 17 scored-formula inputs (a test pins that),
     so these cards' concepts (fundamentals, debt maturity buckets) need their own map, or
-    the pinned set widened deliberately. Also seen on OTEX, out of scope: the API's version
-    caveat prints internal identifiers ("mapping_version concepts_v3 → concepts_v21").
+    the pinned set widened deliberately. Two more internal names, both out of Ops 15's ACs
+    (PR #179 review, F2): the API's version caveat prints identifiers ("mapping_version
+    concepts_v3 → concepts_v21", seen on OTEX), and What Changed's data-quality rows print
+    "raised by {raised_by}", a pipeline stage (canonicalization | validation | ingestion,
+    models.py:617). No dev filer has a data-quality change, so that row is unrendered and
+    no render test draws it.
   next: >
     A small story: label both chips, with a render test that no raw concept is visible on
-    either card; decide whether the caveat's identifiers belong in that story or their own.
+    either card. Decide with it whether the caveat's identifiers and the raised_by stage get
+    words too, or a recorded decision to keep them.
 
 component_scores_record_no_input_facts:
   status: open

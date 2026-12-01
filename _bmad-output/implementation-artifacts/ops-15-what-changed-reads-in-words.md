@@ -56,3 +56,16 @@ all four shapes.
       1280px and 375px. See `what_changed_shows_raw_signal_keys.resolved_by`.
 - [x] Findings: resolved `what_changed_shows_raw_signal_keys`; new
       `fundamentals_and_maturity_chips_show_raw_concepts` (deferred, story rule 3).
+
+## Review round 1 (2026-12-01): approve, two nits
+
+Probes: every real signal key (23) and concept (17) in one panel, no raw name visible; all
+9 prior × current chip-concept cases correct, links unchanged; 4 further mutations, 3
+caught, 1 (the chip's `canonicalConcept` fallback text) unreachable while every chip has a
+`label`. Per story rule 5, no round 2.
+
+- [x] **Nit F1:** `Transition`'s doc comment had been separated from it by the new helpers.
+      The helpers now sit above it.
+- [x] **Nit F2:** data-quality rows print `raised by {raised_by}`, a pipeline stage. Outside
+      AC 1-2 and unrendered in dev; added to
+      `fundamentals_and_maturity_chips_show_raw_concepts` with the caveat's identifiers.
