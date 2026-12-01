@@ -64,7 +64,8 @@ function isTermId(key: string): key is TermId {
   return Object.prototype.hasOwnProperty.call(TERM_DEFINITIONS, key);
 }
 
-function SignalName({ signalKey }: { signalKey: string }) {
+/** A signal's label, `Term`-linked where a definition exists. Shared with WhatChanged (Ops 15). */
+export function SignalName({ signalKey }: { signalKey: string }) {
   const label = SIGNAL_LABEL[signalKey] ?? signalKey;
   return isTermId(signalKey) ? <Term id={signalKey}>{label}</Term> : <>{label}</>;
 }
