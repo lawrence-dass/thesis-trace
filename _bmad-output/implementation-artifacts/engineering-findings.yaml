@@ -6427,8 +6427,10 @@ breakdown_rows_show_internal_keys:
     total 12.70) and Beneish (Constant -4.84, total -2.52); CPB FY2024 Piotroski (4 of 9
     met, statuses equal to the store, chips "Net income · FY2024") and Sloan (-0.045286, no
     tally); BCE FY2019 Altman (missing X4 dashed, footer "Insufficient data"); SHOP FY2023
-    Altman, a pre-Ops-13 run (stored value under Adds only, no input or weight rebuilt); and
-    a 375px viewport (header hidden, one block per component, nothing wider than the screen).
+    Altman, a pre-Ops-13 run (dashes and a "breakdown was not stored" caption, never its
+    stored value: Codex round 1 found that would print Beneish's raw index as a
+    contribution); and a 375px viewport (header hidden, every row keeps its column labels,
+    nothing wider than the screen).
     No dev filer is financial-sector, so the excluded path is covered by render tests only.
     The Sources column on the arithmetic table is deferred
     (component_scores_record_no_input_facts); raw keys remain in the What changed panel

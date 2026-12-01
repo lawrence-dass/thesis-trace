@@ -2,7 +2,7 @@
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { CompactVerdictCard } from "./page";
+import { CompactVerdictCard, LensCard, type LensScore } from "./page";
 import type { VerdictItem } from "../../components/VerdictGlyph";
 
 afterEach(cleanup);
@@ -79,5 +79,38 @@ describe("CompactVerdictCard", () => {
     render(<CompactVerdictCard verdict={verdict({ aggregate_value: -2.512345, display_value: undefined })} bands={[]} />);
     expect(screen.getByText("-2.512345")).toBeTruthy();
     expect(screen.queryByText("-2.51")).toBeNull();
+  });
+});
+
+describe("LensCard (Ops 14)", () => {
+  // Codex round 1 of #178, F5: SignalBreakdown's own tests pass their own CIK, so the
+  // page dropping it removed every breakdown citation with the suite still green.
+  const lens: LensScore = {
+    model: "piotroski",
+    category: "quality_health",
+    fiscal_year: 2024,
+    aggregate_value: 1,
+    display_value: "1",
+    band_label: "Weak",
+    applicability: "computed",
+    signal_kind: "condition",
+    caveat_reason: null,
+    signals: [
+      {
+        signal_key: "roa_positive",
+        status: "pass",
+        value: null,
+        provenance: [{ accession_number: "0000016732-24-000012", canonical_concept: "net_income", fiscal_year: 2024 }],
+      },
+    ],
+  };
+
+  it("passes the company's CIK through, so each source links to its filing", () => {
+    const { container } = render(<LensCard lens={lens} explanation="Signals met: Positive Return on Assets." cik="0000016732" />);
+    const chips = [...container.querySelectorAll<HTMLAnchorElement>('[data-cell="sources"] a')];
+    expect(chips.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+      ["Net income·FY2024", "https://www.sec.gov/Archives/edgar/data/16732/000001673224000012/"],
+    ]);
+    expect(screen.getByText("Signals met: Positive Return on Assets.")).toBeTruthy();
   });
 });

@@ -80,7 +80,7 @@ type Signal = {
   weight_display?: string | null;
   contribution_display?: string | null;
 };
-type LensScore = {
+export type LensScore = {
   model: string;
   category: string;
   fiscal_year: number;
@@ -304,6 +304,63 @@ async function getChanges(ticker: string): Promise<Changes> {
   }
 }
 
+/** One model-year card with its in-page breakdown (FR-10). Exported, like
+ *  CompactVerdictCard, so a test can render the page's real wiring: Codex round 1
+ *  of #178 found that dropping `cik` here removed every breakdown citation
+ *  without failing a test. */
+export function LensCard({ lens, explanation, cik }: { lens: LensScore; explanation?: string; cik?: string }) {
+  return (
+    <Card className="p-0">
+      {/* In-page expandable breakdown (FR-10) via native <details>. */}
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5">
+          <span className="flex flex-wrap items-center gap-2.5">
+            <span className="font-medium text-[var(--color-ink)]">{MODEL_LABEL[lens.model] ?? lens.model}</span>
+            <span className="text-xs text-[var(--color-ink-faint)]">FY{lens.fiscal_year}</span>
+            {lens.aggregate_value !== null ? (
+              <span
+                className="font-mono text-sm tabular-nums text-[var(--color-ink-muted)]"
+                title={exactScore(lens.aggregate_value)}
+              >
+                {scoreText(lens)}
+              </span>
+            ) : null}
+            {lens.aggregate_value === null ? (
+              <Badge variant="pending">Insufficient data</Badge>
+            ) : lens.applicability !== "computed" ? (
+              <Badge variant={applicabilityVariant(lens.applicability)}>
+                {applicabilityLabel(lens.applicability)}
+              </Badge>
+            ) : lens.band_label ? (
+              <Badge variant={bandTone(lens.band_label)} icon={false}>
+                {lens.band_label}
+              </Badge>
+            ) : null}
+            {/* Alongside the level and the band, never replacing either —
+                and visually quieter than both, because this is our
+                annotation rather than the model's own classification
+                (Story 5.5). */}
+            <TrajectoryChip trajectory={lens.trajectory} />
+          </span>
+          <ChevronIcon className="h-4 w-4 flex-shrink-0 text-[var(--color-ink-faint)] transition-transform group-open:rotate-180" />
+        </summary>
+
+        <div className="space-y-4 border-t border-[var(--color-border)] p-5">
+          {explanation ? <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">{explanation}</p> : null}
+          {/* Ops 14: a condition table or an arithmetic table, by signal_kind. */}
+          <SignalBreakdown lens={lens} cik={cik} />
+          <a
+            href={`/methodology/${lens.model}`}
+            className="inline-flex items-center gap-1 text-sm font-medium text-[var(--color-brand-link)] hover:text-[var(--color-brand-link-hover)]"
+          >
+            Methodology →
+          </a>
+        </div>
+      </details>
+    </Card>
+  );
+}
+
 export default async function CompanyPage({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker } = await params;
   const data = await getOverview(ticker);
@@ -338,59 +395,14 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
   // Integrity & Evidence) instead of a page-order-derived heading.
   function renderLensCards(cat: string) {
     const lenses = data.scores?.filter((l) => l.category === cat) ?? [];
-    return lenses.map((lens) => {
-      const exp = explanationByModel.get(`${lens.model}-${lens.fiscal_year}`);
-      return (
-        <Card key={`${lens.model}-${lens.fiscal_year}`} className="p-0">
-          {/* In-page expandable breakdown (FR-10) via native <details>. */}
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5">
-              <span className="flex flex-wrap items-center gap-2.5">
-                <span className="font-medium text-[var(--color-ink)]">{MODEL_LABEL[lens.model] ?? lens.model}</span>
-                <span className="text-xs text-[var(--color-ink-faint)]">FY{lens.fiscal_year}</span>
-                {lens.aggregate_value !== null ? (
-                  <span
-                    className="font-mono text-sm tabular-nums text-[var(--color-ink-muted)]"
-                    title={exactScore(lens.aggregate_value)}
-                  >
-                    {scoreText(lens)}
-                  </span>
-                ) : null}
-                {lens.aggregate_value === null ? (
-                  <Badge variant="pending">Insufficient data</Badge>
-                ) : lens.applicability !== "computed" ? (
-                  <Badge variant={applicabilityVariant(lens.applicability)}>
-                    {applicabilityLabel(lens.applicability)}
-                  </Badge>
-                ) : lens.band_label ? (
-                  <Badge variant={bandTone(lens.band_label)} icon={false}>
-                    {lens.band_label}
-                  </Badge>
-                ) : null}
-                {/* Alongside the level and the band, never replacing either —
-                    and visually quieter than both, because this is our
-                    annotation rather than the model's own classification
-                    (Story 5.5). */}
-                <TrajectoryChip trajectory={lens.trajectory} />
-              </span>
-              <ChevronIcon className="h-4 w-4 flex-shrink-0 text-[var(--color-ink-faint)] transition-transform group-open:rotate-180" />
-            </summary>
-
-            <div className="space-y-4 border-t border-[var(--color-border)] p-5">
-              {exp ? <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">{exp.text}</p> : null}
-              {/* Ops 14: a condition table or an arithmetic table, by signal_kind. */}
-              <SignalBreakdown lens={lens} cik={data.cik} />
-              <a
-                href={`/methodology/${lens.model}`}
-                className="inline-flex items-center gap-1 text-sm font-medium text-[var(--color-brand-link)] hover:text-[var(--color-brand-link-hover)]"
-              >
-                Methodology →
-              </a>
-            </div>
-          </details>
-        </Card>
-      );
-    });
+    return lenses.map((lens) => (
+      <LensCard
+        key={`${lens.model}-${lens.fiscal_year}`}
+        lens={lens}
+        explanation={explanationByModel.get(`${lens.model}-${lens.fiscal_year}`)?.text}
+        cik={data.cik}
+      />
+    ));
   }
 
   const financialHealthLenses = renderLensCards("quality_health");

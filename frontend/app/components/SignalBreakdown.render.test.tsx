@@ -3,7 +3,7 @@
 // Ops 14: the expanded card's breakdown. Every expected string is a literal; nothing is
 // rebuilt with the component under test.
 
-import { cleanup, render } from "@testing-library/react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { SignalBreakdown, type BreakdownLens, type BreakdownSignal } from "./SignalBreakdown";
 
@@ -148,16 +148,74 @@ describe("arithmetic table (Altman, Beneish)", () => {
     expect(t.footer).toBe("Insufficient data");
   });
 
-  it("shows only the stored value for a run written before Ops 13, never a rebuilt input", () => {
-    const t = renderLens({
-      ...ALTMAN,
-      signals: [sig("x3_ebit", "pass", { value: 0.550001 })],
+  // Codex round 1 of #178, F1: `value` means a different thing per model (Altman's
+  // weighted term, Beneish's raw index), so a run with no stored arithmetic shows none of
+  // it. Printing Beneish's index under "Adds" was a wrong figure until the rescore ran.
+  it.each([
+    ["altman", ALTMAN, "x3_ebit", 0.550001],
+    ["beneish", BENEISH, "tata", -0.033333],
+  ] as const)("a %s run written before Ops 13 shows dashes, never its stored value", (_m, lens, key, value) => {
+    const t = renderLens({ ...lens, signals: [sig(key, "pass", { value })] });
+    expect([t.cell(key, "input"), t.cell(key, "weight"), t.cell(key, "adds")]).toEqual(["—", "—", "—"]);
+    expect(t.text).not.toContain(String(value));
+    expect(t.container.querySelector("[data-unbroken-note]")?.textContent).toBe(
+      "The breakdown of this score was not stored when it was computed, so its parts are not shown.",
+    );
+    expect(t.footer).toBe(lens.display_value); // the stored score is still the total
+  });
+
+  it("explains missing parts only when a computed component lacks them", () => {
+    expect(renderLens(ALTMAN).container.querySelector("[data-unbroken-note]")).toBeNull();
+  });
+});
+
+describe("phone layout keeps every column's label (Codex round 1 of #178, F2)", () => {
+  // The header row is hidden below 640px; each cell then carries its own label.
+  const stackLabels = (row: HTMLElement) =>
+    [...row.querySelectorAll<HTMLElement>("td > span.sm\\:hidden")].map((s) => s.textContent);
+
+  it("condition rows", () => {
+    const t = renderLens(PIOTROSKI);
+    for (const s of PIOTROSKI.signals) {
+      expect(stackLabels(t.row(s.signal_key))).toEqual(["Result", "Condition", "Sources"]);
+    }
+    expect(t.row("roa_increasing").querySelector('[data-cell="sources"]')?.textContent).toBe("Sources—");
+  });
+
+  it("arithmetic rows", () => {
+    const t = renderLens(ALTMAN);
+    expect(stackLabels(t.row("x3_ebit"))).toEqual(["Input ratio", "× Weight", "= Adds"]);
+  });
+});
+
+describe("what the words alone don't show", () => {
+  it("keeps signal names linked to their definitions (F3)", () => {
+    for (const [lens, key, definition] of [
+      [PIOTROSKI, "roa_positive", "Return on assets (net income ÷ total assets) is positive."],
+      [ALTMAN, "x3_ebit", "EBIT ÷ total assets."],
+    ] as const) {
+      const t = renderLens(lens);
+      const button = t.row(key).querySelector<HTMLButtonElement>("button[aria-expanded]");
+      if (!button) throw new Error(`${key} has no definition button`);
+      expect(button.getAttribute("aria-expanded")).toBe("false");
+      fireEvent.click(button);
+      expect(button.getAttribute("aria-expanded")).toBe("true");
+      expect(t.row(key).querySelector('[role="note"]')?.textContent).toContain(definition);
+      cleanup();
+    }
+  });
+
+  it("keeps each condition result's own icon and colour (F4)", () => {
+    const t = renderLens(PIOTROSKI);
+    const looks = ["roa_positive", "roa_increasing", "gross_margin_increasing"].map((k) => {
+      const cell = t.row(k).querySelector<HTMLElement>('[data-cell="result"]');
+      expect(cell?.querySelectorAll("svg")).toHaveLength(1);
+      const b = cell?.querySelector("svg")?.parentElement;
+      if (!b) throw new Error(`${k} has no badge icon`);
+      return { colour: b.className.match(/color-signal-(pass|fail|pending)\)/)?.[1], icon: b.querySelector("svg")?.innerHTML };
     });
-    expect([t.cell("x3_ebit", "input"), t.cell("x3_ebit", "weight"), t.cell("x3_ebit", "adds")]).toEqual([
-      "—",
-      "—",
-      "0.550001",
-    ]);
+    expect(looks.map((l) => l.colour)).toEqual(["pass", "fail", "pending"]);
+    expect(new Set(looks.map((l) => l.icon)).size).toBe(3); // ✓, ✗ and – are three shapes
   });
 });
 

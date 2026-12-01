@@ -8,9 +8,13 @@
 //   the claim Ops 12 took out of the sentence.
 //
 // Every number is a display string the API built from stored Decimals (Ops 11, 13); this
-// file formats no float and does no arithmetic (AD-1, AD-8). The two exceptions print a
-// stored `value` exactly as it arrives, as the page always has: Sloan's single ratio, and
-// a component written before Ops 13 that has no arithmetic strings.
+// file formats no float and does no arithmetic (AD-1, AD-8). The one exception prints a
+// stored `value` exactly as it arrives, as the page always has: Sloan's single ratio.
+//
+// A component with no arithmetic strings (a run written before Ops 13, or any run until
+// `make rescore` has run in production) shows dashes, never its `value`: what `value` means
+// differs by model (Altman's weighted term, Beneish's raw index), and printing Beneish's
+// index under "Adds" would be a wrong figure (Codex round 1 of #178, F1).
 //
 // The arithmetic table has no Sources column: neither component scorer records which
 // facts it read (engineering-findings.yaml, component_scores_record_no_input_facts).
@@ -94,10 +98,12 @@ function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
       <tbody className="block sm:table-row-group">
         {lens.signals.map((s) => (
           <tr key={s.signal_key} className={ROW} data-signal={s.signal_key}>
-            <td className={TD}>
+            <td className={TD} data-cell="result">
+              <StackLabel>Result</StackLabel>
               <Badge variant={signalVariant(s.status)}>{RESULT_TEXT[s.status] ?? s.status}</Badge>
             </td>
-            <td className={`${TD} font-medium text-[var(--color-ink)]`}>
+            <td className={`${TD} font-medium text-[var(--color-ink)]`} data-cell="condition">
+              <StackLabel>Condition</StackLabel>
               <SignalName signalKey={s.signal_key} />
               {s.value !== null ? (
                 <span className="ml-2 font-mono font-normal tabular-nums text-[var(--color-ink-muted)]" data-value>
@@ -105,7 +111,8 @@ function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
                 </span>
               ) : null}
             </td>
-            <td className={TD}>
+            <td className={TD} data-cell="sources">
+              <StackLabel>Sources</StackLabel>
               {cik && s.provenance.length > 0 ? (
                 <span className="flex flex-wrap gap-1">
                   {s.provenance.map((p, i) => (
@@ -120,7 +127,9 @@ function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
                     />
                   ))}
                 </span>
-              ) : null}
+              ) : (
+                <span className="text-[var(--color-ink-faint)]">{DASH}</span>
+              )}
             </td>
           </tr>
         ))}
@@ -140,7 +149,10 @@ function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
 
 function ArithmeticTable({ lens }: { lens: BreakdownLens }) {
   const inputHeading = INPUT_HEADING[lens.model] ?? "Input";
+  // Computed, but its breakdown was never stored (see the header comment).
+  const unbroken = lens.signals.some((s) => s.status !== "insufficient_data" && s.contribution_display == null);
   return (
+    <>
     <table className={TABLE} data-breakdown="component">
       <thead className={HEAD}>
         <tr>
@@ -153,9 +165,6 @@ function ArithmeticTable({ lens }: { lens: BreakdownLens }) {
       <tbody className="block sm:table-row-group">
         {lens.signals.map((s) => {
           const missing = s.status === "insufficient_data";
-          // A run written before Ops 13: computed, but no stored input or weight. Show what
-          // IS stored (its contribution) and never rebuild the rest.
-          const adds = s.contribution_display ?? (missing || s.value === null ? DASH : String(s.value));
           return (
             <tr key={s.signal_key} className={ROW} data-signal={s.signal_key}>
               <td className={`${TD} font-medium text-[var(--color-ink)]`}>
@@ -172,7 +181,7 @@ function ArithmeticTable({ lens }: { lens: BreakdownLens }) {
               </td>
               <td className={TD_NUM} data-cell="adds">
                 <StackLabel>= Adds</StackLabel>
-                {adds}
+                {s.contribution_display ?? DASH}
               </td>
             </tr>
           );
@@ -199,6 +208,12 @@ function ArithmeticTable({ lens }: { lens: BreakdownLens }) {
         </tr>
       </tfoot>
     </table>
+    {unbroken ? (
+      <p className="text-xs text-[var(--color-ink-faint)]" data-unbroken-note>
+        The breakdown of this score was not stored when it was computed, so its parts are not shown.
+      </p>
+    ) : null}
+    </>
   );
 }
 

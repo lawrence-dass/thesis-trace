@@ -36,9 +36,11 @@ component models show input × weight = contribution, adding up to the score.
    - **No status badge** on component rows.
 4. An insufficient-data component shows "—" in all three number cells. If the score itself is
    null, the footer shows "Insufficient data", not a number. A computed component with no
-   arithmetic strings (the 8 Altman runs in `live_score_runs_the_pipeline_no_longer_produces`,
-   e.g. SHOP FY2023) shows its stored `value` as "Adds" only, with no badge and no made-up
-   input or weight.
+   arithmetic strings (the 8 legacy Altman runs, e.g. SHOP FY2023, and EVERY Altman and
+   Beneish run in production until `make rescore` runs there) shows "—" in all three cells,
+   with a caption saying the breakdown was not stored. *(Amended in Codex round 1: this AC
+   first said to show the stored `value` under Adds. That is Altman's weighted term but
+   Beneish's raw index, so Beneish would have printed a wrong figure.)*
 5. Labels come from `SIGNAL_LABEL` and stay `Term`-linked where a Term exists. No raw signal
    key is visible anywhere in the card.
 6. Source chips read as words ("Net income · FY2026"), from one canonical-concept label map.
@@ -73,11 +75,23 @@ component models show input × weight = contribution, adding up to the score.
       `what_changed_shows_raw_signal_keys` (from the behaviour search).
 - [x] Pre-review checks: 18/18 mutations caught; see the PR body.
 
-## Notes
+## Codex round 1 (2026-12-01): request changes, two blocking
 
-- A pre-Ops-13 component (8 legacy Altman runs) prints its stored `value` under Adds at the
-  stored precision (e.g. `0.57106`), not four places: formatting that float here would be the
-  Ops 11 defect. It goes away with `live_score_runs_the_pipeline_no_longer_produces`.
+- [x] **Blocking F1, a legacy Beneish index shown as its contribution:** the stored-`value`
+      fallback is gone. A row without arithmetic shows dashes and a caption. Fixed without
+      model-name logic: the frontend no longer needs to know what `value` means per model.
+- [x] **Blocking F2, phone condition rows lost their labels:** Result / Condition / Sources
+      on each stacked cell; a row without sources shows "—".
+- [x] **Should-fix F3-F5:** tests for definition links, tri-state icons and colours, and
+      the page's CIK. For F5 the model card moved out of the async page into an exported
+      `LensCard` (like `CompactVerdictCard`), so its real wiring renders in a test.
+- [x] Re-verified in the browser: SHOP FY2023 shows dashes and the caption, SHOP FY2025
+      shows its arithmetic and no caption; CPB FY2024 at 375px keeps all three labels.
+- [x] Mutations: 25/25 caught, including Codex's five (C1-C5).
+- Not covered: `CompanyPage` passing `data.cik` into `LensCard`. It is an async server
+  component that fetches, so it can't render in vitest; the browser check covers it.
+
+## Notes
 - Not changed here: `make web-build` passes no API URL, so locally it fetches
   `http://localhost:8000` (the riskpulse port) at build time and fails. CI sets
   `ALLOW_OFFLINE_BUILD`. Built here with `make web-build NEXT_PUBLIC_API_BASE_URL=http://localhost:8001`.
