@@ -112,6 +112,24 @@ this backend story and a UI story.
       (P7 first "failed" by crashing on `Decimal(None)`; fixed, since a crash is not a verdict).
       Mutations: 18/18 caught, including Codex's three.
 
+## Codex round 2 (2026-12-01): 0 blocking, 2 should-fix (fixed, no round 3)
+
+R1-R5 verified FIXED by re-running the round-1 probes and mutations. R6 PARTIAL, and two
+should-fix findings, both from one cause: the total was checked with a tolerance, which
+meant parsing the API's own string.
+- [x] **F1, wrong rounding or precision passed:** the sweep now derives the exact display
+      string (`expected_display`, the Ops 11 rule written out independently) and compares
+      strings. It reproduces every non-Piotroski Ops 11 vector, and matches the live API on
+      all 443 runs.
+- [x] **F2, a malformed total crashed the sweep:** the API's string is never parsed; a JSON
+      number is parsed only through `parse_decimal`, which cannot raise.
+- [x] `tests/test_component_arithmetic_sweep.py`, 16 tests: half-up "1.01", "1", "1.005",
+      "WRONG", "NaN", "Infinity", "" and malformed aggregates each produce one named FAIL line.
+- [x] Mutations of the fix: 6/6 caught. S6 (edges read only from `min`/`max`) was first
+      MISSED: Altman writes its lines both ways, and the vectors write Beneish's as `min`, but
+      `beneish_v1` itself uses only `above`/`below`. Now pinned by
+      `test_beneish_reads_its_line_from_the_real_spec`.
+
 ## Deferred
 
 - `live_score_runs_the_pipeline_no_longer_produces`: 39 live runs (each filer's earliest year,

@@ -62,6 +62,34 @@ def published(value) -> str:
     return format(Decimal(str(value)).normalize(), "f")
 
 
+def band_edges(s: dict) -> list[Decimal]:
+    classes = (s.get("bands") or {}).get("classes") or []
+    return [Decimal(str(c[k])) for c in classes for k in ("min", "max", "above", "below") if k in c]
+
+
+def expected_display(exact: Decimal, edges: list[Decimal]) -> str:
+    """The headline rule (Ops 11), written out here from its documentation rather than
+    imported, so the sweep cannot agree with the formatter by construction: two places,
+    half-even on the stored digits, one more place at a time (up to six) while the rounded
+    number lands on a band edge the exact score is not on; a zero prints unsigned.
+    Altman and Beneish only, so never Piotroski's whole-number rule."""
+    for places in range(2, 7):
+        rounded = exact.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_EVEN)
+        if not any(rounded == edge and exact != edge for edge in edges):
+            break
+    text = f"{rounded:.{places}f}"
+    return text[1:] if text.startswith("-") and rounded == 0 else text
+
+
+def parse_decimal(value) -> Decimal | None:
+    """The API's number as a Decimal, or None if it is not a JSON number. NaN and infinity
+    parse to quiet Decimals that compare unequal to any stored score, so they are reported
+    by the comparison itself; nothing here can raise."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return Decimal(str(value))
+
+
 def get(api: str, path: str):
     with urllib.request.urlopen(api + path, timeout=60) as r:
         return json.load(r)
@@ -154,15 +182,13 @@ def check_api(api, stored, counts, failures) -> None:
                     failures.append(f"{label}: no stored score but the API shows one")
             else:
                 exact = Decimal(run.aggregate_value)
-                if lens["aggregate_value"] is None or Decimal(str(lens["aggregate_value"])) != exact:
-                    failures.append(f"{label}: aggregate {lens['aggregate_value']} != stored {exact}")
-                shown = lens["display_value"]
-                if shown is None:
-                    failures.append(f"{label}: no display_value for stored {exact}")
-                else:
-                    places = len(shown.split(".")[1]) if "." in shown else 0
-                    if abs(Decimal(shown) - exact) > Decimal(5).scaleb(-places - 1):
-                        failures.append(f"{label}: display_value {shown} is not stored {exact} rounded")
+                if parse_decimal(lens["aggregate_value"]) != exact:
+                    failures.append(f"{label}: aggregate {lens['aggregate_value']!r} != stored {exact}")
+                # Codex round 2: an exact string, derived here; the API's string is never
+                # parsed, so a malformed one is reported, not raised.
+                want_display = expected_display(exact, band_edges(s))
+                if lens["display_value"] != want_display:
+                    failures.append(f"{label}: display_value {lens['display_value']!r} != {want_display!r}")
             got_keys = {sig["signal_key"] for sig in lens["signals"]}
             if got_keys != rows.keys():
                 failures.append(f"{label}: signals {sorted(got_keys)} != stored {sorted(rows)}")
