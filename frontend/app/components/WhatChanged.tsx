@@ -21,6 +21,7 @@ import { Card } from "./ui/Card";
 import { CitationChip } from "./ui/CitationChip";
 import { AlertIcon } from "./ui/icons";
 import { issueLabel } from "./issueLabels";
+import { CONCEPT_LABEL, SignalName } from "./SignalBreakdown";
 import { exactScore, scoreText } from "./ui/scoreFormat";
 
 function exactOrDash(value: number | null): string {
@@ -159,6 +160,18 @@ function signalRows(r: RunChange): SignalChange[] {
   return r.signal_changes.filter(
     (s) => !(s.kind === "band_change" && r.kinds.includes("band_change")),
   );
+}
+
+/** A concept's readable name, or its raw key when the map has none (Ops 15). */
+function conceptName(concept: string): string {
+  return CONCEPT_LABEL[concept] ?? concept;
+}
+
+/** A source-figure chip's words (Ops 15, variant B). The row already names the concept,
+ *  so the chip says only which side it is, and names a concept only when its own differs
+ *  from the row's. */
+export function chipLabel(side: "Was" | "Now", chipConcept: string | null | undefined, rowConcept: string): string {
+  return chipConcept && chipConcept !== rowConcept ? `${side} · ${conceptName(chipConcept)}` : side;
 }
 
 /** prior -> current, in mono. Neutral by default: the arrow marks a transition,
@@ -312,9 +325,9 @@ export function WhatChanged({ changes, cik }: { changes: Changes; cik: string })
                 {signalRows(r).map((s) => {
                   const isCoverage = s.kind === "coverage_gained" || s.kind === "coverage_lost";
                   return (
-                    <li key={s.signal_key} className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-caption text-[var(--color-ink-faint)]">
-                        {s.signal_key}
+                    <li key={s.signal_key} className="flex flex-wrap items-center gap-2" data-signal-row>
+                      <span className="text-[var(--color-ink)]">
+                        <SignalName signalKey={s.signal_key} />
                       </span>
                       {isCoverage ? (
                         // Rule 2: neutral, non-directional. No arrow, no
@@ -343,9 +356,9 @@ export function WhatChanged({ changes, cik }: { changes: Changes; cik: string })
                 </p>
                 <ul className="space-y-2 text-label">
                   {r.fact_changes.map((f, i) => (
-                    <li key={factChangeKey(f, i)} className="space-y-1">
+                    <li key={factChangeKey(f, i)} className="space-y-1" data-fact-row>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[var(--color-ink-muted)]">{f.canonical_concept}</span>
+                        <span className="text-[var(--color-ink-muted)]">{conceptName(f.canonical_concept)}</span>
                         <Transition from={num(f.prior_value)} to={num(f.current_value)} />
                       </div>
                       {/* AD-19: both endpoints citable, so a reported change is
@@ -355,7 +368,8 @@ export function WhatChanged({ changes, cik }: { changes: Changes; cik: string })
                           <CitationChip
                             cik={cik}
                             accessionNumber={f.prior_provenance.accession_number}
-                            canonicalConcept={`was: ${f.prior_provenance.canonical_concept ?? f.canonical_concept}`}
+                            canonicalConcept={f.prior_provenance.canonical_concept ?? f.canonical_concept}
+                            label={chipLabel("Was", f.prior_provenance.canonical_concept, f.canonical_concept)}
                             fiscalYear={f.prior_provenance.fiscal_year ?? 0}
                             derivation={f.prior_provenance.derivation ?? null}
                           />
@@ -364,7 +378,8 @@ export function WhatChanged({ changes, cik }: { changes: Changes; cik: string })
                           <CitationChip
                             cik={cik}
                             accessionNumber={f.current_provenance.accession_number}
-                            canonicalConcept={`now: ${f.current_provenance.canonical_concept ?? f.canonical_concept}`}
+                            canonicalConcept={f.current_provenance.canonical_concept ?? f.canonical_concept}
+                            label={chipLabel("Now", f.current_provenance.canonical_concept, f.canonical_concept)}
                             fiscalYear={f.current_provenance.fiscal_year ?? 0}
                             derivation={f.current_provenance.derivation ?? null}
                           />

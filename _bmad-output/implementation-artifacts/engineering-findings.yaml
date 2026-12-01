@@ -6467,8 +6467,18 @@ breakdown_rows_show_internal_keys:
     live_score_runs_the_pipeline_no_longer_produces.
 
 what_changed_shows_raw_signal_keys:
-  status: open
+  status: resolved
   found: 2026-12-01
+  resolved: 2026-12-01
+  resolved_by: >
+    Ops 15 (mockup B), widened to the panel's raw concept names (decided 2026-12-01,
+    Lawrence). Signal rows use the model card's SignalName, now exported, so a label is
+    Term-linked the same way in both places. Source-figure rows use conceptLabels.json, and
+    their chips read "Was · FY2009" / "Now · FY2009", naming a concept only when it differs
+    from the row's. Seven render tests from OTEX's real rows; 10 of 10 mutations caught.
+    Browser (OTEX, the only dev filer with changes, 2026-12-01): 21 signal rows and 3
+    source-figure rows, no raw name in the section, at 1280px and 375px (no horizontal
+    overflow; each chip pair on one line).
   source: Ops 14's behaviour search (CLAUDE.md Story workflow rule 5)
   where: frontend/app/components/WhatChanged.tsx (signal rows, about line 317)
   what: >
@@ -6478,6 +6488,28 @@ what_changed_shows_raw_signal_keys:
   next: >
     A small story: use SIGNAL_LABEL (app/lib/signalLabels.json) there too, with a
     render test that no raw key is visible, as SignalBreakdown.render.test.tsx does.
+
+fundamentals_and_maturity_chips_show_raw_concepts:
+  status: open
+  found: 2026-12-01
+  source: Ops 15's behaviour search (CLAUDE.md Story workflow rule 5)
+  where: >
+    frontend/app/components/Fundamentals.tsx:268 and MaturityProfile.tsx:110, each a
+    CitationChip with no `label`, so the chip prints its canonical concept raw.
+  what: >
+    The last two raw-concept chips on the company page after Ops 14 and 15. Not a wrong
+    figure. conceptLabels.json covers only the 17 scored-formula inputs (a test pins that),
+    so these cards' concepts (fundamentals, debt maturity buckets) need their own map, or
+    the pinned set widened deliberately. Two more internal names, both out of Ops 15's ACs
+    (PR #179 review, F2): the API's version caveat prints identifiers ("mapping_version
+    concepts_v3 → concepts_v21", seen on OTEX), and What Changed's data-quality rows print
+    "raised by {raised_by}", a pipeline stage (canonicalization | validation | ingestion,
+    models.py:617). No dev filer has a data-quality change, so that row is unrendered and
+    no render test draws it.
+  next: >
+    A small story: label both chips, with a render test that no raw concept is visible on
+    either card. Decide with it whether the caveat's identifiers and the raised_by stage get
+    words too, or a recorded decision to keep them.
 
 component_scores_record_no_input_facts:
   status: open
