@@ -1,58 +1,49 @@
-# Handover — 2026-12-01 10:10 | Claude Code (Opus 5.5)
+# Handover — 2026-12-01 13:38 | Claude Code (Opus 5.5)
 
 ## Mode
-Task complete
+Task complete (pending Codex round 2)
 
 ## Focus
-- **Task**: Ops 10, 11 and 12, plus the permanent pre-review checks
-- **Branch**: none active. #171, #172, #173 and #174 are merged; origin/main is at 7953339
-- **State**: complete; the next story has not started
-- **Progress**: 4 PRs merged this session; 10 findings still open or deferred
+- **Task**: Ops 14, breakdown rows show the arithmetic (closes breakdown_rows_show_internal_keys)
+- **Branch**: claude/ops-14-breakdown-tables-2026-12-01 (worktree .worktrees/ops-14), PR #178 open
+- **State**: complete-pending-review
+- **Progress**: Ops 13 merged (#177). Ops 14 round-1 fixes pushed (e02a314); Codex round 2 prompt handed to Lawrence
 
 ## Resume Point
-Start `breakdown_rows_show_internal_keys` (engineering-findings.yaml) with mockups, not code.
-It is UI, so the mockups-first rule applies: three variants of the expanded per-year card in
-git-ignored `.mockups/breakdown-rows/`, built over `.mockups/methodology-rationales/_base.css`:
-A, readable labels and a neutral badge on components; B, the weighted value as the headline
-with no status badge; C, a table of input, weight and contribution. The finding now covers two
-problems in the same rows. One is raw keys as labels. The other is the green ✓ "pass" badge
-on Altman and Beneish component rows (`signalVariant`, company/[ticker]/page.tsx about line
-384), which makes the false claim Ops 12 removed from the sentence. Decide the badge from the
-spec's `signal_kind`, never from the model name.
+Wait for Lawrence to paste Codex's round-2 reply on PR #178. Triage per CLAUDE.md Story
+workflow rule 5: fix blocking findings with proof (another round follows); fix should-fix
+and nit on the branch, re-run all suites and the mutation set, and hand over for merge.
+The mutation harness was a scratchpad script (lost between sessions). Rebuild it from the
+C1-C8 and F1-F18 table in PR #178's body if needed.
 
 ## Uncommitted Files
-- None in this session's work. The main checkout has the untracked
-  `.claude/settings.local.json.bak-2026-10-08`, which isn't ours.
+None. The main checkout still has an untracked .claude/settings.local.json.bak-2026-10-08 (not ours).
 
 ## What Happened This Session
-- Ops 10 (#171): the reverse DCF methodology page shows its reasons (mockup B).
-- Ops 11 (#172): one formatter for every score; the backend sends `display_value`.
-- Ops 12 (#174): Altman and Beneish say "Components computed", not "Signals met". The
-  wording comes from the spec's `signal_kind`.
-- #173: the pre-review checks are now CLAUDE.md Story workflow rule 5, plus a memory.
+- Mockups for the breakdown rows (.mockups/breakdown-rows/, git-ignored). Lawrence chose C (input x weight = contribution).
+- Ops 13 (#177, merged): score_results.input_value/contribution (migration e7b2c4a91f05), `make rescore`, API signal_kind/constant_display/display strings. Two Codex rounds.
+- Ops 14 (#178, open): components/SignalBreakdown.tsx (condition table and arithmetic table), conceptLabels.json, exported LensCard. Codex round 1: 2 blocking, fixed.
+- New findings: live_score_runs_the_pipeline_no_longer_produces, component_scores_record_no_input_facts, what_changed_shows_raw_signal_keys.
 
 ## Decisions Made
-- The pre-review checks are permanent. A second Codex round only for blocking findings.
-- The ✓ badge on component rows was deferred out of Ops 12 because it is UI and needs mockups.
-- A spec with no `signal_kind` gets neutral wording, never "met".
+- Variant C, split into backend (Ops 13) and UI (Ops 14). Altman's ratio is STORED, never derived on read.
+- No Sources column on the arithmetic table: Altman and Beneish record 0 input facts. Deferred (Lawrence).
+- A row without stored arithmetic shows dashes and a caption, never `value` (Beneish's value is the raw index). No model-name logic in the frontend.
+- Dev DB: the Ops 13 columns were added by ALTER TABLE; its stamp is left at 13.5b's c4e8b1d93f27.
 
 ## Context Needed
-- Production is stale until Lawrence does the Render Manual Deploy, which covers Ops 9 to 12.
-  Then `alembic upgrade head`, then `make reverse-dcf`. Until then SHOP shows `74.998229`.
-- The main checkout is at 1f2e33d with a stale empty `.git/index.lock`. Remove it only once
-  no session is using that checkout. Work in `.worktrees/`.
-- #159 (13.5b, another session's) must set `down_revision = "9c993b00d588"`. Sprint status
-  still shows 13.5a as `review`; check whether it was merged.
-- Remaining work: Epic 13 has 9 stories (13.5a to 13.8b). Epics 7, 8 and 9 are deferred (D9).
+- PRODUCTION ORDER: on Render, run `alembic upgrade head`, then `make rescore`, then merge #178. Without the rescore, every Altman and Beneish row shows dashes (never wrong numbers).
+- #159 (13.5b) and e7b2c4a91f05 both follow 9c993b00d588. Whichever merges second re-parents onto the other, and also updates the literal in test_component_arithmetic.py::_migration. After both merge, run `alembic stamp head` on dev, never `upgrade`.
+- `make web-build` defaults to :8000 (riskpulse). Build locally with NEXT_PUBLIC_API_BASE_URL=http://localhost:8001.
 
 ## Next Action
-Ask whether the Render deploy is done, then build the three mockups and let Lawrence pick.
+Ask Lawrence for Codex's round-2 reply on PR #178. After merge: `git worktree remove .worktrees/ops-14`. Next story: what_changed_shows_raw_signal_keys (small), then component_scores_record_no_input_facts.
 
 ## References
-- _bmad-output/implementation-artifacts/engineering-findings.yaml (breakdown_rows_show_internal_keys)
-- _bmad-output/implementation-artifacts/ops-12-components-never-read-as-signals-met.md
-- _bmad-output/implementation-artifacts/sprint-status.yaml
-- project-context.md: .claude/context/project-context.md (Learnings — 2026-12-01)
+- _bmad-output/implementation-artifacts/ops-14-breakdown-rows-show-the-arithmetic.md
+- _bmad-output/implementation-artifacts/ops-13-component-arithmetic-stored-and-served.md
+- _bmad-output/implementation-artifacts/engineering-findings.yaml (the three new findings above)
+- project-context.md: .claude/context/project-context.md (Learnings — 2026-12-01, Ops 13-14)
 
 ---
-*Generated by /session-end — 2026-12-01 10:10*
+*Generated by /session-end — 2026-12-01 13:38*

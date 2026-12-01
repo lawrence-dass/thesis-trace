@@ -280,3 +280,21 @@
   is the pattern: it fails unless it read at least one Altman or Beneish explanation. Read
   fields by key (`body["explanations"]`), never with `.get(…, [])`, so a wrong name raises
   instead of returning an empty list.
+
+## Learnings — 2026-12-01 (Ops 13-14, breakdown rows show the arithmetic)
+
+- **A check that fails by crashing hasn't caught anything.** Ops 13's sweep "caught" probe P7
+  only by raising on `Decimal(None)`, and Codex round 2 found the same thing with
+  `Decimal("WRONG")`: a nonzero exit with no verdict. A probe counts as caught only when the
+  check prints a named FAIL line for it. The fix that closed both was to stop parsing what the
+  system under test returns: `scripts/check_component_arithmetic.py` derives the exact expected
+  display string itself and compares strings, so a malformed value is reported, not raised.
+  Same family as the entry above, one level further: there an empty read passed, here a crash
+  looked like a catch. [Source: PR #177, Codex rounds 1-2]
+- **An acceptance criterion can be the bug.** Ops 14's AC 4 said to print a legacy row's stored
+  `value` under "Adds". The code followed it exactly, and Codex flagged it as blocking: `value`
+  is Altman's weighted term but Beneish's raw index, so every Beneish row would have shown a
+  wrong contribution until the production rescore. The AC was written against dev, where only
+  8 rows were affected, not production, where every row was. **Check your own ACs against what
+  the data means per model, and against production's state at deploy time, not just dev's.**
+  [Source: PR #178, Codex round 1, F1]
