@@ -6415,7 +6415,26 @@ explanation_components_read_as_signals_met:
     models), declared in data rather than inferred from the model name.
 
 breakdown_rows_show_internal_keys:
-  status: open
+  status: resolved
+  resolved: 2026-12-01
+  resolved_by: >
+    Ops 14 (mockup C, on Ops 13's API). The expanded card renders one of two tables by the
+    spec's signal_kind: conditions (Piotroski, Sloan) as Result / Condition / Sources with
+    Met / Not met / No data and an "N of M met" tally; components (Altman, Beneish) as
+    Input x Weight = Adds with the score as the total and no status badge. Labels come from
+    SIGNAL_LABEL, chips from the new conceptLabels.json, so no raw key is visible.
+    Rendered 2026-12-01 against the dev store: AAPL FY2026 Altman (0.0097 x 1.2 = 0.0117 ...
+    total 12.70) and Beneish (Constant -4.84, total -2.52); CPB FY2024 Piotroski (4 of 9
+    met, statuses equal to the store, chips "Net income · FY2024") and Sloan (-0.045286, no
+    tally); BCE FY2019 Altman (missing X4 dashed, footer "Insufficient data"); SHOP FY2023
+    Altman, a pre-Ops-13 run (dashes and a "breakdown was not stored" caption, never its
+    stored value: Codex round 1 found that would print Beneish's raw index as a
+    contribution); and a 375px viewport (header hidden, every row keeps its column labels,
+    nothing wider than the screen).
+    No dev filer is financial-sector, so the excluded path is covered by render tests only.
+    The Sources column on the arithmetic table is deferred
+    (component_scores_record_no_input_facts); raw keys remain in the What changed panel
+    (what_changed_shows_raw_signal_keys).
   found: 2026-11-24
   where: frontend/app/company/[ticker]/page.tsx (expanded per-year card)
   what: >
@@ -6446,6 +6465,40 @@ breakdown_rows_show_internal_keys:
     the API's strings equal to the stored values at four places: 0 failures (a 1e-6 nudge
     to AAPL FY2026 X1 was caught, then restored). 8 Altman runs carry no arithmetic; see
     live_score_runs_the_pipeline_no_longer_produces.
+
+what_changed_shows_raw_signal_keys:
+  status: open
+  found: 2026-12-01
+  source: Ops 14's behaviour search (CLAUDE.md Story workflow rule 5)
+  where: frontend/app/components/WhatChanged.tsx (signal rows, about line 317)
+  what: >
+    The "What changed" panel's per-signal lines print the raw key (x3_ebit,
+    cfo_positive) in mono, the problem Ops 14 removed from the expanded card. Not a wrong
+    figure, and outside Ops 14's ACs, which cover the card only.
+  next: >
+    A small story: use SIGNAL_LABEL (app/lib/signalLabels.json) there too, with a
+    render test that no raw key is visible, as SignalBreakdown.render.test.tsx does.
+
+component_scores_record_no_input_facts:
+  status: open
+  found: 2026-12-01
+  source: Ops 14, designing the arithmetic table's Sources column
+  where: scoring/altman.py, scoring/beneish.py (SignalOutcome.inputs never set); scoring/runner.py
+  what: >
+    Piotroski and Sloan record each signal's (concept, year) inputs, which the runner turns
+    into score_inputs rows and the page into source chips. Altman and Beneish never set
+    `inputs`, so the dev store holds 0 fact links for either (Piotroski 3154, Sloan 776);
+    Altman links only its market price, which the overview's provenance query (a join on
+    canonical facts) does not surface. So no Altman or Beneish breakdown row has ever had a
+    source chip, which falls short of AD-19 (provenance travels with every value). Pre-dates
+    Ops 13 and 14.
+  decided: >
+    2026-12-01, Lawrence: deferred. Ops 14 ships the arithmetic table without a Sources
+    column instead of rendering an always-empty one.
+  next: >
+    Its own story: record each component's inputs in both scorers (and decide how a price
+    and FX rate appear as a source), `make rescore`, then add the Sources column back to
+    the arithmetic table.
 
 live_score_runs_the_pipeline_no_longer_produces:
   status: open

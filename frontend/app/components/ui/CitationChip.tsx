@@ -34,11 +34,14 @@ export function CitationChip({
   canonicalConcept,
   fiscalYear,
   derivation = null,
+  label,
 }: {
   cik: string;
   accessionNumber: string;
   canonicalConcept: string;
   fiscalYear: number;
+  /** A readable name for the concept (Ops 14); without one the chip prints the key. */
+  label?: string;
   /**
    * null when the figure is a filed XBRL tag in this accession. When set, the
    * figure was COMPUTED from other canonical facts — the filing is the correct
@@ -62,7 +65,8 @@ export function CitationChip({
       }
       className="inline-flex items-center gap-1 rounded-[var(--radius-chip)] border border-[var(--color-border)] px-2 py-0.5 text-[var(--text-caption)] text-[var(--color-ink-faint)] transition-colors hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink-muted)]"
     >
-      <span>{canonicalConcept}</span>
+      <span>{label ?? canonicalConcept}</span>
+      {label ? <span aria-hidden>·</span> : null}
       <span className="font-mono tabular-nums">FY{fiscalYear}</span>
       {isDerived ? (
         // Story 11.2: uppercase, matching Badge's terminal-precision typography.
