@@ -1,6 +1,6 @@
 # Ops 15: What changed reads in words
 
-Status: ready-for-dev
+Status: review
 Date: 2026-12-01
 Closes: `what_changed_shows_raw_signal_keys` (engineering-findings.yaml), widened to the
 panel's raw concept names (decided 2026-12-01, Lawrence: one story, same panel, same fix).
@@ -43,11 +43,16 @@ all four shapes.
 
 ## Tasks
 
-- [ ] Export `SignalName` from `SignalBreakdown.tsx` (or move it to `ui/`), and use it in
-      the signal rows (AC 1).
-- [ ] Source-figure row label and chips via `CitationChip`'s `label` prop (AC 2-4).
-- [ ] Tests in `WhatChanged.render.test.tsx` (AC 6).
-- [ ] Pre-review checks: full suite after the last edit, behaviour search for any other raw
-      key or concept rendered as text, literals, mutations, results in the PR body.
-- [ ] Browser render (AC 7).
-- [ ] Findings: resolve `what_changed_shows_raw_signal_keys` with `resolved_by`.
+- [x] Export `SignalName` from `SignalBreakdown.tsx` (or move it to `ui/`), and use it in
+      the signal rows (AC 1). Exported in place; one implementation, as M9 below proves.
+- [x] Source-figure row label and chips via `CitationChip`'s `label` prop (AC 2-4).
+      `chipLabel` decides the words; `CitationChip` is unchanged.
+- [x] Tests in `WhatChanged.render.test.tsx` (AC 6): 7 tests. Before this story no
+      WhatChanged render test drew a signal or source-figure row at all.
+- [x] Pre-review checks: 10/10 mutations caught (see the PR body). The behaviour search
+      found two more raw-concept chips outside this panel (Fundamentals, MaturityProfile):
+      deferred, below.
+- [x] Browser render (AC 7): OTEX, 21 signal rows + 3 source-figure rows, no raw name, at
+      1280px and 375px. See `what_changed_shows_raw_signal_keys.resolved_by`.
+- [x] Findings: resolved `what_changed_shows_raw_signal_keys`; new
+      `fundamentals_and_maturity_chips_show_raw_concepts` (deferred, story rule 3).
