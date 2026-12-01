@@ -6724,3 +6724,28 @@ migration_parent_shared_by_ops_9_and_13_5b:
     other's revision. Ops 13's two columns were added to dev the same way (ALTER TABLE
     ... ADD COLUMN IF NOT EXISTS, stamp left at c4e8b1d93f27). After both merge, dev
     already holds every column, so `alembic stamp head`, never `upgrade`.
+
+deploy_order_not_enforced:
+  status: open
+  found: 2026-12-01
+  source: the production outage of 2026-12-01 (about two hours), after #177-#179 merged
+  what: >
+    Nothing ordered a deploy. (1) #177's backend went live by manual deploy without its
+    migration e7b2c4a91f05: every company page 500'd (ProgrammingError) while /health, which
+    touches no table, stayed 200. (2) Vercel shipped #178's frontend on merge while Render
+    (auto-deploy off) was hours behind, so with no signal_kind Piotroski and Sloan rendered as
+    all-dash formula tables, worse than before Ops 14. (3) Running the migration by hand
+    reached dev (.env's DATABASE_URL is localhost), then hand-built Supabase URLs put the
+    password in the project-ref slot, so Render could not log in at all; tracebacks pasted
+    into chat exposed credentials; three password resets. (4) The nightly pipeline's own
+    DATABASE_URL secret went stale with the resets.
+  resolved_in_part_by: >
+    Ops 16. Render's start command migrates before serving (pre-deploy is paid-only on the
+    free plan; render.com/docs/deploys); auto-deploy on, decided 2026-12-01 by Lawrence;
+    scripts/prod_db.py + make prod-* build the URL from validated parts, mask every line, and
+    set the pipeline secret from stdin; the deploy order is in project-context.md.
+  open: >
+    Two follow-ups, each a small story: (a) a /health that touches a real table (one row of
+    score_results), so a schema-behind deploy fails its health check instead of looking
+    live; (b) a Piotroski/Sloan layout when signal_kind is missing (an API older than the
+    page): keep the Met / Not met table rather than the all-dash formula table.

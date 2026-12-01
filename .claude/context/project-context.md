@@ -298,3 +298,28 @@
   8 rows were affected, not production, where every row was. **Check your own ACs against what
   the data means per model, and against production's state at deploy time, not just dev's.**
   [Source: PR #178, Codex round 1, F1]
+
+## Learnings — 2026-12-01 (the production outage; Ops 16)
+
+- **Production's shape.** Frontend: Vercel, deploys on every merge. Backend: Render, free plan,
+  created in the dashboard (NOT from `render.yaml`, so a `render.yaml` change does nothing
+  until the dashboard matches it). Database: Supabase, session pooler, port 5432. The nightly
+  pipeline is GitHub Actions (`pipeline.yml`, 10:23 UTC) with its OWN `DATABASE_URL` secret.
+  The production URL therefore lives in three places: Render, that secret, and `.env`'s parts.
+- **Deploy order for a PR with a migration: backend first, schema before code.** Since Ops 16
+  Render's start command runs `alembic upgrade head` before uvicorn (pre-deploy is paid-only),
+  so a deploy migrates itself; `make prod-check` confirms "up to date". Before Ops 16, #177
+  went live without its columns and every company page 500'd while `/health` stayed 200.
+  A frontend that reads new API fields merges only after its backend is live: Vercel shipped
+  #178 hours ahead of #177's API, and Piotroski rendered as an all-dash formula table.
+- **Touch the production DB only through `make prod-*`** (`scripts/prod_db.py`). It builds the
+  URL from `SUPABASE_PROJECT_REF` + `SUPABASE_DB_PASSWORD`, escapes the password, validates the
+  ref, and masks every printed line. `.env`'s `DATABASE_URL` is dev (localhost): a bare
+  `alembic`, or any `!` command in a Claude session, reaches dev, silently. A hand-built URL
+  put the password in the project-ref slot and took production fully down; tracebacks pasted
+  into chat exposed credentials; three resets. After a reset: `make prod-url` into Render, and
+  `make prod-github-secret YES=1` for the pipeline. **Never ask Lawrence to hand-edit a DSN, or
+  to paste output that may contain one.** [Source: `deploy_order_not_enforced`; Ops 16]
+- **Two errors from the same 500 page meant different things.** `ProgrammingError` = connected,
+  schema behind. asyncpg `InternalServerError` "tenant/user not found" = never logged in. Read
+  the error type before choosing a fix.

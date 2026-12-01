@@ -17,7 +17,13 @@ services:
     rootDir: backend
     plan: free
     buildCommand: "pip install uv && uv sync --no-dev"
-    startCommand: "uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    # Migrate, then serve (Ops 16). The pre-deploy command is paid-only, so on the free
+    # plan the start command carries the migration: if it fails, the deploy fails and
+    # Render keeps the previous version serving. One instance on free, so two never race.
+    # Without this, #177 went live on 2026-12-01 ahead of its columns and every company
+    # page 500'd. NOTE: the live service was created in the dashboard, not from this
+    # file, so its Start Command must be changed there to match (Settings > Start Command).
+    startCommand: "uv run alembic -c ../alembic.ini upgrade head && uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT"
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL
