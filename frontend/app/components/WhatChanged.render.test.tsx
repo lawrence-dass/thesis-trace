@@ -1,8 +1,13 @@
 /** @vitest-environment jsdom */
 
-// Ops 11, Codex review round 1, finding 1: the changes panel still formatted
-// aggregate scores itself (toLocaleString), so an Altman 2.512345 read "2.51" in
-// the headline and "2.512345" here. It now prints the API's per-side strings.
+// Ops 11. Codex review of #172:
+// - round 1, finding 1: the changes panel formatted aggregate scores itself
+//   (toLocaleString), so an Altman 2.512345 read "2.51" in the headline and "2.512345"
+//   here. It now prints the API's per-side strings.
+// - round 2, finding 3: toContain("2.40") also matched "2.401234", so reverting only
+//   the PRIOR side to num() went unnoticed. Each side's exact text is asserted now.
+// - round 2, finding 1: when both sides round alike, the exact values must be visible,
+//   not hover-only, and screen readers get a plain sentence.
 
 import { cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
@@ -34,33 +39,55 @@ function changes(r: RunChange): Changes {
   return { state: "ok", comparison_state: "changes", since: "2025-01-01", since_basis: "explicit", run_changes: [r] };
 }
 
-function scoreLine(container: HTMLElement): HTMLElement {
-  const line = [...container.querySelectorAll("p")].find((p) => p.textContent?.startsWith("Score"));
+/** The visible from/to text and the screen-reader sentence of the one Score line. */
+function scoreLine(r: RunChange) {
+  const { container } = render(<WhatChanged changes={changes(r)} cik="0000000001" />);
+  const line = container.querySelector<HTMLElement>("[data-score-line]");
   if (!line) throw new Error("no Score line rendered");
-  return line;
+  const visible = line.querySelector<HTMLElement>("[aria-hidden] .line-through")?.parentElement;
+  return {
+    line,
+    from: visible?.querySelector(".line-through")?.textContent,
+    to: visible?.querySelector(".font-semibold")?.textContent,
+    spoken: line.querySelector(".sr-only")?.textContent,
+  };
 }
 
 describe("WhatChanged score transition", () => {
-  it("prints the API's display strings, with the exact pair on hover", () => {
-    const { container } = render(<WhatChanged changes={changes(run())} cik="0000000001" />);
-    const line = scoreLine(container);
-    expect(line.textContent).toContain("2.40");
-    expect(line.textContent).toContain("2.51");
-    expect(line.textContent).not.toContain("2.512345");
-    expect(line.getAttribute("title")).toBe("2.401234 → 2.512345");
+  it("prints the API's display string on EACH side, with the exact pair on hover", () => {
+    const s = scoreLine(run());
+    expect(s.from).toBe("2.40");
+    expect(s.to).toBe("2.51");
+    expect(s.line.getAttribute("title")).toBe("2.401234 → 2.512345");
   });
 
-  it("falls back to the exact value, never a re-rounded one, for an older API", () => {
-    const old = run({ prior_display: undefined, current_display: undefined });
-    const { container } = render(<WhatChanged changes={changes(old)} cik="0000000001" />);
-    const line = scoreLine(container);
-    expect(line.textContent).toContain("2.512345");
-    expect(line.textContent).not.toMatch(/2\.51(?!2)/);
+  it("gives screen readers a plain from/to sentence with the exact values", () => {
+    expect(scoreLine(run()).spoken).toBe("Score changed from 2.401234 to 2.512345.");
+  });
+
+  it("shows the exact values visibly when both sides round to the same string", () => {
+    const s = scoreLine(
+      run({ prior_aggregate: 2.401234, current_aggregate: 2.401235, prior_display: "2.40", current_display: "2.40" }),
+    );
+    expect(s.from).toBe("2.401234");
+    expect(s.to).toBe("2.401235");
+  });
+
+  it("keeps the rounded strings when the score did not move at all", () => {
+    const s = scoreLine(
+      run({ prior_aggregate: 2.4, current_aggregate: 2.4, prior_display: "2.40", current_display: "2.40" }),
+    );
+    expect([s.from, s.to]).toEqual(["2.40", "2.40"]);
+  });
+
+  it("falls back to the exact value on each side, never a re-rounded one, for an older API", () => {
+    const s = scoreLine(run({ prior_display: undefined, current_display: undefined }));
+    expect([s.from, s.to]).toEqual(["2.401234", "2.512345"]);
   });
 
   it("shows a dash for a side with no score", () => {
-    const added = run({ prior_aggregate: null, prior_display: null });
-    const { container } = render(<WhatChanged changes={changes(added)} cik="0000000001" />);
-    expect(scoreLine(container).textContent).toContain("—");
+    const s = scoreLine(run({ prior_aggregate: null, prior_display: null }));
+    expect([s.from, s.to]).toEqual(["—", "2.51"]);
+    expect(s.spoken).toBe("Score changed from — to 2.512345.");
   });
 });

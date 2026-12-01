@@ -155,6 +155,35 @@ async def test_display_strings_come_from_the_stored_decimal_and_its_bands(client
 
 
 @requires_db
+async def test_each_side_of_a_change_uses_its_own_spec_versions_bands(client_factory, monkeypatch) -> None:
+    """Codex review of #172, round 2, finding 2: every run above was altman_v1, so
+    formatting BOTH sides with the current version's edges went unnoticed. Here the
+    current run is a synthetic altman_v2 whose only line is 3.00. The prior 2.98734
+    sits under v1's 2.99 line, so it must print "2.987"; formatted with v2's edges
+    it would print "2.99"."""
+    import api.repository as repository
+
+    real_band_edges = repository.band_edges
+
+    def band_edges(version: str) -> list[Decimal]:
+        return [Decimal("3.00")] if version == "altman_v2" else real_band_edges(version)
+
+    monkeypatch.setattr(repository, "band_edges", band_edges)
+    assert Decimal("2.99") in real_band_edges("altman_v1")  # the line this case depends on
+
+    client, _ = await client_factory([
+        dict(aggregate_value=OTEX_FY2013_ALTMAN, band="Grey", computed_at=T0, superseded=True),
+        dict(aggregate_value=Decimal("3.1"), band="Safe", computed_at=T1, formula_version="altman_v2"),
+    ])
+    async with client as c:
+        changes = (await c.get("/api/companies/TEST/changes", params={"since": SINCE.isoformat()})).json()
+
+    rc = next(rc for rc in changes["run_changes"] if rc["fiscal_year"] == 2024)
+    assert (rc["prior_display"], rc["current_display"]) == ("2.987", "3.10")
+    assert rc["version_caveat"]  # the two endpoints really do span a version change
+
+
+@requires_db
 async def test_no_prior_state_is_not_an_error_and_not_an_empty_diff(client_factory) -> None:
     """Three-way state: the UI must be able to tell these apart (FR-22)."""
     client, _ = await client_factory([dict(computed_at=T1)])

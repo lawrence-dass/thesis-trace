@@ -107,3 +107,22 @@ working as designed, and production will show the same for up to an hour after t
 backend deploys.
 
 After the fixes: 749 backend, 226 frontend; tsc, eslint and ruff clean.
+
+## Codex review, round 2 (2026-11-30, commit bf5d6ea): MERGE AFTER FIXES
+
+No blocking finding. Three should-fix findings, all fixed here. By the rule agreed after
+this round, should-fix findings are fixed and recorded without a third review round.
+
+1. **Exact moves were hover-only.** When both sides round alike, "2.40 → 2.40" said
+   nothing moved, and the exact values lived only in a `title`. `ScoreTransition` now
+   shows the exact values VISIBLY in that case, and gives screen readers one sentence
+   ("Score changed from X to Y.") with the arrow version hidden from them. OTEX's real
+   changes contain two such moves (-2.662808 → -2.661334, -2.884422 → -2.880276), which
+   now render exact.
+2. **Mutation (d) missed:** formatting both sides with the current version's bands.
+   `test_each_side_of_a_change_uses_its_own_spec_versions_bands` patches a synthetic
+   altman_v2 with a 3.00 line. Re-ran (d): caught, with ('2.99', '3.10') != ('2.987', '3.10').
+3. **Prior-only revert to num() missed.** `toContain("2.40")` matched "2.401234". Each
+   side's exact text is now asserted. Re-ran the prior-only revert: caught by 3 tests.
+
+Codex's mutation table, after these fixes: a, b, c, d, e and the prior-only revert are all caught.

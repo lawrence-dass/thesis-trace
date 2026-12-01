@@ -173,6 +173,39 @@ function Transition({ from, to }: { from: string; to: string }) {
   );
 }
 
+/**
+ * A run's score move (Ops 11). Prints the API's own strings, like every other score
+ * headline; num() stays for signal and fact values, which are not scores.
+ *
+ * When both sides round to the SAME string (2.401234 → 2.401235 both read "2.40"),
+ * the rounded pair would say nothing moved, so the exact values are shown instead,
+ * visibly, for touch and keyboard users and not only on hover. Screen readers get
+ * one plain sentence with the exact values; the arrow version is hidden from them
+ * (Codex review of #172, round 2, finding 1).
+ */
+function ScoreTransition({ run }: { run: RunChange }) {
+  const prior = scoreText({ aggregate_value: run.prior_aggregate, display_value: run.prior_display }) ?? "—";
+  const current = scoreText({ aggregate_value: run.current_aggregate, display_value: run.current_display }) ?? "—";
+  const roundsAlike =
+    run.prior_aggregate !== null &&
+    run.current_aggregate !== null &&
+    run.prior_aggregate !== run.current_aggregate &&
+    prior === current;
+  const exactPrior = exactOrDash(run.prior_aggregate);
+  const exactCurrent = exactOrDash(run.current_aggregate);
+  return (
+    <>
+      <span className="sr-only">
+        Score changed from {exactPrior} to {exactCurrent}.
+      </span>
+      <span aria-hidden className="inline-flex flex-wrap items-center gap-2">
+        <span>Score</span>
+        <Transition from={roundsAlike ? exactPrior : prior} to={roundsAlike ? exactCurrent : current} />
+      </span>
+    </>
+  );
+}
+
 export function WhatChanged({ changes, cik }: { changes: Changes; cik: string }) {
   if (changes.state !== "ok") return null;
 
@@ -254,17 +287,11 @@ export function WhatChanged({ changes, cik }: { changes: Changes; cik: string })
             {/* A value move that did NOT cross a band: quieter, no badges. */}
             {r.kinds.includes("aggregate_change") ? (
               <p
+                data-score-line
                 className="flex flex-wrap items-center gap-2 text-label text-[var(--color-ink-muted)]"
                 title={`${exactOrDash(r.prior_aggregate)} → ${exactOrDash(r.current_aggregate)}`}
               >
-                <span>Score</span>
-                {/* The API's own strings, like every other score headline (Ops 11). The
-                    exact pair is on hover, so a move smaller than the shown places stays
-                    inspectable. num() stays for signal and fact values, which are not scores. */}
-                <Transition
-                  from={scoreText({ aggregate_value: r.prior_aggregate, display_value: r.prior_display }) ?? "—"}
-                  to={scoreText({ aggregate_value: r.current_aggregate, display_value: r.current_display }) ?? "—"}
-                />
+                <ScoreTransition run={r} />
                 {!r.kinds.includes("band_change") ? (
                   <span className="text-caption text-[var(--color-ink-faint)]">
                     (within the same classification)
