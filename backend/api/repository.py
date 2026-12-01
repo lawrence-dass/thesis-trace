@@ -64,6 +64,7 @@ from pipeline.universe import PHASE1_UNIVERSE
 from valuation.overview import DCF_CONCEPTS
 from valuation.store import load_reverse_dcf
 from diff.engine import diff_company_since, latest_filing_pivot
+from explanation.score_format import band_edges, format_score
 from trajectory.engine import trajectories_for_scores
 from rewards_risks.engine import rewards_risks_for_overview
 
@@ -294,6 +295,9 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                 fiscal_year=run.fiscal_year,
                 formula_version=run.formula_version,
                 aggregate_value=float(run.aggregate_value) if run.aggregate_value is not None else None,
+                # From the stored Decimal, never the float above: a float loses digits
+                # past ~1e10, which is half of what score_display_has_two_formatters found.
+                display_value=score_display(run.model.value, run.aggregate_value, run.formula_version),
                 band_label=next((s.band_label for s in signals if s.band_label), None),
                 applicability=run.applicability.value,
                 signals=signals,
@@ -690,6 +694,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
             category=s.category,
             fiscal_year=s.fiscal_year,
             aggregate_value=s.aggregate_value,
+            display_value=s.display_value,
             band_label=s.band_label,
             applicability=s.applicability,
             # Only meaningful when the aggregate never resolved for any year
@@ -805,6 +810,20 @@ def _f(v) -> float | None:
     return float(v) if v is not None else None
 
 
+def score_display(model: str, stored: Decimal | None, formula_version: str | None) -> str | None:
+    """The ONE place a stored aggregate becomes the string users see (Ops 11).
+
+    Takes the stored Decimal, never the float `_f` produces: past ~1e10 a float has
+    already lost the digit the rounding depends on (10000000000.014999 would print
+    .02 instead of .01). Band edges come from the run's own spec version, so the
+    rounded number never lands on a line the exact value is not on.
+    """
+    if stored is None:
+        return None
+    edges = band_edges(formula_version) if formula_version else []
+    return format_score(model, stored, edges)
+
+
 def _change_provenance(p) -> ChangeProvenance | None:
     if p is None:
         return None
@@ -882,6 +901,8 @@ async def get_company_changes(
                 current_accession_number=rd.current_accession_number,
                 prior_aggregate=_f(rd.prior_aggregate),
                 current_aggregate=_f(rd.current_aggregate),
+                prior_display=score_display(rd.model, rd.prior_aggregate, rd.prior_formula_version),
+                current_display=score_display(rd.model, rd.current_aggregate, rd.current_formula_version),
                 prior_band_label=rd.prior_band_label,
                 current_band_label=rd.current_band_label,
                 prior_applicability=rd.prior_applicability,

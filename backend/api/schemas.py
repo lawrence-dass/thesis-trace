@@ -5,7 +5,29 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
+
+
+class _ScoreDisplay(BaseModel):
+    """A score with its exact value and its one display string (Ops 11).
+
+    The validator holds AC 1's invariant at construction: a value never ships
+    without the string every headline prints, and a string never ships without a
+    value. It does NOT fill a missing string in, because the only value available
+    here is a float, and formatting from a float is the defect Ops 11 removed.
+    """
+
+    aggregate_value: float | None
+    display_value: str | None = None
+
+    @model_validator(mode="after")
+    def _display_matches_value(self):
+        if (self.aggregate_value is None) != (self.display_value is None):
+            raise ValueError(
+                "display_value must be set exactly when aggregate_value is: build it with "
+                "explanation.score_format.format_score from the stored Decimal"
+            )
+        return self
 
 
 class Provenance(BaseModel):
@@ -47,12 +69,14 @@ class TrajectoryOut(BaseModel):
     spec_version: str
 
 
-class LensScoreOut(BaseModel):
+class LensScoreOut(_ScoreDisplay):
     model: str
     category: str  # quality_health | integrity
     fiscal_year: int
     formula_version: str
-    aggregate_value: float | None
+    #: aggregate_value / display_value come from _ScoreDisplay. display_value is the
+    #: score as every headline AND the explanation sentence print it: format_score() on
+    #: the stored Decimal with the spec's own band edges. The ONE display formatter.
     band_label: str | None
     applicability: str
     signals: list[SignalOut]
@@ -124,13 +148,13 @@ class DataQualityOut(BaseModel):
     detail: dict | None
 
 
-class VerdictItem(BaseModel):
+class VerdictItem(_ScoreDisplay):
     """One model's own published, cited classification — never blended (AD-12)."""
 
     model: str
     category: str
     fiscal_year: int
-    aggregate_value: float | None
+    #: display_value is copied from the lens score it summarises (Ops 11).
     band_label: str | None
     applicability: str
     # Which of the model's own sub-signals are insufficient_data for this
@@ -433,6 +457,10 @@ class RunChangeOut(BaseModel):
     current_accession_number: str
     prior_aggregate: float | None
     current_aggregate: float | None
+    #: Each side's score as headlines print it (Ops 11), from its own stored Decimal
+    #: and its own spec version's bands. The exact values above stay for inspection.
+    prior_display: str | None = None
+    current_display: str | None = None
     prior_band_label: str | None
     current_band_label: str | None
     prior_applicability: str | None

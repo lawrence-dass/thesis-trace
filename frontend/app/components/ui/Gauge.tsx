@@ -10,7 +10,6 @@
 // the backend classification itself is derived from, so this can't drift out
 // of sync the way a hardcoded threshold could.
 import { bandTone } from "./Badge";
-import { formatScore } from "./scoreFormat";
 
 export type BandClass = { label: string; min?: number; max?: number; above?: number; below?: number };
 
@@ -66,11 +65,15 @@ export function domainPct(model: string, value: number): number {
 export function Gauge({
   model,
   value,
+  shown,
   bandLabel,
   bands,
 }: {
   model: string;
+  /** Exact value: positions the marker. */
   value: number;
+  /** The score as the headline prints it (Ops 11): the API's display_value. */
+  shown: string;
   bandLabel: string | null;
   bands: BandClass[];
 }) {
@@ -87,7 +90,6 @@ export function Gauge({
 
   const valuePct = domainPct(model, value);
   const markerTone = bandTone(bandLabel);
-  const shown = formatScore(model, value, bands);
   const gaugeDescription = `${bandLabel ?? shown} (${shown} on this model's own scale)`;
 
   return (

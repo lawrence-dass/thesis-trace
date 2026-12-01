@@ -6416,7 +6416,28 @@ breakdown_rows_show_internal_keys:
     still the key. Seen rendering AAPL FY2026 Piotroski in Ops 6b.
 
 score_display_has_two_formatters:
-  status: open
+  status: resolved
+  resolved: 2026-11-30
+  resolved_by: >
+    Ops 11, as `next` proposed. `LensScoreOut` and `VerdictItem` carry `display_value`,
+    which `api/repository.py` builds with format_score() from the stored Decimal and the
+    spec's band edges; a schema validator refuses a value without its string. The verdict
+    headline, lens rows, Gauge label, compare cell, VerdictGlyph label and the explanation
+    sentence all print it. The TypeScript formatter and its parity test are deleted; the
+    vectors moved to backend/tests/score_format_vectors.json. (a) is gone because no float
+    is formatted (test_a_value_past_1e10_formats_from_its_exact_digits); (b) is gone
+    because no second request supplies the edges. Both are pinned through the real
+    repository by test_display_strings_come_from_the_stored_decimal_and_its_bands
+    (literal strings for a seeded 10000000000.014999 and OTEX's 2.98734, on the overview
+    AND the changes endpoint); formatting the float, or dropping the edges, each fails it.
+    The changes panel (WhatChanged) prints the API's per-side prior_display/current_display
+    rather than toLocaleString. Verified 2026-11-30 against the dev store with
+    `make py F=scripts/check_score_display_values.py`: 901 scores across every filer, no
+    mismatch (a consistency sweep: it rebuilds expectations from the response float, so
+    it does not by itself prove stored-digit fidelity; the test above does). The three boundary-widened displays (OTEX FY2013 Altman 2.987, CCJ FY2018
+    Beneish -1.781, NVDA FY2025 Sloan 0.099) and four no-value verdicts (SU, BCE, CP, NKE)
+    rendered correctly in a browser. If the frontend deploys before the backend, a missing
+    display_value shows the exact value, never a re-rounded one.
   found: 2026-11-25
   source: Ops 6b Codex review (findings 2 and 3; deferred, neither reachable on the normal path)
   what: >
