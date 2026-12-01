@@ -238,3 +238,11 @@ Lawrence runs multiple sessions on this repo (desktop and cloud, sometimes overl
    **This has happened, on 2026-08-15.** Session A committed session B's handover, switched the shared checkout to a new branch and opened PR #76. Session B — still believing it was on its own branch — found five files whose contents were *older* than `HEAD`: committing them would have silently reverted two already-merged PRs (#74's `compactAmount` fix, and #76's own `Badge.test.ts`, which showed as a deletion) inside a commit labelled "session handover". This is the same class of divergence as the 2026-07-29 incident above, reached by a different route.
 
    **Detecting it after the fact:** `git status` is useless here — the five files showed as five ordinary `M` flags. Read the *direction* of `git diff` instead: if the `-` lines carry NEWER content than the `+` lines, the working tree is behind `HEAD` rather than ahead of it, and committing would revert rather than advance. `git reflog` then shows the checkouts and commits the other session made. **Never resolve this with `git add -A`.** Restore the affected paths from `HEAD` individually, then verify the recovery by running the tests rather than by trusting a clean `git status` — a reverted file and a correct file both produce no output.
+
+6. **A handover never gets its own PR** (adopted 2026-12-01, after #175 was a PR holding
+   nothing but the handover). `/session-end` commits the handover to the session's
+   still-open PR, normally the story awaiting Codex review. If everything is merged, it
+   leaves the handover uncommitted in the main checkout, and the next session's first PR
+   carries it. Pushing it straight to `main` is still forbidden: the 2026-08-15 collision
+   above began with a handover commit. The steps are in `.claude/commands/session-end.md`,
+   Step 6b.
