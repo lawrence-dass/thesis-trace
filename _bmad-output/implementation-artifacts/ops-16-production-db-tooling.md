@@ -50,10 +50,15 @@ makes it and the deploy order permanent.
    `make prod-check`.
 
 ## Tasks
-- [ ] AC 1-3: script + make targets.
-- [ ] AC 4: alembic.ini `%(here)s`; run from root and from `backend/`.
-- [ ] AC 5: render.yaml.
-- [ ] AC 6: tests; mutate the escaping, the masking and the YES guard.
-- [ ] AC 7: project-context.md + finding (+ CURATED_SECTIONS).
-- [ ] Pre-review checks; PR.
-- [ ] AC 8: guided dashboard change, verified.
+- [x] AC 1-3: script + make targets. Added mid-story: `make prod-github-secret YES=1`. The
+      nightly pipeline (GitHub Actions) holds its own copy of the URL, stale since the
+      resets; the target sets it from stdin, never argv.
+- [x] AC 4: alembic.ini `%(here)s`. From `backend/`: `heads` finds e7b2c4a91f05, and
+      `current` against dev imports the app and reads dev's known 13.5b stamp. From the
+      root (CI, `make migrate`): `heads` unchanged.
+- [x] AC 5: render.yaml.
+- [x] AC 6: 12 tests in `test_prod_db.py`; 10/10 mutations caught (PR body).
+- [x] AC 7: project-context.md + `deploy_order_not_enforced` (+ CURATED_SECTIONS).
+- [x] Pre-review checks: `make test` 811 passed, `make lint` 0, ruff on the script 0.
+- [ ] AC 8: guided dashboard change (Start Command, auto-deploy) and the pipeline secret,
+      verified.
