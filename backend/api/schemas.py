@@ -457,6 +457,10 @@ class RunChangeOut(BaseModel):
     current_accession_number: str
     prior_aggregate: float | None
     current_aggregate: float | None
+    #: Each side's score as headlines print it (Ops 11), from its own stored Decimal
+    #: and its own spec version's bands. The exact values above stay for inspection.
+    prior_display: str | None = None
+    current_display: str | None = None
     prior_band_label: str | None
     current_band_label: str | None
     prior_applicability: str | None

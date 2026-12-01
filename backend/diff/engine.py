@@ -132,6 +132,10 @@ class RunDiff:
     current_accession_number: str
     prior_aggregate: Decimal | None = None
     current_aggregate: Decimal | None = None
+    #: Each side's own spec version (Ops 11): the read path formats each aggregate
+    #: with that version's band edges, and the two differ across a version change.
+    prior_formula_version: str | None = None
+    current_formula_version: str | None = None
     prior_band_label: str | None = None
     current_band_label: str | None = None
     prior_applicability: str | None = None
@@ -442,6 +446,7 @@ async def diff_company_since(
                     prior_accession_number=None,
                     current_accession_number=cur_run.accession_number,
                     current_aggregate=cur_run.aggregate_value,
+                    current_formula_version=cur_run.formula_version,
                     current_band_label=_run_band_label(cur_results),
                     current_applicability=cur_run.applicability.value,
                     kinds=[ChangeKind.scored_year_added],
@@ -470,6 +475,8 @@ async def diff_company_since(
             current_accession_number=cur_run.accession_number,
             prior_aggregate=prior_run.aggregate_value,
             current_aggregate=cur_run.aggregate_value,
+            prior_formula_version=prior_run.formula_version,
+            current_formula_version=cur_run.formula_version,
             prior_band_label=prior_band,
             current_band_label=cur_band,
             prior_applicability=prior_run.applicability.value,

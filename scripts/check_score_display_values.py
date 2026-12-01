@@ -9,6 +9,13 @@ For every lens score and verdict item (Ops 11):
 - the verdict's string is its own lens year's string.
 Prints the boundary-sensitive cases (a display carrying more than the default
 places) so a render check can pick subjects from them.
+
+LIMIT: the expectation is rebuilt from the response's float, so this proves the
+API applies the rule consistently with the spec's bands. It does NOT prove the
+stored Decimal's digits survive, because a repository that formatted the float
+would agree with itself here. That is pinned instead by
+tests/test_changes_api.py::test_display_strings_come_from_the_stored_decimal_and_its_bands
+(Codex review of #172, finding 2).
 """
 
 from __future__ import annotations

@@ -297,11 +297,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                 aggregate_value=float(run.aggregate_value) if run.aggregate_value is not None else None,
                 # From the stored Decimal, never the float above: a float loses digits
                 # past ~1e10, which is half of what score_display_has_two_formatters found.
-                display_value=(
-                    format_score(run.model.value, run.aggregate_value, band_edges(run.formula_version))
-                    if run.aggregate_value is not None
-                    else None
-                ),
+                display_value=score_display(run.model.value, run.aggregate_value, run.formula_version),
                 band_label=next((s.band_label for s in signals if s.band_label), None),
                 applicability=run.applicability.value,
                 signals=signals,
@@ -814,6 +810,20 @@ def _f(v) -> float | None:
     return float(v) if v is not None else None
 
 
+def score_display(model: str, stored: Decimal | None, formula_version: str | None) -> str | None:
+    """The ONE place a stored aggregate becomes the string users see (Ops 11).
+
+    Takes the stored Decimal, never the float `_f` produces: past ~1e10 a float has
+    already lost the digit the rounding depends on (10000000000.014999 would print
+    .02 instead of .01). Band edges come from the run's own spec version, so the
+    rounded number never lands on a line the exact value is not on.
+    """
+    if stored is None:
+        return None
+    edges = band_edges(formula_version) if formula_version else []
+    return format_score(model, stored, edges)
+
+
 def _change_provenance(p) -> ChangeProvenance | None:
     if p is None:
         return None
@@ -891,6 +901,8 @@ async def get_company_changes(
                 current_accession_number=rd.current_accession_number,
                 prior_aggregate=_f(rd.prior_aggregate),
                 current_aggregate=_f(rd.current_aggregate),
+                prior_display=score_display(rd.model, rd.prior_aggregate, rd.prior_formula_version),
+                current_display=score_display(rd.model, rd.current_aggregate, rd.current_formula_version),
                 prior_band_label=rd.prior_band_label,
                 current_band_label=rd.current_band_label,
                 prior_applicability=rd.prior_applicability,

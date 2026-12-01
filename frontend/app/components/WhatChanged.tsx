@@ -21,6 +21,11 @@ import { Card } from "./ui/Card";
 import { CitationChip } from "./ui/CitationChip";
 import { AlertIcon } from "./ui/icons";
 import { issueLabel } from "./issueLabels";
+import { exactScore, scoreText } from "./ui/scoreFormat";
+
+function exactOrDash(value: number | null): string {
+  return value === null ? "—" : exactScore(value);
+}
 
 export type ChangeProvenance = {
   accession_number: string | null;
@@ -72,6 +77,9 @@ export type RunChange = {
   current_accession_number: string;
   prior_aggregate: number | null;
   current_aggregate: number | null;
+  /** Each side's formatted score (Ops 11). Optional only while an older API is deployed. */
+  prior_display?: string | null;
+  current_display?: string | null;
   prior_band_label: string | null;
   current_band_label: string | null;
   signal_changes: SignalChange[];
@@ -245,9 +253,18 @@ export function WhatChanged({ changes, cik }: { changes: Changes; cik: string })
 
             {/* A value move that did NOT cross a band: quieter, no badges. */}
             {r.kinds.includes("aggregate_change") ? (
-              <p className="flex flex-wrap items-center gap-2 text-label text-[var(--color-ink-muted)]">
+              <p
+                className="flex flex-wrap items-center gap-2 text-label text-[var(--color-ink-muted)]"
+                title={`${exactOrDash(r.prior_aggregate)} → ${exactOrDash(r.current_aggregate)}`}
+              >
                 <span>Score</span>
-                <Transition from={num(r.prior_aggregate)} to={num(r.current_aggregate)} />
+                {/* The API's own strings, like every other score headline (Ops 11). The
+                    exact pair is on hover, so a move smaller than the shown places stays
+                    inspectable. num() stays for signal and fact values, which are not scores. */}
+                <Transition
+                  from={scoreText({ aggregate_value: r.prior_aggregate, display_value: r.prior_display }) ?? "—"}
+                  to={scoreText({ aggregate_value: r.current_aggregate, display_value: r.current_display }) ?? "—"}
+                />
                 {!r.kinds.includes("band_change") ? (
                   <span className="text-caption text-[var(--color-ink-faint)]">
                     (within the same classification)

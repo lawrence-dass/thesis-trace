@@ -6426,10 +6426,15 @@ score_display_has_two_formatters:
     sentence all print it. The TypeScript formatter and its parity test are deleted; the
     vectors moved to backend/tests/score_format_vectors.json. (a) is gone because no float
     is formatted (test_a_value_past_1e10_formats_from_its_exact_digits); (b) is gone
-    because no second request supplies the edges (test_the_altman_boundary_clears_from_the_spec_alone,
-    and a card test with bands=[]). Verified 2026-11-30 against the dev store with
+    because no second request supplies the edges. Both are pinned through the real
+    repository by test_display_strings_come_from_the_stored_decimal_and_its_bands
+    (literal strings for a seeded 10000000000.014999 and OTEX's 2.98734, on the overview
+    AND the changes endpoint); formatting the float, or dropping the edges, each fails it.
+    The changes panel (WhatChanged) prints the API's per-side prior_display/current_display
+    rather than toLocaleString. Verified 2026-11-30 against the dev store with
     `make py F=scripts/check_score_display_values.py`: 901 scores across every filer, no
-    mismatch. The three boundary-widened displays (OTEX FY2013 Altman 2.987, CCJ FY2018
+    mismatch (a consistency sweep: it rebuilds expectations from the response float, so
+    it does not by itself prove stored-digit fidelity; the test above does). The three boundary-widened displays (OTEX FY2013 Altman 2.987, CCJ FY2018
     Beneish -1.781, NVDA FY2025 Sloan 0.099) and four no-value verdicts (SU, BCE, CP, NKE)
     rendered correctly in a browser. If the frontend deploys before the backend, a missing
     display_value shows the exact value, never a re-rounded one.

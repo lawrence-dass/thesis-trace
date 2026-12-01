@@ -121,6 +121,39 @@ async def test_explicit_since_returns_the_structured_diff(client_factory) -> Non
     assert rc["current_band_label"] == "Distress"
 
 
+#: Stored digits whose correct display is known independently of the API's float.
+#: As a float this becomes 10000000000.015, which rounds half-even to .02; the stored
+#: Decimal rounds to .01. OTEX FY2013's real Altman, 2.98734, prints "2.99" (the Safe
+#: line) without the spec's band edges and "2.987" with them.
+HUGE = Decimal("10000000000.014999")
+OTEX_FY2013_ALTMAN = Decimal("2.98734")
+
+
+@requires_db
+async def test_display_strings_come_from_the_stored_decimal_and_its_bands(client_factory) -> None:
+    """Ops 11, Codex review round 1, finding 2. The earlier tests built their expectation
+    from the response's own float, so formatting float(run.aggregate_value) in the
+    repository, or dropping the band edges, left the suite green. These are literal
+    strings, asserted through both endpoints that publish a score."""
+    client, _ = await client_factory([
+        dict(aggregate_value=HUGE, band="Safe", computed_at=T0, superseded=True),
+        dict(aggregate_value=OTEX_FY2013_ALTMAN, band="Grey", computed_at=T1),
+        dict(fiscal_year=2025, accession_number=ACC_NEW, aggregate_value=HUGE, band="Safe", computed_at=T1),
+    ])
+    async with client as c:
+        overview = (await c.get("/api/companies/TEST/overview")).json()
+        changes = (await c.get("/api/companies/TEST/changes", params={"since": SINCE.isoformat()})).json()
+
+    shown = {s["fiscal_year"]: s["display_value"] for s in overview["scores"] if s["model"] == "altman"}
+    assert shown == {2024: "2.987", 2025: "10000000000.01"}
+    assert next(v for v in overview["verdict"] if v["model"] == "altman")["display_value"] == "10000000000.01"
+
+    by_year = {rc["fiscal_year"]: rc for rc in changes["run_changes"]}
+    assert (by_year[2024]["prior_display"], by_year[2024]["current_display"]) == ("10000000000.01", "2.987")
+    assert by_year[2025]["prior_display"] is None
+    assert by_year[2025]["current_display"] == "10000000000.01"
+
+
 @requires_db
 async def test_no_prior_state_is_not_an_error_and_not_an_empty_diff(client_factory) -> None:
     """Three-way state: the UI must be able to tell these apart (FR-22)."""

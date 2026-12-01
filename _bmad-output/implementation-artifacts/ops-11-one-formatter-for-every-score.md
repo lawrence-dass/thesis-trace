@@ -78,3 +78,32 @@ puts the formatted score on each item, and every frontend caller renders it.
       finding in `test_sprint_status.py` and run the FULL suite after the edit.
       *No new finding. The full suite was re-run after the edit: 748 passed.*
 - [x] Commit, push, open the PR, and hand over a Codex review prompt. Do not merge.
+      *PR #172.*
+
+## Codex review, round 1 (2026-11-30, commit a4abef1): MERGE AFTER FIXES
+
+Both findings were real, and both fell inside this story's own ACs. Fixed on this branch.
+
+1. **Blocking (AC 3).** The changes panel (`WhatChanged.tsx`) still formatted aggregate
+   scores with `toLocaleString`, so a score read "2.51" in the headline and "2.512345"
+   there. My survey searched for `formatScore` callers and missed the panel's generic
+   `num()`. `RunDiff` now records each side's `formula_version`, and `RunChangeOut`
+   carries `prior_display`/`current_display`, each built from its own stored Decimal and
+   its own spec's bands. The panel prints them through `scoreText`, with the exact pair on
+   hover. `num()` stays for signal and fact values, which are not scores. Covered by
+   `WhatChanged.render.test.tsx`.
+2. **Should-fix.** The tests built their expectations from the API's float, so formatting
+   `float(run.aggregate_value)` in the repository, or dropping the band edges, left all
+   748 green. `score_display()` in `api/repository.py` is now the one stored-score →
+   string function, and `test_display_strings_come_from_the_stored_decimal_and_its_bands`
+   seeds `Decimal("10000000000.014999")` and OTEX's `2.98734` and asserts literal strings
+   through BOTH endpoints. Re-ran both of Codex's mutations: each now fails that test. The
+   sweep script's docstring states that it is a consistency check, not a fidelity proof.
+
+Rendered: OTEX's changes panel shows "0.93 → 3.22", "-2.48 → -2.49" and "2.53 → —", with
+the exact pairs on hover. The first render showed exact values, because Next's data cache
+held a `/changes` response from before the field existed. That's the older-API fallback
+working as designed, and production will show the same for up to an hour after the
+backend deploys.
+
+After the fixes: 749 backend, 226 frontend; tsc, eslint and ruff clean.
