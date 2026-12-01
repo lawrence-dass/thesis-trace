@@ -149,6 +149,8 @@ CURATED_SECTIONS = (
     "reverse_dcf_methodology_omits_grid_and_no_answer_reasons",
     "migration_parent_shared_by_ops_9_and_13_5b",
     "live_score_runs_the_pipeline_no_longer_produces",
+    "component_scores_record_no_input_facts",
+    "what_changed_shows_raw_signal_keys",
 )
 
 pytestmark = pytest.mark.skipif(

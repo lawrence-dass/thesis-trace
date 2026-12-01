@@ -1,0 +1,19 @@
+{
+  "cash_from_operations": "Cash from operations",
+  "cogs": "Cost of revenue",
+  "current_assets": "Current assets",
+  "current_liabilities": "Current liabilities",
+  "depreciation": "Depreciation",
+  "ebit": "EBIT",
+  "gross_profit": "Gross profit",
+  "long_term_debt": "Long-term debt",
+  "net_income": "Net income",
+  "ppe_net": "Net PP&E",
+  "receivables": "Receivables",
+  "retained_earnings": "Retained earnings",
+  "revenue": "Revenue",
+  "sga": "SG&A",
+  "shares_outstanding": "Shares outstanding",
+  "total_assets": "Total assets",
+  "total_liabilities": "Total liabilities"
+}
