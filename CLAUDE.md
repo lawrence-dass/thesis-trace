@@ -155,6 +155,26 @@ that reslint stories are BOUNDED and ThesisTrace's were not.
    turned a two-minute call into three days of latency. Ask immediately, batched with any
    other open questions, and say which option you recommend.
 
+5. **Run the pre-review checks before handing over a Codex prompt.** Adopted 2026-11-30.
+   Ops 10 and Ops 11 each needed two or three Codex rounds, and every finding that forced a
+   second round was something the author could have caught alone:
+   - **Re-run the full suite after the LAST edit**, not before it. Ops 10's new finding was
+     missing from `CURATED_SECTIONS` because the suite ran before the edit that added it.
+   - **Search by behaviour, not by name.** After removing a duplicate, grep for what it DID
+     (`toFixed`, `.round(`, `Decimal(`), not what it was called. Ops 11 deleted
+     `formatScore` and missed `WhatChanged` re-formatting scores under another name.
+   - **Expected values are literals.** A test that rebuilds its expectation with the code
+     under test (or the API's own float) can only agree with it.
+   - **Mutate the key lines before claiming coverage.** Break each line the story exists to
+     change, confirm a test fails, restore it. Ops 11's round 2 found two mutations no
+     test caught.
+   - **Put the results in the PR body**: suite counts after the last edit, and each mutation
+     with the test that caught it.
+
+   **A second review round happens only when round 1 finds something blocking.** Should-fix
+   and nit findings are fixed on the branch, re-verified by these checks, and merged
+   without another round.
+
 ## Definition of Done — live-data stories (read before calling one finished)
 
 **Applies to any story that touches SEC EDGAR / Tiingo / Bank-of-Canada ingestion,
