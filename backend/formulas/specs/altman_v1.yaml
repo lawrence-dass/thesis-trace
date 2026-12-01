@@ -3,6 +3,9 @@
 # Prediction of Corporate Bankruptcy", The Journal of Finance.
 model: altman
 formula_version: altman_v1
+# X1-X5 are weighted inputs to Z, not tests a company passes (Ops 12). The
+# explanation sentence reads "Components computed: …", never "Signals met".
+signal_kind: component
 description: >
   Z = 1.2*X1 + 1.4*X2 + 3.3*X3 + 0.6*X4 + 1.0*X5, where
   X1 = working capital / total assets, X2 = retained earnings / total assets,

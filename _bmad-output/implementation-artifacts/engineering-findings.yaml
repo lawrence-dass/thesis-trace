@@ -6392,8 +6392,17 @@ explanation_llm_polish_parked:
     prompt alone.
 
 explanation_components_read_as_signals_met:
-  status: open
+  status: resolved
   found: 2026-11-24
+  resolved: 2026-11-30
+  resolved_by: >
+    Ops 12, as `next` proposed. Each scored spec declares `signal_kind` (condition:
+    piotroski_v1, sloan_v1; component: altman_v1, beneish_v1). The template reads it from
+    the run's own formula_version, never from the model name. Component models now say
+    "Components computed: …". A missing spec or field gets the same neutral wording, so
+    an unknown spec can never claim a signal was met. Pinned with literal sentences in
+    test_explanation_signal_kind.py. The ✓ "pass" badge on component rows makes the same
+    claim visually; it moved to breakdown_rows_show_internal_keys.
   where: explanation/template.py
   what: >
     Altman's X1-X5 and Beneish's eight indices are COMPONENTS, not pass/fail
@@ -6414,6 +6423,10 @@ breakdown_rows_show_internal_keys:
     key (cfo_positive) and canonical concept names (net_income FY2026). Rows
     are Term-linked, so the key opens a definition, but the visible label is
     still the key. Seen rendering AAPL FY2026 Piotroski in Ops 6b.
+    Added by Ops 12 (2026-11-30): the same rows give each Altman and Beneish
+    component a green ✓ "pass" badge (signalVariant), which is the claim Ops 12
+    removed from the sentence. Component rows need a neutral badge, decided from
+    the spec's signal_kind. This is a UI change, so it needs mockups first.
 
 score_display_has_two_formatters:
   status: resolved
