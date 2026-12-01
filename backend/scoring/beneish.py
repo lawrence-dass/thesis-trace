@@ -82,8 +82,20 @@ def compute_beneish(
                       g("total_assets", year), spec)
     compute("lvgi", lambda: _ratio(lev(y), lev(p), spec))
 
+    coefficients = spec.raw["coefficients"]
     components = [
-        SignalOutcome(k, SignalStatus.insufficient_data if v is None else SignalStatus.pass_, value=(float(v) if v is not None else None))
+        SignalOutcome(k, SignalStatus.insufficient_data)
+        if v is None
+        else SignalOutcome(
+            k,
+            SignalStatus.pass_,
+            value=float(v),
+            input_value=v,
+            # Display only (Ops 13): M below is still summed from the UNROUNDED
+            # products, so a rounded contribution can differ from its share of M by
+            # at most half a unit in the last place. The page's total is the stored M.
+            contribution=round_ratio(Decimal(str(coefficients[k])) * v, spec),
+        )
         for k, v in ((k, indices[k]) for k in spec.signal_keys)
     ]
 

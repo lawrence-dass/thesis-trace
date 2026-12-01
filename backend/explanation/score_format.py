@@ -44,6 +44,28 @@ def _render(value: Decimal, places: int) -> str:
     return text[1:] if text.startswith("-") and value == 0 else text
 
 
+COMPONENT_PLACES = 4
+
+
+def format_component(value: Decimal) -> str:
+    """A component's input or contribution as the breakdown table prints it (Ops 13).
+
+    Four decimals, ROUND_HALF_EVEN on the STORED Decimal (never a float), and a value
+    that rounds to zero prints unsigned. Four, not the headline's two, because a small
+    Altman term (AAPL's working capital adds 0.0117) would otherwise print as 0.01 and
+    the rows would stop explaining the score.
+    """
+    if not isinstance(value, Decimal):
+        raise TypeError("format_component takes the stored Decimal; formatting a float is the Ops 11 defect")
+    return _render(value.quantize(_quantum(COMPONENT_PLACES), rounding=ROUND_HALF_EVEN), COMPONENT_PLACES)
+
+
+def format_published_constant(value: int | float | str) -> str:
+    """A published coefficient or constant (Altman's 1.2, Beneish's -4.84), as the spec
+    writes it. Not a computed figure, so it is never rounded, only normalised."""
+    return format(Decimal(str(value)).normalize(), "f")
+
+
 def format_score(model: str, value: float | Decimal, edges: Iterable[Decimal] = ()) -> str:
     exact = _exact(value)
     edges = list(edges)

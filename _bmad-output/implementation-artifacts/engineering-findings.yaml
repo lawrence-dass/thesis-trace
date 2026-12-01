@@ -6427,6 +6427,44 @@ breakdown_rows_show_internal_keys:
     component a green ✓ "pass" badge (signalVariant), which is the claim Ops 12
     removed from the sentence. Component rows need a neutral badge, decided from
     the spec's signal_kind. This is a UI change, so it needs mockups first.
+  next: >
+    Mockups built 2026-12-01 (.mockups/breakdown-rows/); Lawrence chose C, the
+    input x weight = contribution table. Split in two: Ops 13 stores Altman's
+    ratio (computed today but discarded; only ratio x weight is kept) and
+    Beneish's coefficient x index, adds `make rescore`, and serves signal_kind,
+    the weights and the constant as display strings. Ops 14 renders the tables
+    and closes this finding.
+  ops_13_verification: >
+    2026-12-01, dev store. `make rescore` rescored 862 runs over 14 filers from stored
+    facts. scripts/score_snapshot.py compared all 901 live runs before and after: 0
+    differences in score, band, applicability or caveat (a 1e-6 nudge to one snapshot value
+    was caught, so the zero is real). The changes endpoint for AAPL, CPB and BCE was
+    byte-identical before and after, both with the default pivot and pinned to a
+    pre-rescore instant (state no_change both times). scripts/check_component_arithmetic.py:
+    443 Altman/Beneish runs, 2310 components, round(input x weight, 6) == contribution
+    for every one, every run's components (+ constant) within n x 0.5e-6 of its score, and
+    the API's strings equal to the stored values at four places: 0 failures (a 1e-6 nudge
+    to AAPL FY2026 X1 was caught, then restored). 8 Altman runs carry no arithmetic; see
+    live_score_runs_the_pipeline_no_longer_produces.
+
+live_score_runs_the_pipeline_no_longer_produces:
+  status: open
+  found: 2026-12-01
+  source: Ops 13's rescore
+  where: scoring runs (pipeline/run.py score_issuer) vs score_runs
+  what: >
+    39 non-superseded score runs are ones today's scoring loop never writes, so neither
+    the nightly pipeline nor `make rescore` ever replaces them. Each filer's earliest
+    year (e.g. BCE/CCJ/SU FY2015, CP FY2007, OTEX FY2006, QSR FY2011, SHOP FY2014) for
+    all four models, since scoreable_years now needs a prior year; and some Altman
+    years with no primary filing (SHOP FY2023, whose facts exist only as the FY2024
+    10-K's comparative column). They still render with the values an older rule
+    wrote. 8 of them are computed Altman runs with no Ops 13 arithmetic, so Ops 14
+    must render a component with no stored arithmetic without failing.
+  next: >
+    Its own story: decide per class whether such a run should be superseded (retired)
+    or whether the loop should score it, then do that. Not blocking Ops 13: no score
+    changed, and none of its ACs depends on these runs.
 
 score_display_has_two_formatters:
   status: resolved
@@ -6594,3 +6632,10 @@ migration_parent_shared_by_ops_9_and_13_5b:
     needs `alembic stamp 9c993b00d588` only if 13.5b lands second; if Ops 9 lands
     second, its upgrade runs ADD COLUMN on columns that already exist on dev, so
     stamp it instead of upgrading.
+  update_2026_12_01: >
+    Ops 9 merged first, and Ops 13's `e7b2c4a91f05` (score_results.input_value,
+    contribution) now also revises 9c993b00d588. So #159 must NOT simply re-parent
+    onto 9c993b00d588: whichever of #159 and Ops 13 merges second re-parents onto the
+    other's revision. Ops 13's two columns were added to dev the same way (ALTER TABLE
+    ... ADD COLUMN IF NOT EXISTS, stamp left at c4e8b1d93f27). After both merge, dev
+    already holds every column, so `alembic stamp head`, never `upgrade`.

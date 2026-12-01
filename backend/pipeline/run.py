@@ -59,6 +59,32 @@ async def scoreable_years(session: AsyncSession, issuer_cik: str) -> list[int]:
     return sorted(y for y in years if (y - 1) in years)
 
 
+async def score_issuer(session: AsyncSession, issuer_cik: str) -> tuple[list[int], dict[str, list[int]]]:
+    """Score every scoreable year for all four models, from what the store holds.
+
+    The ONE scoring loop: the nightly pipeline calls it after ingesting, and
+    `make rescore` calls it with no ingestion at all (Ops 13), so the two cannot
+    disagree about which years or models get scored. Altman runs only for a year
+    with a primary filing and a stored fiscal-year-end close (AD-11/AD-14).
+    """
+    all_filings = (await session.execute(select(Filing).where(Filing.issuer_cik == issuer_cik))).scalars().all()
+    filings = _primary_filing_per_year(all_filings)
+    years = await scoreable_years(session, issuer_cik)
+    scored: dict[str, list[int]] = {"piotroski": [], "sloan": [], "beneish": [], "altman": []}
+    for year in years:
+        await score_piotroski(session, issuer_cik, year)
+        scored["piotroski"].append(year)
+        await score_sloan(session, issuer_cik, year)
+        scored["sloan"].append(year)
+        await score_beneish(session, issuer_cik, year)
+        scored["beneish"].append(year)
+        filing = filings.get(year)
+        if filing is not None and await get_fye_close(session, issuer_cik, filing.fiscal_year_end):
+            await score_altman(session, issuer_cik, year)
+            scored["altman"].append(year)
+    return years, scored
+
+
 async def run_issuer(
     session: AsyncSession,
     payload: dict,
@@ -148,19 +174,7 @@ async def run_issuer(
                     rate=rate,
                 )
 
-    years = await scoreable_years(session, parsed.cik)
-    scored = {"piotroski": [], "sloan": [], "beneish": [], "altman": []}
-    for year in years:
-        await score_piotroski(session, parsed.cik, year)
-        scored["piotroski"].append(year)
-        await score_sloan(session, parsed.cik, year)
-        scored["sloan"].append(year)
-        await score_beneish(session, parsed.cik, year)
-        scored["beneish"].append(year)
-        filing = filings.get(year)
-        if filing is not None and await get_fye_close(session, parsed.cik, filing.fiscal_year_end):
-            await score_altman(session, parsed.cik, year)
-            scored["altman"].append(year)
+    years, scored = await score_issuer(session, parsed.cik)
 
     # Reverse DCF (AD-1). Runs AFTER scoring because it reads the same canonical
     # facts and the market/FX rows persisted above — and because it belongs on the

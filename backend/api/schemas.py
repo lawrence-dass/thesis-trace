@@ -49,6 +49,21 @@ class SignalOut(BaseModel):
     value: float | None
     band_label: str | None
     provenance: list[Provenance]
+    # A computed component's arithmetic, as display strings built server-side from the
+    # stored Decimals and the spec's published weight (Ops 13). All three or none:
+    # None for condition models and for a component that could not be computed.
+    input_display: str | None = None
+    weight_display: str | None = None
+    contribution_display: str | None = None
+
+    @model_validator(mode="after")
+    def _arithmetic_is_whole(self):
+        present = [x is not None for x in (self.input_display, self.weight_display, self.contribution_display)]
+        if any(present) and not all(present):
+            raise ValueError(
+                "input_display, weight_display and contribution_display are set together or not at all"
+            )
+        return self
 
 
 class TrajectoryOut(BaseModel):
@@ -80,6 +95,12 @@ class LensScoreOut(_ScoreDisplay):
     band_label: str | None
     applicability: str
     signals: list[SignalOut]
+    # Whether the signals are tests met-or-not ("condition": Piotroski, Sloan) or parts
+    # of a formula ("component": Altman, Beneish), from the run's own spec (Ops 12/13).
+    # The default is the neutral reading: not knowing must never claim a test was met.
+    signal_kind: Literal["condition", "component"] = "component"
+    # The spec's published constant term (Beneish's -4.84), else None (Ops 13).
+    constant_display: str | None = None
     # Why the caveat applies, when applicability is computed_with_caveat.
     caveat_reason: str | None = None
     # Direction of travel vs the immediately preceding fiscal year (Story 5.5).
