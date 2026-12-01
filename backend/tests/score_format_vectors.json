@@ -1,5 +1,5 @@
 {
-  "_note": "Shared by scoreFormat.test.ts and backend/tests/test_score_format.py, so the TypeScript and Python formatters are held to one set of cases (Ops 6b). Bands use the spec's own keys: min, max, above, below.",
+  "_note": "Regression cases for explanation/score_format.py, the one score display formatter (Ops 11; until then these were shared with a TypeScript twin, Ops 6b). Bands use the spec's own keys: min, max, above, below.",
   "bands": {
     "none": [],
     "beneish": [

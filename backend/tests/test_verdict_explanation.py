@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import date
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,7 @@ from app.models import Base
 from canonicalization.canonicalize import canonicalize_issuer
 from canonicalization.mappings import seed_concept_mappings
 from explanation.llm import polish, rewrite_enabled
+from explanation.score_format import band_edges, format_score
 from ingestion.company_facts import parse_company_facts
 from raw_store.market_prices import upsert_fye_close
 from raw_store.repository import persist_company_facts
@@ -68,6 +70,34 @@ async def test_verdict_juxtaposes_four_models_with_phase_honesty(seeded_app) -> 
     assert all("band_label" in v for v in body["verdict"])
     # Phase honesty: Value + Growth shown as pending (FR-9).
     assert body["lenses_pending"] == ["value", "growth"]
+
+
+@requires_db
+async def test_every_score_carries_the_one_display_string(seeded_app) -> None:
+    """Ops 11 (score_display_has_two_formatters): the overview ships the formatted
+    score, the verdict copies its lens's string, and the explanation sentence prints
+    that same string. One formatter, so the headline and sentence cannot disagree."""
+    async with AsyncClient(transport=ASGITransport(app=seeded_app), base_url="http://test") as client:
+        body = (await client.get("/api/companies/SHOP/overview")).json()
+        explanations = (await client.get("/api/companies/SHOP/explanation")).json()["explanations"]
+
+    computed = [s for s in body["scores"] if s["aggregate_value"] is not None]
+    assert computed, "the fixture must exercise at least one computed score"
+    for s in body["scores"]:
+        if s["aggregate_value"] is None:
+            assert s["display_value"] is None
+            continue
+        edges = band_edges(s["formula_version"])
+        assert s["display_value"] == format_score(s["model"], Decimal(str(s["aggregate_value"])), edges)
+
+    by_year = {(s["model"], s["fiscal_year"]): s["display_value"] for s in body["scores"]}
+    for v in body["verdict"]:
+        assert v["display_value"] == by_year[(v["model"], v["fiscal_year"])]
+
+    for e in explanations:
+        shown = by_year.get((e["model"], e["fiscal_year"]))
+        if shown is not None:
+            assert f" is {shown}" in e["text"], e["text"]
 
 
 @requires_db

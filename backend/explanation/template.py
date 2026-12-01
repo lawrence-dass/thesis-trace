@@ -10,7 +10,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from api.schemas import CompanyOverviewOut, LensScoreOut
-from explanation.score_format import band_edges, format_score
 from explanation.signal_labels import signal_label
 
 MODEL_TITLE = {
@@ -42,11 +41,10 @@ def _lens_sentences(lens: LensScoreOut) -> tuple[str, list[str]]:
         return (f"{title} is not applicable to this company (out of the model's valid sector scope).", citations)
 
     parts: list[str] = []
-    if lens.aggregate_value is not None:
+    if lens.display_value is not None:
         band = f" — classified {lens.band_label}" if lens.band_label else ""
-        # Same display rule as the card's headline (Ops 3/6b), band edges from the spec.
-        score = format_score(lens.model, lens.aggregate_value, band_edges(lens.formula_version))
-        parts.append(f"{title} for FY{lens.fiscal_year} is {score}{band}.")
+        # The headline's own string (Ops 11), not a second formatting of the float.
+        parts.append(f"{title} for FY{lens.fiscal_year} is {lens.display_value}{band}.")
     else:
         parts.append(f"{title} for FY{lens.fiscal_year} could not be fully computed (some inputs were insufficient).")
 

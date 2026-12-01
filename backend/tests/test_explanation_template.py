@@ -14,6 +14,9 @@ by fiscal year.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
+from explanation.score_format import format_score
 from api.schemas import (
     CompanyOverviewOut,
     DataSourceOut,
@@ -40,6 +43,7 @@ def _lens(fiscal_year: int, aggregate_value: float, band_label: str) -> LensScor
         fiscal_year=fiscal_year,
         formula_version="piotroski_v1",
         aggregate_value=aggregate_value,
+        display_value=format_score("piotroski", Decimal(str(aggregate_value))),
         band_label=band_label,
         applicability="computed",
         signals=[],

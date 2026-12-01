@@ -32,7 +32,7 @@ import signalLabels from "../../lib/signalLabels.json";
 import type { DataQualityItem } from "../../components/ui/dataQuality";
 import { DataQualityWarnings } from "../../components/DataQualityWarnings";
 import { apiGet, apiGetAtBuild } from "../../lib/api";
-import { exactScore, formatScore } from "../../components/ui/scoreFormat";
+import { exactScore, scoreText } from "../../components/ui/scoreFormat";
 import { isBackdated, newestVerdictYear, verdictYearLabel } from "../../components/ui/verdictYear";
 
 // Report sections (Story 10.1, D12). Order is the reading order AND the nav
@@ -77,6 +77,8 @@ type LensScore = {
   category: string;
   fiscal_year: number;
   aggregate_value: number | null;
+  /** The formatted score (Ops 11). Optional only while an older API is deployed. */
+  display_value?: string | null;
   band_label: string | null;
   applicability: string;
   signals: Signal[];
@@ -218,7 +220,7 @@ export function CompactVerdictCard({
         className="font-mono text-2xl font-semibold tabular-nums text-[var(--color-ink)]"
         title={verdict.aggregate_value !== null ? exactScore(verdict.aggregate_value) : undefined}
       >
-        {verdict.aggregate_value !== null ? formatScore(verdict.model, verdict.aggregate_value, bands) : "—"}
+        {scoreText(verdict) ?? "—"}
       </div>
       {verdict.aggregate_value === null ? (
         <Badge variant="pending">Insufficient data</Badge>
@@ -241,7 +243,13 @@ export function CompactVerdictCard({
         </p>
       ) : null}
       {verdict.aggregate_value !== null && verdict.applicability !== "excluded_out_of_scope" && bands.length > 0 ? (
-        <Gauge model={verdict.model} value={verdict.aggregate_value} bandLabel={verdict.band_label} bands={bands} />
+        <Gauge
+          model={verdict.model}
+          value={verdict.aggregate_value}
+          shown={scoreText(verdict) ?? exactScore(verdict.aggregate_value)}
+          bandLabel={verdict.band_label}
+          bands={bands}
+        />
       ) : null}
       {MODEL_CAPTION[verdict.model] ? (
         <p className="text-xs leading-snug text-[var(--color-ink-faint)]">{MODEL_CAPTION[verdict.model]}</p>
@@ -342,7 +350,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
                     className="font-mono text-sm tabular-nums text-[var(--color-ink-muted)]"
                     title={exactScore(lens.aggregate_value)}
                   >
-                    {formatScore(lens.model, lens.aggregate_value, bandsByModel[lens.model] ?? [])}
+                    {scoreText(lens)}
                   </span>
                 ) : null}
                 {lens.aggregate_value === null ? (

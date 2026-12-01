@@ -20,13 +20,15 @@
 
 import { applicabilityLabel, applicabilityVariant, bandTone, type BadgeVariant } from "./ui/Badge";
 import { TONE_SOLID, domainPct } from "./ui/Gauge";
-import { formatScore } from "./ui/scoreFormat";
+import { exactScore, scoreText } from "./ui/scoreFormat";
 
 export type VerdictItem = {
   model: string;
   category: string;
   fiscal_year: number;
   aggregate_value: number | null;
+  /** The formatted score (Ops 11). Optional only while an older API is deployed. */
+  display_value?: string | null;
   band_label: string | null;
   applicability: string;
   missing_signals: string[];
@@ -89,7 +91,14 @@ export function axisState(v: VerdictItem): AxisState {
   if (v.band_label) {
     return { model: v.model, label: v.band_label, tone: bandTone(v.band_label), pct, dashed: false, fiscalYear: v.fiscal_year };
   }
-  return { model: v.model, label: formatScore(v.model, v.aggregate_value), tone: "neutral", pct, dashed: false, fiscalYear: v.fiscal_year };
+  return {
+    model: v.model,
+    label: scoreText(v) ?? exactScore(v.aggregate_value),
+    tone: "neutral",
+    pct,
+    dashed: false,
+    fiscalYear: v.fiscal_year,
+  };
 }
 
 const MODEL_SHORT_LABEL: Record<string, string> = {

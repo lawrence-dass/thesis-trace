@@ -11,7 +11,7 @@ import { isBackdated, newestVerdictYear, verdictYearLabel } from "../components/
 
 import { apiGet } from "../lib/api";
 import signalLabels from "../lib/signalLabels.json";
-import { exactScore, formatScore } from "../components/ui/scoreFormat";
+import { exactScore, scoreText } from "../components/ui/scoreFormat";
 
 type Overview = { state: string; ticker?: string; name?: string; verdict?: VerdictItem[] };
 
@@ -56,7 +56,7 @@ function VerdictValue({ verdict }: { verdict: VerdictItem }): ReactNode {
   if (verdict.band_label) return <Badge variant={bandTone(verdict.band_label)} icon={false}>{verdict.band_label}</Badge>;
   return (
     <span className="font-mono tabular-nums text-[var(--color-ink-muted)]" title={exactScore(verdict.aggregate_value)}>
-      {formatScore(verdict.model, verdict.aggregate_value)}
+      {scoreText(verdict)}
     </span>
   );
 }
