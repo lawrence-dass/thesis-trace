@@ -164,6 +164,29 @@ describe("arithmetic table (Altman, Beneish)", () => {
     expect(t.footer).toBe(lens.display_value); // the stored score is still the total
   });
 
+  // Codex round 2 of #178, F1: every legacy run in dev (SHOP FY2023 and FY2015, BCE FY2016)
+  // mixes computed components without arithmetic and a missing one, with no score. The
+  // single-row cases above can't tell `some` from `every`; this shape can.
+  it.each([
+    ["altman", ALTMAN, "x3_ebit", 0.550001, "x4_market_value_equity"],
+    ["beneish", BENEISH, "tata", -0.033333, "sgai"],
+  ] as const)("a %s run written before Ops 13 with a missing component still explains its dashes", (_m, lens, key, value, missing) => {
+    const t = renderLens({
+      ...lens,
+      aggregate_value: null,
+      display_value: null,
+      signals: [sig(key, "pass", { value }), sig(missing, "insufficient_data")],
+    });
+    for (const k of [key, missing]) {
+      expect([t.cell(k, "input"), t.cell(k, "weight"), t.cell(k, "adds")]).toEqual(["—", "—", "—"]);
+    }
+    expect(t.text).not.toContain(String(value));
+    expect(t.container.querySelector("[data-unbroken-note]")?.textContent).toBe(
+      "The breakdown of this score was not stored when it was computed, so its parts are not shown.",
+    );
+    expect(t.footer).toBe("Insufficient data");
+  });
+
   it("explains missing parts only when a computed component lacks them", () => {
     expect(renderLens(ALTMAN).container.querySelector("[data-unbroken-note]")).toBeNull();
   });

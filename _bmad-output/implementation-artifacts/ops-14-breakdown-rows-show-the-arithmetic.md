@@ -88,7 +88,21 @@ component models show input × weight = contribution, adding up to the score.
 - [x] Re-verified in the browser: SHOP FY2023 shows dashes and the caption, SHOP FY2025
       shows its arithmetic and no caption; CPB FY2024 at 375px keeps all three labels.
 - [x] Mutations: 25/25 caught, including Codex's five (C1-C5).
-- Not covered: `CompanyPage` passing `data.cik` into `LensCard`. It is an async server
+- Not covered: `CompanyPage` passing `data.cik` into `LensCard`.
+
+## Codex round 2 (2026-12-01): request changes, no blocking
+
+All five round-1 fixes verified (mutations fail the suite; CPB FY2024 at 373px keeps every
+label; SHOP FY2023 shows dashes and the caption). Per story rule 5, no round 3.
+
+- [x] **Should-fix F1, caption `some` vs `every` untested:** every legacy run in dev (SHOP
+      FY2023 and FY2015, BCE FY2016) mixes computed components without arithmetic and a
+      missing one, with no score. The single-row cases couldn't tell `some` from `every`, and
+      `every` dropped SHOP FY2023's caption live with the suite green. New `it.each` case of
+      that shape, Altman and Beneish. Mutation `some`→`every` now fails both (2 failed);
+      restored, 253/253 pass, lint and types clean.
+- Not done, nit F2: the caption says "this score" on cards whose total is "Insufficient
+  data". Wording only; left for whoever next touches the caption. It is an async server
   component that fetches, so it can't render in vitest; the browser check covers it.
 
 ## Notes
