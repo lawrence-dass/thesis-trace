@@ -1,61 +1,58 @@
-# Handover — 2026-11-29 19:11 | Claude Code (Opus 5.5)
+# Handover — 2026-12-01 10:10 | Claude Code (Opus 5.5)
 
 ## Mode
 Task complete
 
 ## Focus
-- **Task**: Ops 9: the price card reads for anyone (reverse DCF card → mockup D)
-- **Branch**: none active. #168 merged as 1f99209; #169 merged as 2886dd0
-- **State**: complete; post-merge Codex review prompt handed to Lawrence, not yet run
-- **Progress**: 17/17 ACs met, every live-data DoD step done, incl. the live data.sec.gov check
+- **Task**: Ops 10, 11 and 12, plus the permanent pre-review checks
+- **Branch**: none active. #171, #172, #173 and #174 are merged; origin/main is at 7953339
+- **State**: complete; the next story has not started
+- **Progress**: 4 PRs merged this session; 10 findings still open or deferred
 
 ## Resume Point
-1. If Lawrence brings back Codex's findings on Ops 9: the fixes go on a NEW branch
-   (claude/ops-9-review-fixes-<date>) cut from origin/main. A fix that changes a stored
-   figure needs reverse_dcf_v3; v2 is already stamped on stored rows.
-2. Otherwise, the production deploy is Lawrence's to run, in order: Render Manual Deploy
-   (backend) → `alembic upgrade head` → `make reverse-dcf`. Until then production's card
-   is blank.
+Start `breakdown_rows_show_internal_keys` (engineering-findings.yaml) with mockups, not code.
+It is UI, so the mockups-first rule applies: three variants of the expanded per-year card in
+git-ignored `.mockups/breakdown-rows/`, built over `.mockups/methodology-rationales/_base.css`:
+A, readable labels and a neutral badge on components; B, the weighted value as the headline
+with no status badge; C, a table of input, weight and contribution. The finding now covers two
+problems in the same rows. One is raw keys as labels. The other is the green ✓ "pass" badge
+on Altman and Beneish component rows (`signalVariant`, company/[ticker]/page.tsx about line
+384), which makes the false claim Ops 12 removed from the sentence. Decide the badge from the
+spec's `signal_kind`, never from the model name.
 
 ## Uncommitted Files
-- Main checkout: only `.claude/settings.local.json.bak-2026-10-08` (from Oct 8; never
-  commit it). The earlier uncommitted handovers landed through the handover PR.
+- None in this session's work. The main checkout has the untracked
+  `.claude/settings.local.json.bak-2026-10-08`, which isn't ours.
 
 ## What Happened This Session
-- Merged #168 (Ops 8) after checking Codex's fixes and test-merging with `git merge-tree`.
-- Built Ops 9 (story file, then implementation) in .worktrees/ops-9 → PR #169, merged:
-  - reverse_dcf_v2 spec; 8 columns (migration 9c993b00d588); `make reverse-dcf`;
-  - display_name on the overview; the card rebuilt to mockup D; CCJ golden entry.
-- Rendering found and fixed 5 defects: registry name in the sentence, "Campbell's'",
-  ×1.0 for −0.9%/yr, "×01 = no growth", grid 1px too wide at 360px.
-- Live check: 24/24 filer-years of revenue match data.sec.gov (AAPL, CP, SU, BCE).
-- Stopped all servers on 3000-3003 and 8001-8003; removed the sga-mapping,
-  demo-polish, pipeline-watchdog and ops-9 worktrees.
+- Ops 10 (#171): the reverse DCF methodology page shows its reasons (mockup B).
+- Ops 11 (#172): one formatter for every score; the backend sends `display_value`.
+- Ops 12 (#174): Altman and Beneish say "Components computed", not "Signals met". The
+  wording comes from the spec's `signal_kind`.
+- #173: the pre-review checks are now CLAUDE.md Story workflow rule 5, plus a memory.
 
 ## Decisions Made
-- No AI attribution in commits or PR bodies (standing).
-- The SU card keeps its accordion with the inputs only (AC 13 amended in the story).
-- Each card sizes its own bar axis (×6 by default, wider only when a value would clip:
-  NVDA ×15).
-- Dev DB: the Ops 9 columns were added by direct ALTER; the alembic stamp was left at
-  13.5b's c4e8b1d93f27.
+- The pre-review checks are permanent. A second Codex round only for blocking findings.
+- The ✓ badge on component rows was deferred out of Ops 12 because it is UI and needs mockups.
+- A spec with no `signal_kind` gets neutral wording, never "met".
 
 ## Context Needed
-- #159 (13.5b, another session) must set down_revision = "9c993b00d588" before it
-  merges, or alembic has two heads. Recorded in engineering-findings.yaml
-  (migration_parent_shared_by_ops_9_and_13_5b).
-- Deferred finding reverse_dcf_methodology_page_does_not_render_rationales is a
-  ready-made next story.
-- Still awaiting Lawrence: `dismiss_stale_sga_issues.py --apply` on PRODUCTION (#164).
-- Pull main before any work: `git -C ~/Documents/projects/ThesisTrace pull origin main`.
+- Production is stale until Lawrence does the Render Manual Deploy, which covers Ops 9 to 12.
+  Then `alembic upgrade head`, then `make reverse-dcf`. Until then SHOP shows `74.998229`.
+- The main checkout is at 1f2e33d with a stale empty `.git/index.lock`. Remove it only once
+  no session is using that checkout. Work in `.worktrees/`.
+- #159 (13.5b, another session's) must set `down_revision = "9c993b00d588"`. Sprint status
+  still shows 13.5a as `review`; check whether it was merged.
+- Remaining work: Epic 13 has 9 stories (13.5a to 13.8b). Epics 7, 8 and 9 are deferred (D9).
 
 ## Next Action
-`git -C ~/Documents/projects/ThesisTrace pull origin main`, then ask Lawrence for the
-Codex result, or suggest the methodology-rationale story as the next one.
+Ask whether the Render deploy is done, then build the three mockups and let Lawrence pick.
 
 ## References
-- _bmad-output/implementation-artifacts/ops-9-the-price-card-reads-for-anyone.md
-- _bmad-output/implementation-artifacts/engineering-findings.yaml (ops_9_price_card_live_verification)
+- _bmad-output/implementation-artifacts/engineering-findings.yaml (breakdown_rows_show_internal_keys)
+- _bmad-output/implementation-artifacts/ops-12-components-never-read-as-signals-met.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
+- project-context.md: .claude/context/project-context.md (Learnings — 2026-12-01)
 
 ---
-*Generated by /session-end — 2026-11-29 19:11*
+*Generated by /session-end — 2026-12-01 10:10*

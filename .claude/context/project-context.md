@@ -268,3 +268,15 @@
 - **A finding's own scope is a claim, and it needs the same count as any other.** `story_13_3_member_exclusions_are_not_axis_scoped` named three inert exclusions (QSR's); one query against the dev store's Inline-XBRL `raw_facts` showed seven of nine, across all three filers. Nobody had counted — the finding was written from the example that surfaced it. Before scoping a story from a finding, re-derive its numbers from the data. [Source: `engineering-findings.yaml#story_13_3_member_exclusions_are_not_axis_scoped`]
 - **An empty result from a wrong call reads exactly like "no issues".** The 13.4b DoD check hit `/companies/…` without the `/api` prefix, got a 404, and the script printed "0 data-quality items" for all three filers. Caught only because a clean zero looked suspicious. Assert the field EXISTS before reading its emptiness, and pair every expected zero with a positive control (SHOP's 18 open issues). Same family as the 2026-10-07 vacuous-test lesson, one level up: there the fixture was empty, here the request never reached the data.
 - **Measure on the full data before writing a conclusion into a rule.** The first permission-prompt analysis truncated each command to 150 characters and concluded chain length "did not matter" (50% vs 53%); on full commands it is 92% vs 49%. The wrong version was already in a draft of `CLAUDE.md`. A quick script is fine for finding a pattern; the number that becomes a rule comes from the re-runnable tool (`make permissions-audit`), not the scratch pass.
+
+## Learnings — 2026-12-01 (Ops 10-12, the pre-review checks)
+
+- **A lesson written as prose recurred; build it into the script.** The 2026-10-08 entry above
+  ("an empty result from a wrong call reads exactly like 'no issues'") happened again. Ops 12's
+  sweep read `lenses` where the API returns `explanations` and printed "component sentences
+  claiming 'met': 0" over 0 explanations. Reading the entry had not prevented it. What would
+  have prevented it is a guard in the script itself. **Every verification script exits nonzero
+  when it reads none of the rows it exists to check.** `scripts/check_explanation_wording.py`
+  is the pattern: it fails unless it read at least one Altman or Beneish explanation. Read
+  fields by key (`body["explanations"]`), never with `.get(…, [])`, so a wrong name raises
+  instead of returning an empty list.
