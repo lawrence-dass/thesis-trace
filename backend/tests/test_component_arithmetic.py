@@ -309,7 +309,45 @@ async def test_the_runner_stores_component_arithmetic_and_leaves_conditions_empt
         assert all(r.input_value is None and r.contribution is None for r in rows[model])
 
 
+@requires_db
+async def test_the_runner_stores_each_pair_in_its_own_column(db_session, monkeypatch) -> None:
+    """Codex round 1: presence and two identities let a runner that swapped input and
+    contribution pass. The scorers here run on the hand-worked facts above, so every
+    stored pair is a literal."""
+    import scoring.runner as runner
+
+    real_beneish = runner.compute_beneish
+    monkeypatch.setattr(runner, "compute_altman", lambda *a, **k: _altman())
+    monkeypatch.setattr(
+        runner, "compute_beneish",
+        lambda _facts_, _fy, spec, **k: real_beneish(
+            _facts({2023: _BENEISH_YEAR, 2024: _BENEISH_YEAR}), 2024, spec, is_financial_sector=False
+        ),
+    )
+    cik = await _prepare_shop(db_session)
+    for score, expected in ((score_altman, ALTMAN_EXPECTED), (score_beneish, BENEISH_EXPECTED)):
+        run = await score(db_session, cik, 2024)
+        rows = (await db_session.execute(select(ScoreResult).where(ScoreResult.score_run_id == run.id))).scalars().all()
+        assert len(rows) == len(expected)
+        assert {r.signal_key: (r.input_value, r.contribution) for r in rows} == expected
+
+
 # --- make rescore -----------------------------------------------------------------
+async def _load_fixture(session, filename: str, ticker: str) -> str:
+    import json
+
+    from canonicalization.canonicalize import canonicalize_issuer
+    from canonicalization.mappings import seed_concept_mappings
+    from ingestion.company_facts import parse_company_facts
+    from raw_store.repository import persist_company_facts
+
+    parsed = parse_company_facts(json.loads((Path(__file__).parent / "fixtures" / filename).read_text()))
+    await persist_company_facts(session, parsed, ticker=ticker)
+    await seed_concept_mappings(session)
+    await canonicalize_issuer(session, parsed.cik)
+    return parsed.cik
+
+
 @requires_db
 async def test_rescore_scores_from_the_store_and_fails_when_it_scores_nothing(monkeypatch) -> None:
     """Pointed at the TEST database: get_sessionmaker() would otherwise read DATABASE_URL."""
@@ -325,14 +363,19 @@ async def test_rescore_scores_from_the_store_and_fails_when_it_scores_nothing(mo
         assert await rescore.rescore([]) == 0  # empty store: nothing scored
 
         async with sm() as s:
-            cik = await _prepare_shop(s)
+            shop = await _prepare_shop(s)
+            cpb = await _load_fixture(s, "cpb_company_facts.json", "CPB")
             await s.commit()
         assert await rescore.rescore(["9999999999"]) == 0  # a CIK the store does not hold
-        scored = await rescore.rescore([cik])
-        assert scored > 0
+        only_shop = await rescore.rescore([shop])
+        only_cpb = await rescore.rescore([cpb])
+        assert only_shop > 0 and only_cpb > 0
+        # Codex round 1: with no CIK given, EVERY populated issuer is rescored.
+        assert await rescore.rescore([]) == only_shop + only_cpb
         async with sm() as s:
             live = (await s.execute(select(ScoreRun).where(ScoreRun.superseded.is_(False)))).scalars().all()
-        assert len(live) == scored
+        assert {r.issuer_cik for r in live} == {shop, cpb}
+        assert len(live) == only_shop + only_cpb
     finally:
         async with engine.begin() as conn:
             await conn.run_sync(Base.metadata.drop_all)
@@ -360,6 +403,8 @@ def _migration():
     spec = importlib.util.spec_from_file_location("e7b2c4a91f05", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    # If #159 (13.5b) merges first, this migration is re-parented onto its revision:
+    # change this literal in the same commit (migration_parent_shared_by_ops_9_and_13_5b).
     assert module.down_revision == "9c993b00d588"
     return module
 

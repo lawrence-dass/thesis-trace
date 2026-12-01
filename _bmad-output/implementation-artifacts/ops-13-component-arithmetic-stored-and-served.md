@@ -33,8 +33,10 @@ this backend story and a UI story.
    model, so existing readers (the explanation template, the changes engine, `SignalOut.value`)
    are untouched.
 2. The Altman scorer writes, per computed component, `input_value = round_ratio(ratio)` and
-   `contribution = value` (the weighted term it already stores). Z is still summed from the
-   unrounded-ratio terms exactly as today.
+   `contribution = value` (the weighted term it already stores). Z is computed exactly as
+   today: the ratio is rounded (`divide()`), each weighted term is rounded, and Z is the sum
+   of those rounded terms. *(Wording corrected in Codex round 1: it said "unrounded-ratio
+   terms", which was never how Z was computed.)*
 3. The Beneish scorer writes, per computed index, `input_value = index` and
    `contribution = round_ratio(coefficient × index)`. M is still computed from the unrounded
    products exactly as today, so a rounded contribution can differ from its share of M by at
@@ -92,6 +94,23 @@ this backend story and a UI story.
       `live_score_runs_the_pipeline_no_longer_produces`, now also Ops 14 AC 4.
 - [x] Production runbook in the PR body.
 - [x] Pre-review checks: see the PR body.
+
+## Codex round 1 (2026-12-01): request changes, two blocking
+
+- [x] **Blocking, sweep coverage:** it checked only what the API returned. It now compares
+      the stored run set with the served one, and each run's signal keys.
+- [x] **Blocking, unchecked fields:** weight, constant and total are now compared with the
+      spec and the stored score, derived independently in the script.
+- [x] **Should-fix, persistence literals:** `test_the_runner_stores_each_pair_in_its_own_column`
+      feeds the runner the hand-worked scorer results and asserts every stored pair.
+- [x] **Should-fix, default rescore:** `rescore([])` now runs over two populated issuers (SHOP,
+      CPB) and must equal the sum of the per-CIK runs.
+- [x] **Should-fix, legacy:** only the 8 named runs (`KNOWN_LEGACY`) may lack arithmetic, and
+      only with both columns empty on every row.
+- [x] **Nit:** AC 2 wording.
+- [x] Codex's probes, re-run against the fixed sweep: 8/8 fail it with a specific message
+      (P7 first "failed" by crashing on `Decimal(None)`; fixed, since a crash is not a verdict).
+      Mutations: 18/18 caught, including Codex's three.
 
 ## Deferred
 
