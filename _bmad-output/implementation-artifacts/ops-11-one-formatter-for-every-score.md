@@ -1,6 +1,10 @@
 # Ops 11: One formatter for every score
 
-Status: in-progress
+Status: review
+
+**Deploy order: backend first.** Render Manual Deploy before (or with) the Vercel frontend.
+Until then the frontend shows unrounded exact scores ("74.998229") rather than "75.00".
+That is correct but ugly, and it's the reason the fallback exists.
 Date: 2026-11-30
 Closes: `score_display_has_two_formatters` (engineering-findings.yaml)
 Scope: a figure rendered to a user (every score headline), so live-data DoD step 5 (render
@@ -44,18 +48,33 @@ puts the formatted score on each item, and every frontend caller renders it.
 
 ## Tasks
 
-- [ ] `api/schemas.py`: add `display_value` to `LensScoreOut` and `VerdictItem` (AC 1, 2).
-- [ ] `api/repository.py`: compute it from `run.aggregate_value` (Decimal) where
+- [x] `api/schemas.py`: add `display_value` to `LensScoreOut` and `VerdictItem` (AC 1, 2).
+      *Both now extend `_ScoreDisplay`, whose validator refuses a value without its string
+      (and the reverse) rather than formatting the float itself.*
+- [x] `api/repository.py`: compute it from `run.aggregate_value` (Decimal) where
       `LensScoreOut` is built, and copy it onto `VerdictItem` (AC 1).
-- [ ] Backend tests: the overview carries `display_value` and agrees with `format_score`;
+      *The explanation sentence (`explanation/template.py`) prints `display_value` too, so
+      the backend also has one call to the formatter instead of two.*
+- [x] Backend tests: the overview carries `display_value` and agrees with `format_score`;
       the 1e10 case (AC 6); the boundary case without a methodology request (AC 7).
-- [ ] Move the vectors to `backend/tests/score_format_vectors.json` and repoint
+      *`test_every_score_carries_the_one_display_string` also checks that each explanation
+      sentence prints its score's string.*
+- [x] Move the vectors to `backend/tests/score_format_vectors.json` and repoint
       `test_score_format.py` (AC 5).
-- [ ] Frontend: render `display_value` at the five call sites; delete `formatScore`, its
+- [x] Frontend: render `display_value` at the five call sites; delete `formatScore`, its
       helpers and the parity test; update the types and any test fixtures (AC 3, 4).
-- [ ] Run `make test`, `make web-test`, `make web-types`, `make web-lint` and `make lint`.
-- [ ] Render the company pages for a Piotroski, OTEX Altman, Beneish and insufficient-data
+      *`scoreText()` is the one accessor. When an older API sends no `display_value`
+      (Vercel deploys on merge, Render by hand), it shows the EXACT value, never a
+      re-rounded one. Tested.*
+- [x] Run `make test`, `make web-test`, `make web-types`, `make web-lint` and `make lint`.
+      *748 backend, 223 frontend; tsc, eslint and ruff clean.*
+- [x] Render the company pages for a Piotroski, OTEX Altman, Beneish and insufficient-data
       case, plus /compare, and confirm the digits are unchanged (AC 8).
-- [ ] engineering-findings.yaml: resolve `score_display_has_two_formatters`; curate any new
+      *`scripts/check_score_display_values.py` swept all 901 dev-store scores with no
+      mismatch, and picked the subjects by code path. Rendered: OTEX FY2013 Altman "2.987
+      GREY" (the finding's case), CCJ FY2018 Beneish "-1.781", NVDA FY2025 Sloan "0.099",
+      Piotroski whole numbers, SU's Altman and Beneish "—" cards, and /compare.*
+- [x] engineering-findings.yaml: resolve `score_display_has_two_formatters`; curate any new
       finding in `test_sprint_status.py` and run the FULL suite after the edit.
-- [ ] Commit, push, open the PR, and hand over a Codex review prompt. Do not merge.
+      *No new finding. The full suite was re-run after the edit: 748 passed.*
+- [x] Commit, push, open the PR, and hand over a Codex review prompt. Do not merge.
