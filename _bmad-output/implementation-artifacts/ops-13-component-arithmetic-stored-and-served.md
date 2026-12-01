@@ -1,6 +1,6 @@
 # Ops 13: Each component's arithmetic, stored and served
 
-Status: ready-for-dev
+Status: review
 Date: 2026-12-01
 Part of: `breakdown_rows_show_internal_keys` (engineering-findings.yaml), variant C. This story
 is the backend half; Ops 14 renders it.
@@ -72,24 +72,32 @@ this backend story and a UI story.
 
 ## Tasks
 
-- [ ] Migration: `input_value`, `contribution` on `score_results` (AC 1). Chain onto the
-      current head, and note that #159 (13.5b) also adds a revision: whichever merges second
-      re-points its `down_revision`.
-- [ ] `scoring/altman.py`, `scoring/beneish.py`, `scoring/runner.py`: carry and persist the two
-      values (AC 2-4). `SignalOutcome` gains the two optional fields.
-- [ ] Before rescoring: snapshot every non-superseded run (cik, model, year, aggregate, band,
-      applicability) and the changes-endpoint body for 3 filers (AC 5, 7).
-- [ ] `make rescore` + its module (AC 6).
-- [ ] Rescore the dev store; diff against the snapshot (AC 5, 7).
-- [ ] API: `signal_kind`, `constant_display`, the three display strings, the formatter and the
-      validator (AC 8).
-- [ ] Tests (AC 9).
-- [ ] `scripts/check_component_arithmetic.py` and its run (AC 10).
-- [ ] Findings: record the verification; update `breakdown_rows_show_internal_keys` to point
-      at Ops 14.
-- [ ] Production runbook in the PR body: deploy, `alembic upgrade head`, `make rescore`,
-      `make reverse-dcf` is NOT needed.
-- [ ] Pre-review checks (CLAUDE.md Story workflow rule 5).
+- [x] Migration `e7b2c4a91f05` (AC 1), after `9c993b00d588`. #159 (13.5b) also follows
+      `9c993b00d588`: whichever merges second re-points its `down_revision`. The shared dev DB
+      is stamped at 13.5b's `c4e8b1d93f27`, which main does not know, so the two columns were
+      added there with `ALTER TABLE … ADD COLUMN IF NOT EXISTS`. Once both PRs merge, the dev
+      DB needs `alembic stamp head`.
+- [x] Scorers and runner (AC 2-4). *Altman's `divide()` already rounds the ratio to six places
+      before it is weighted, so the stored input is exactly the number the scorer multiplied.*
+- [x] Snapshots: 901 live runs; changes bodies for AAPL, CPB, BCE, default pivot and pinned to
+      T0 = 2026-12-01T18:33:01Z (AC 5, 7).
+- [x] `make rescore` (AC 6). The scoring loop moved into `pipeline.run.score_issuer`, which the
+      nightly pipeline now calls too, so the two cannot pick different years or models.
+- [x] Rescore and compare: 862 runs rescored, 901/901 unchanged, changes bodies byte-identical
+      (AC 5, 7).
+- [x] API (AC 8).
+- [x] Tests (AC 9): `tests/test_component_arithmetic.py`, 24 tests.
+- [x] `scripts/check_component_arithmetic.py` (AC 10): 2310 components, 0 failures.
+- [x] Findings: `breakdown_rows_show_internal_keys.ops_13_verification`; the new deferred
+      `live_score_runs_the_pipeline_no_longer_produces`, now also Ops 14 AC 4.
+- [x] Production runbook in the PR body.
+- [x] Pre-review checks: see the PR body.
+
+## Deferred
+
+- `live_score_runs_the_pipeline_no_longer_produces`: 39 live runs (each filer's earliest year,
+  and Altman years with no primary filing) that no scoring loop rewrites, 8 of them computed
+  Altman runs without arithmetic. Found by the rescore; it blocks no AC here.
 
 ## Out of scope
 

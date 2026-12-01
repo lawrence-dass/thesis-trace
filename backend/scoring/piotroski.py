@@ -10,6 +10,7 @@ resolve to insufficient_data until ingested.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from decimal import Decimal
 
 from app.models import SignalStatus
 from formulas.engine import FormulaSpec, InsufficientData, divide
@@ -22,6 +23,10 @@ class SignalOutcome:
     status: SignalStatus
     value: float | None = None
     inputs: tuple[tuple[str, int], ...] = ()  # (concept, fiscal_year) used
+    # Component models only (Ops 13): the exact Decimals the scorer multiplied and
+    # produced, so nothing downstream rebuilds them from a rounded `value`.
+    input_value: Decimal | None = None
+    contribution: Decimal | None = None
 
 
 def _bool_signal(key: str, condition: bool, inputs) -> SignalOutcome:

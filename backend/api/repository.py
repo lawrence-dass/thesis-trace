@@ -64,7 +64,8 @@ from pipeline.universe import PHASE1_UNIVERSE
 from valuation.overview import DCF_CONCEPTS
 from valuation.store import load_reverse_dcf
 from diff.engine import diff_company_since, latest_filing_pivot
-from explanation.score_format import band_edges, format_score
+from explanation.score_format import band_edges, format_component, format_published_constant, format_score
+from formulas.engine import load_spec
 from trajectory.engine import trajectories_for_scores
 from rewards_risks.engine import rewards_risks_for_overview
 
@@ -285,6 +286,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                 value=float(r.value) if r.value is not None else None,
                 band_label=r.band_label,
                 provenance=provenance_by_signal.get((run.id, r.signal_key), []),
+                **component_arithmetic(run.formula_version, r),
             )
             for r in results
         ]
@@ -301,6 +303,8 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                 band_label=next((s.band_label for s in signals if s.band_label), None),
                 applicability=run.applicability.value,
                 signals=signals,
+                signal_kind=signal_kind_for(run.formula_version),
+                constant_display=constant_display_for(run.formula_version),
                 caveat_reason=run.caveat_reason,
             )
         )
@@ -808,6 +812,49 @@ def _f(v) -> float | None:
     here, because the response is JSON. Consistent with the rest of this module.
     """
     return float(v) if v is not None else None
+
+
+def _spec_raw(formula_version: str) -> dict | None:
+    try:
+        return load_spec(formula_version).raw
+    except FileNotFoundError:
+        return None
+
+
+def signal_kind_for(formula_version: str) -> str:
+    """The run's own spec decides (Ops 12/13), never the model name. A missing spec
+    or field reads as "component": not knowing must never claim a test was met."""
+    raw = _spec_raw(formula_version)
+    return "condition" if raw is not None and raw.get("signal_kind") == "condition" else "component"
+
+
+def constant_display_for(formula_version: str) -> str | None:
+    raw = _spec_raw(formula_version)
+    if raw is None or raw.get("constant") is None:
+        return None
+    return format_published_constant(raw["constant"])
+
+
+def component_arithmetic(formula_version: str, result) -> dict[str, str | None]:
+    """A stored component's input, weight and contribution as display strings (Ops 13).
+
+    Every figure comes from the row the scorer wrote; the weight is the spec's published
+    coefficient. Nothing is multiplied or divided here (AD-1). A row without both stored
+    values (a condition, an uncomputed component, or a run written before Ops 13) gets
+    no arithmetic at all rather than a partial one.
+    """
+    none = {"input_display": None, "weight_display": None, "contribution_display": None}
+    if result.input_value is None or result.contribution is None:
+        return none
+    raw = _spec_raw(formula_version)
+    weight = ((raw or {}).get("coefficients") or {}).get(result.signal_key)
+    if weight is None:
+        return none
+    return {
+        "input_display": format_component(Decimal(result.input_value)),
+        "weight_display": format_published_constant(weight),
+        "contribution_display": format_component(Decimal(result.contribution)),
+    }
 
 
 def score_display(model: str, stored: Decimal | None, formula_version: str | None) -> str | None:

@@ -199,6 +199,8 @@ async def score_altman(session: AsyncSession, issuer_cik: str, fiscal_year: int)
                 model=Model.altman,
                 signal_key=comp.key,
                 value=comp.value,
+                input_value=comp.input_value,
+                contribution=comp.contribution,
                 status=comp.status,
                 band_label=result.band if i == 0 else None,  # Z band on the first component
                 threshold_ref=spec.formula_version,
@@ -247,6 +249,8 @@ async def score_beneish(session: AsyncSession, issuer_cik: str, fiscal_year: int
                 model=Model.beneish,
                 signal_key=comp.key,
                 value=comp.value,
+                input_value=comp.input_value,
+                contribution=comp.contribution,
                 status=comp.status,
                 band_label=result.band if i == 0 else None,
                 threshold_ref=spec.formula_version,

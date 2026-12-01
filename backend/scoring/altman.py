@@ -68,9 +68,17 @@ def compute_altman(
 
     def component(key: str, numerator, denominator) -> None:
         try:
-            ratio = divide(numerator, denominator, spec)
+            ratio = divide(numerator, denominator, spec)  # already rounded to ratio_places
             weighted[key] = round_ratio(ratio * _coeff(spec, key), spec)
-            components.append(SignalOutcome(key, SignalStatus.pass_, value=float(weighted[key])))
+            components.append(
+                SignalOutcome(
+                    key,
+                    SignalStatus.pass_,
+                    value=float(weighted[key]),
+                    input_value=ratio,
+                    contribution=weighted[key],
+                )
+            )
         except InsufficientData:
             weighted[key] = None
             components.append(SignalOutcome(key, SignalStatus.insufficient_data))

@@ -32,7 +32,10 @@ component models show input × weight = contribution, adding up to the score.
    - The footer's total is the lens's `display_value`.
    - **No status badge** on component rows.
 4. An insufficient-data component shows "—" in all three number cells. If the score itself is
-   null, the footer shows "Insufficient data", not a number.
+   null, the footer shows "Insufficient data", not a number. A computed component with no
+   arithmetic strings (the 8 Altman runs in `live_score_runs_the_pipeline_no_longer_produces`,
+   e.g. SHOP FY2023) shows its stored `value` as "Adds" only, with no badge and no made-up
+   input or weight.
 5. Labels come from `SIGNAL_LABEL` and stay `Term`-linked where a Term exists. No raw signal
    key is visible anywhere in the card.
 6. Source chips read as words ("Net income · FY2026"), from one canonical-concept label map.
