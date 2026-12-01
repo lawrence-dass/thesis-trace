@@ -1,0 +1,113 @@
+{
+  "state": "ok",
+  "model": "reverse_dcf",
+  "formula_version": "reverse_dcf_v2",
+  "description": "What constant rate of growth the market price at the company's fiscal year end implies, if you accept the assumptions below. It is deliberately not a valuation: it produces no fair value and no target price. It turns the question around — instead of asking what a company is worth, it asks what you would have to believe for that price to be right, so the belief can be compared against what the company has actually done.",
+  "inputs": [
+    "market_cap",
+    "total_debt",
+    "cash_and_equivalents",
+    "cash_from_operations",
+    "capex",
+    "shares_outstanding",
+    "market_price",
+    "fx_rate"
+  ],
+  "signals": [],
+  "rounding": {},
+  "bands": {},
+  "threshold": null,
+  "source": null,
+  "derivations": [],
+  "assumptions": {
+    "forecast_horizon": {
+      "id": "A-1",
+      "years": 5,
+      "rationale": "Cash flows are projected five years out, then a long-run value is added for everything after that. Five years is a common convention. A longer explicit forecast would imply a confidence about distant years that nobody has.\n"
+    },
+    "terminal_value_method": {
+      "id": "A-2",
+      "method": "perpetuity_growth",
+      "default_terminal_growth": "0.025",
+      "rationale": "After year five, the company is assumed to grow forever at a slow, steady rate. The alternative — assuming it is sold at a multiple of its earnings — was not used because it would import a judgement about what other companies are worth, and this tool does not compare companies to their peers.\n"
+    },
+    "discount_rate": {
+      "id": "A-3",
+      "treatment": "user_supplied",
+      "default": "0.10",
+      "default_origin": "convention_not_computed",
+      "rationale": "The discount rate — how much less a future dollar is worth than one today — is set by you, not calculated by ThesisTrace. It starts at 10%, which is a round convention rather than a figure derived from this company. It is the single most powerful assumption here, and small changes to it move the answer a lot, which is why it is yours to set and why a range is always shown alongside.\n"
+    },
+    "solve_target": {
+      "id": "A-4",
+      "target": "implied_revenue_growth",
+      "margin_treatment": "held_at_trailing_free_cash_flow_margin",
+      "rationale": "The figure produced is the rate of revenue growth implied by the share price at the company's fiscal year end, assuming the company keeps converting revenue into cash at the same rate it does now. It is shown next to the growth the company has actually achieved, because the useful question is whether the price is asking for something this business has ever done.\n"
+    },
+    "sensitivity_axes": {
+      "id": "A-5",
+      "axes": [
+        "discount_rate",
+        "terminal_growth"
+      ],
+      "rationale": "The result is shown across a range of discount rates and long-run growth rates, because those two assumptions move it most and are the least observable. The range is the answer; any single figure inside it is only one choice of assumptions among many that are equally defensible.\n"
+    }
+  },
+  "solver": {
+    "method": "bisection",
+    "lower_bound": "-0.50",
+    "upper_bound": "1.00",
+    "tolerance": "0.0000001",
+    "max_iterations": 200
+  },
+  "enterprise_value": {
+    "expression": "market_cap + total_debt - cash_and_equivalents",
+    "operands": [
+      "market_cap",
+      "total_debt",
+      "cash_and_equivalents"
+    ]
+  },
+  "free_cash_flow": {
+    "expression": "cash_from_operations - capex",
+    "operands": [
+      "cash_from_operations",
+      "capex"
+    ]
+  },
+  "caveats": [
+    {
+      "id": "interest_classification",
+      "applies_when": "the filer classifies interest paid outside operating activities",
+      "rationale": "This company reports interest payments outside its operating cash flow, while most companies report them inside it. Its cash flow therefore looks higher than a directly comparable company's would, and the growth implied by its price looks correspondingly lower.\n"
+    },
+    {
+      "id": "capital_intensity",
+      "applies_when": "the issuer is flagged capital-intensive",
+      "rationale": "This company spends heavily on long-lived assets, which reduces the cash left over today. A model based on that leftover cash will therefore imply a high growth rate for it, and that number says as much about how the business is built as about how expensive the shares are.\n"
+    }
+  ],
+  "output": {
+    "exposes_fair_value": false,
+    "exposes_target_price": false
+  },
+  "comparison": {
+    "multiple_years": 5,
+    "recent_window_years": 5,
+    "minimum_filed_years": 3,
+    "rationale": "Each growth rate is also shown as how many times bigger revenue gets over five years, because \"three times bigger\" is easier to picture than \"27.6% a year\". The price's requirement is compared with two records of what the company has actually done: its average since the first year ThesisTrace holds, and its last five years. Both are shown because the answer depends on which period you look at.\n"
+  },
+  "authorship": {
+    "is_published_academic_model": false,
+    "authored_by": "thesistrace",
+    "thesistrace_chose": [
+      "forecast_horizon",
+      "terminal_value_method",
+      "discount_rate_treatment",
+      "solve_target",
+      "margin_treatment"
+    ],
+    "statement": "Discounted cash flow is a standard technique, but the specific assumptions used here were chosen by ThesisTrace, not taken from any published model. Reasonable analysts choose differently and get different answers. Every assumption is shown alongside the result so it can be changed or disputed.\n"
+  },
+  "attribution": "This is not a valuation and not a price target. It shows what rate of growth the share price at the company's fiscal year end implies, under assumptions ThesisTrace chose and you can change. The discount rate in particular is a setting, not a fact about this company."
+}

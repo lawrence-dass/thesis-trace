@@ -5,6 +5,7 @@ import { Card } from "../../components/ui/Card";
 import { Term } from "../../components/ui/Term";
 import { TERM_DEFINITIONS, type TermId } from "../../components/ui/termDefinitions";
 import { BENEISH_COEFFICIENTS, BENEISH_CONSTANT, WHY_IT_WORKS, WORKED_EXAMPLE_TICKER } from "./narratives";
+import { ReverseDcfMethodology, type ReverseDcfMethodologyPayload } from "./ReverseDcfMethodology";
 
 import { apiGet } from "../../lib/api";
 
@@ -76,12 +77,10 @@ type Derivation = {
   rationale: string;
   only_when: string[];
 };
-type Methodology = {
+type Methodology = ReverseDcfMethodologyPayload & {
   state: string;
   model?: string;
   formula_version?: string;
-  description?: string;
-  inputs?: string[];
   signals?: Signal[];
   source?: string;
   threshold?: Record<string, unknown> | null;
@@ -119,9 +118,15 @@ export default async function MethodologyPage({ params }: { params: Promise<{ mo
         <p className="font-mono text-sm text-[var(--color-ink-faint)]">{m.formula_version}</p>
       </section>
 
-      <Card className="space-y-2">
-        <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">{m.description}</p>
-      </Card>
+      {m.assumptions ? (
+        // The reverse DCF is a ThesisTrace rule, not an academic formula: its payload
+        // carries assumptions, caveats and rationales instead of signals (Ops 10).
+        <ReverseDcfMethodology m={m} />
+      ) : (
+        <Card className="space-y-2">
+          <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">{m.description}</p>
+        </Card>
+      )}
 
       {WHY_IT_WORKS[model] ? (
         <section className="space-y-3">
@@ -134,7 +139,7 @@ export default async function MethodologyPage({ params }: { params: Promise<{ mo
         </section>
       ) : null}
 
-      {m.inputs && m.inputs.length > 0 ? (
+      {!m.assumptions && m.inputs && m.inputs.length > 0 ? (
         <section className="space-y-3">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">
             Inputs (canonical concepts)

@@ -6499,7 +6499,18 @@ ops_9_price_card_live_verification:
     the whole history; an entry there would restate the long-run figure.
 
 reverse_dcf_methodology_page_does_not_render_rationales:
-  status: open
+  status: resolved
+  resolved: 2026-11-29
+  resolved_by: >
+    Ops 10. `frontend/app/methodology/[model]/ReverseDcfMethodology.tsx` renders every
+    published block (mockup B): the attribution, authorship statement, five assumption
+    rationales, comparison, both caveats and the arithmetic. `reverseDcfMethodology.fixture.json`
+    is the exact payload: `test_reverse_dcf_methodology_fixture_matches_the_payload` pins
+    fixture == payload, and `ReverseDcfMethodology.test.tsx` fails when any published
+    sentence is missing from the page (a further test proves that check can fail).
+    Rendering it found two prose defects the page had never shown, fixed in v1 and v2
+    (parity test): "a future pound" became "a future dollar", and "silently quietly"
+    became "silently". Neither string is stored on runs.
   found: 2026-11-29
   found_by: Ops 9, checking that /methodology/reverse_dcf shows the new comparison rationale.
   finding: >
@@ -6516,6 +6527,23 @@ reverse_dcf_methodology_page_does_not_render_rationales:
     PUBLISHED, which the API now does (`test_the_comparison_rationale_is_published_without_its_note`).
     A follow-up story should render the assumptions, caveats and comparison sections
     and add a render test that fails when a published rationale is missing.
+
+reverse_dcf_methodology_omits_grid_and_no_answer_reasons:
+  status: open
+  found: 2026-11-29
+  found_by: Ops 10, comparing reverse_dcf_v2.yaml with the /api/methodology/reverse_dcf payload.
+  finding: >
+    Two blocks of public-facing reasoning in the spec never reach the methodology API,
+    so the page cannot render them: `sensitivity_grid` (its bounds 7-13% and 1.5-3.5%,
+    the `unresolved_cells.rationale`, and the `midpoint_note` explaining why there is
+    no central estimate) and `insufficient_data_when` (the five reasons a year has no
+    answer). As a result the "range shown" row on /methodology names its two axes but
+    not their bounds.
+  disposition: >
+    Deferred by Lawrence's decision 3 in Ops 10 (render only what is published). A
+    follow-up publishes them in `explanation/methodology.py`, stripping the maintainer
+    `note`s, and extends the fixture and the page. midpoint_note is written as a
+    maintainer note; it needs a reader-facing rationale before it is published.
 
 migration_parent_shared_by_ops_9_and_13_5b:
   status: open
