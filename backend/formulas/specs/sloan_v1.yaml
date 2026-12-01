@@ -3,6 +3,8 @@
 # and Cash Flows about Future Earnings?", The Accounting Review.
 model: sloan
 formula_version: sloan_v1
+# The ratio is met (low accruals) or not met against the threshold below (Ops 12).
+signal_kind: condition
 description: >
   Balance-sheet-approach accruals ratio: accruals = net_income - cash_from_operations;
   ratio = accruals / average_total_assets across two consecutive fiscal years.

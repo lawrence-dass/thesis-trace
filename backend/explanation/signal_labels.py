@@ -1,7 +1,7 @@
 """Plain-language names for every model's sub-signals (Ops 6b).
 
-Used by the explanation template so a sentence reads "Signals met: Working
-Capital, EBIT" rather than "x1_working_capital, x3_ebit". The frontend keeps an
+Used by the explanation template so a sentence reads "Components computed:
+Working Capital, EBIT" rather than "x1_working_capital, x3_ebit". The frontend keeps an
 identical copy as `SIGNAL_LABEL` in `frontend/app/company/[ticker]/page.tsx`
 (Render deploys only `backend/`, so one file cannot serve both).
 `test_signal_labels.py` fails if the two drift, or if any signal in a formula

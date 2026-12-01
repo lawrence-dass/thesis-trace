@@ -3,6 +3,8 @@
 # Statement Information to Separate Winners from Losers", Journal of Accounting Research.
 model: piotroski
 formula_version: piotroski_v1
+# Each signal is a condition the company meets or does not (Ops 12).
+signal_kind: condition
 description: >
   Nine binary financial-strength signals across profitability, leverage/liquidity,
   and operating efficiency, summed to a 0-9 F-Score. Each signal is stored

@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from api.schemas import CompanyOverviewOut, LensScoreOut
 from explanation.signal_labels import signal_label
+from formulas.engine import load_spec
 
 MODEL_TITLE = {
     "piotroski": "Piotroski F-Score",
@@ -33,6 +34,18 @@ class LensExplanation:
     citations: list[str]  # accession numbers cited
 
 
+def _signal_kind(formula_version: str) -> str | None:
+    """The run's own spec says whether its signals are met-or-not (Ops 12).
+
+    A missing spec or field returns None, and the caller then uses the neutral
+    component wording. Not knowing must never produce a claim that something was met.
+    """
+    try:
+        return load_spec(formula_version).signal_kind
+    except FileNotFoundError:
+        return None
+
+
 def _lens_sentences(lens: LensScoreOut) -> tuple[str, list[str]]:
     title = MODEL_TITLE.get(lens.model, lens.model)
     citations: list[str] = []
@@ -51,10 +64,15 @@ def _lens_sentences(lens: LensScoreOut) -> tuple[str, list[str]]:
     passed = [signal_label(s.signal_key) for s in lens.signals if s.status == "pass"]
     failed = [signal_label(s.signal_key) for s in lens.signals if s.status == "fail"]
     insufficient = [signal_label(s.signal_key) for s in lens.signals if s.status == "insufficient_data"]
-    if passed:
-        parts.append(f"Signals met: {', '.join(passed)}.")
-    if failed:
-        parts.append(f"Signals not met: {', '.join(failed)}.")
+    if _signal_kind(lens.formula_version) == "condition":
+        if passed:
+            parts.append(f"Signals met: {', '.join(passed)}.")
+        if failed:
+            parts.append(f"Signals not met: {', '.join(failed)}.")
+    elif passed or failed:
+        # A component's "pass" only means it was computed. "Met" would claim a test
+        # the model never runs.
+        parts.append(f"Components computed: {', '.join(passed + failed)}.")
     if insufficient:
         parts.append(f"Insufficient data for: {', '.join(insufficient)}.")
 
