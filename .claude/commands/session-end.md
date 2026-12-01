@@ -129,6 +129,22 @@ On confirmation:
 
 ---
 
+## Step 6b: Where the Handover Commit Goes (CLAUDE.md Git rule 6)
+
+Never open a PR just for the handover. Pick the first case that applies:
+
+1. **This session has an open, unmerged PR**, usually the story awaiting Codex review. Write
+   the files in that PR's worktree, then commit and push them to its branch. The handover
+   merges with the story.
+2. **Everything is merged.** Write the files into the MAIN checkout and leave them
+   uncommitted. A local `/session-start` reads them from there. The next session copies them
+   into its first worktree and commits them in its first PR. Say so in Step 7.
+   - If the main checkout is behind `origin/main` or holds a stale `.git/index.lock`, tell
+     Lawrence first. A `git pull` in that checkout will refuse to overwrite the changed
+     `CURRENT.md`, so whoever pulls must carry the file across.
+
+---
+
 ## Step 7: Confirm Complete
 
 ```
@@ -138,6 +154,7 @@ On confirmation:
   Timestamped copy   → .claude/handoff/archive/{timestamp}.md
   {if Mode 2} Task marked complete
   {if learnings} project-context.md → updated
+  Committed to   → {PR #N's branch | not committed: main checkout, rides in the next session's first PR}
 
 Safe to close this window.
 ```
