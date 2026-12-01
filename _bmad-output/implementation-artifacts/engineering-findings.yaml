@@ -6427,6 +6427,13 @@ breakdown_rows_show_internal_keys:
     component a green ✓ "pass" badge (signalVariant), which is the claim Ops 12
     removed from the sentence. Component rows need a neutral badge, decided from
     the spec's signal_kind. This is a UI change, so it needs mockups first.
+  next: >
+    Mockups built 2026-12-01 (.mockups/breakdown-rows/); Lawrence chose C, the
+    input x weight = contribution table. Split in two: Ops 13 stores Altman's
+    ratio (computed today but discarded; only ratio x weight is kept) and
+    Beneish's coefficient x index, adds `make rescore`, and serves signal_kind,
+    the weights and the constant as display strings. Ops 14 renders the tables
+    and closes this finding.
 
 score_display_has_two_formatters:
   status: resolved
