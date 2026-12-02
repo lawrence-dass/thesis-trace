@@ -50,7 +50,8 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
    overloaded: it requires an accession number, which a price does not have.
 5. **The arithmetic table shows Sources** (Altman, Beneish): one cell per component row
    holding its fact chips (labelled via `conceptLabels.json`) and, for x4, a non-link
-   "Tiingo close · {date}" chip and, when present, "Bank of Canada USD/CAD · {date}". A row
+   "Tiingo close · {date}" chip and, when present, "Bank of Canada rate · {date}" (each
+   chip's tooltip carries the value the scorer used). A row
    with no sources shows "—" (insufficient components, and the 39 legacy runs in
    `live_score_runs_the_pipeline_no_longer_produces`, which no rescore replaces). The phone
    stacked layout labels the cell "Sources", as Ops 14's F2 fix does for condition rows.
@@ -92,7 +93,13 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
       pair is not an API field and the page doesn't parse display strings; the value
       ("1 USD = 1.3706 CAD") is in the tooltip. Mutations M1-M8 all caught (PR body).
       tsc and eslint clean.
-- [ ] AC 7: `scripts/check_rescore_unchanged.py` snapshot → `make rescore` → compare.
+- [x] AC 7: `scripts/check_rescore_unchanged.py` snapshot → `make rescore` → compare, on
+      dev. Positive control first: against a snapshot copy with two planted changes it
+      printed both as named FAIL lines and exited 1. Rescore: 862 runs (901 live; the 39 not
+      rescored are `live_score_runs_the_pipeline_no_longer_produces`'s). Compare: 901 runs,
+      5192 signals, no field changed. Fact links: altman 0 → 2043, beneish 0 → 5715,
+      piotroski 3154 → 3154, sloan 776 → 776 (the shared `_link_fact_inputs` writes what
+      the two old loops did). AC 4's sweep re-run after: 190 price links, 40 FX, OK.
 - [ ] Record the deferred finding: Piotroski `roa_increasing` / `accruals` omit the
       total_assets facts they divide by (out of this story's ACs; rule 3).
 - [ ] Pre-review checks (CLAUDE.md rule 5): full suite after the last edit, behaviour grep,
