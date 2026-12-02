@@ -1,6 +1,6 @@
 # Ops 17: Altman and Beneish components cite their inputs
 
-Status: in-progress
+Status: review
 Date: 2026-12-01
 Records: `component_scores_record_no_input_facts` (engineering-findings.yaml) — resolves it.
 Scope: scoring input links, one API field, the arithmetic table's Sources column. No score,
