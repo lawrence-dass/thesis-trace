@@ -214,8 +214,9 @@ async def score_altman(session: AsyncSession, issuer_cik: str, fiscal_year: int)
             )
         )
     _link_fact_inputs(session, run.id, facts, result.components)
-    # Link the market price (and, if the issuer's currency required conversion,
-    # the FX rate) actually used, if any.
+    # Preserve the resolved market price/FX link, including on legacy insufficient
+    # runs. Resolution precedes computation; the overview checks the component's
+    # status before presenting this link as an input it used.
     if market_price_id is not None:
         session.add(
             ScoreInput(

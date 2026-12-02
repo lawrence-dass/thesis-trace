@@ -287,8 +287,9 @@ def _computed_without_inputs(
     Altman and Beneish recorded no inputs until Ops 17, so every run they wrote
     before it looks like this. Compared with a rescored run, each input would
     otherwise read as appearing from nothing (dev, OTEX: 725 such rows, no figure
-    moved). An insufficient_data signal genuinely read nothing and is excluded: the
-    facts it reads once covered are real news.
+    moved). An insufficient_data signal has no successfully computed input set
+    (it may have read partial inputs before failing). Its coverage gains/losses
+    keep reporting their facts.
     """
     with_facts = {key.split("|")[0] for key in facts}
     return {

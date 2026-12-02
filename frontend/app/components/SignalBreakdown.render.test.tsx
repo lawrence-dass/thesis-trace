@@ -15,8 +15,8 @@ function sig(signal_key: string, status: string, extra: Partial<BreakdownSignal>
   return { signal_key, status, value: null, provenance: [], ...extra };
 }
 
-function renderLens(lens: BreakdownLens) {
-  const { container } = render(<SignalBreakdown lens={lens} cik={CIK} />);
+function renderLens(lens: BreakdownLens, cik = CIK) {
+  const { container } = render(<SignalBreakdown lens={lens} cik={cik} />);
   const row = (key: string) => {
     const el = container.querySelector<HTMLElement>(`[data-signal="${key}"]`);
     if (!el) throw new Error(`no row for ${key}`);
@@ -260,6 +260,7 @@ describe("layout comes from signal_kind, never the model name", () => {
 
 // Ops 17: an API that sends market_sources (CP FY2025's real values, from the dev store).
 const CP_ACC = "0000016875-26-000009";
+const CP_CIK = "0000016875";
 const ALTMAN_SOURCED: BreakdownLens = {
   ...ALTMAN,
   signals: [
@@ -293,11 +294,11 @@ describe("arithmetic table sources (Ops 17)", () => {
     [...t.container.querySelectorAll("thead th")].map((th) => th.textContent);
 
   it("adds a Sources column naming each fact, linked to its filing", () => {
-    const t = renderLens(ALTMAN_SOURCED);
+    const t = renderLens(ALTMAN_SOURCED, CP_CIK);
     expect(headings(t)).toEqual(["Component", "Input ratio", "× Weight", "= Adds", "Sources"]);
     const links = [...(sources(t, "x3_ebit")?.querySelectorAll("a") ?? [])];
     expect(links.map((a) => a.textContent)).toEqual(["EBIT·FY2025derived", "Total assets·FY2025"]);
-    expect(links[1].getAttribute("href")).toBe("https://www.sec.gov/Archives/edgar/data/16732/000001687526000009/");
+    expect(links[1].getAttribute("href")).toBe("https://www.sec.gov/Archives/edgar/data/16875/000001687526000009/");
   });
 
   it("cites the Tiingo close and the Bank of Canada rate on X4, not as links", () => {

@@ -1,4 +1,4 @@
-"""Ops 17 sweep: every stored price/FX link reaches the API as a market source.
+"""Ops 17 sweep: every computed component's price/FX link reaches the API.
 
     make py F=scripts/check_market_sources.py                 # local API (:8001)
     make py F=scripts/check_market_sources.py ARGS="http://localhost:8001/api"
@@ -6,7 +6,7 @@
 For every live run of every issuer, from the STORE (score_inputs joined to
 market_prices / fx_rates) and from the API's overview:
 
-1. Each linked (run, signal) serves exactly [price, fx?] with the stored source, date
+1. Each computed linked (run, signal) serves exactly [price, fx?] with the stored source, date
    and a value string derived HERE (not with the API's helper).
 2. Every other signal of every run serves market_sources == [].
 3. A price link never appears in `provenance` (each provenance entry has an accession).
@@ -26,7 +26,7 @@ from decimal import Decimal
 from sqlalchemy import select
 
 from app.db import get_sessionmaker
-from app.models import FxRate, Issuer, MarketPrice, ScoreInput, ScoreRun
+from app.models import FxRate, Issuer, MarketPrice, ScoreInput, ScoreResult, ScoreRun, SignalStatus
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8001/api"
 
@@ -48,9 +48,11 @@ async def stored_links() -> tuple[dict, dict]:
             await session.execute(
                 select(ScoreRun, ScoreInput.signal_key, MarketPrice, FxRate)
                 .join(ScoreInput, ScoreInput.score_run_id == ScoreRun.id)
+                .join(ScoreResult, (ScoreResult.score_run_id == ScoreRun.id)
+                      & (ScoreResult.signal_key == ScoreInput.signal_key))
                 .join(MarketPrice, MarketPrice.id == ScoreInput.market_price_id)
                 .outerjoin(FxRate, FxRate.id == ScoreInput.fx_rate_id)
-                .where(ScoreRun.superseded.is_(False))
+                .where(ScoreRun.superseded.is_(False), ScoreResult.status != SignalStatus.insufficient_data)
             )
         ).all()
     expected: dict = {}

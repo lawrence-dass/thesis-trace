@@ -43,9 +43,9 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
    recorded fact with a resolvable `fact_id`, exactly as `score_piotroski` does. Altman's
    existing price/FX row is unchanged.
 4. **The API serves market sources.** `SignalOut` gains `market_sources: list[MarketSource]`
-   (default `[]`), each `{kind: "market_price" | "fx_rate", source, date, detail}` (e.g.
-   `market_price`, `tiingo`, `2025-12-31`, close as a display string; `fx_rate`,
-   `bank_of_canada`, date, `USDCAD`), loaded in the same batched style as
+   (default `[]`), each `{kind: "market_price" | "fx_rate", source, date, value_display}`
+   (e.g. `market_price`, `tiingo`, `2025-12-31`, `"106.20 USD"`; `fx_rate`,
+   `bank_of_canada`, date, `"1 USD = 1.3706 CAD"`), loaded in the same batched style as
    `_provenance_for_runs` (one query for all runs, no per-signal query). `Provenance` is not
    overloaded: it requires an accession number, which a price does not have.
 5. **The arithmetic table shows Sources** (Altman, Beneish): one cell per component row
@@ -81,8 +81,9 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
     DEFAULT view showed 725 such rows across 50 runs, and CP since the rescore 566, with
     no figure moved. A signal that was computed but linked no facts is "inputs not
     recorded": a fact missing on that side is skipped, not reported. An
-    `insufficient_data` signal genuinely read nothing and keeps today's behaviour (its new
-    facts are reported with coverage_gained).
+   `insufficient_data` signal has no successfully computed input set (it may have read
+   partial inputs before failing) and keeps today's behaviour (its new facts are reported
+   with coverage_gained).
 
 ## Tasks
 
@@ -143,4 +144,52 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
         `fundamentals_and_maturity_chips_show_raw_concepts`, pre-dates this story.
       - After the fix: 268 web tests, tsc and eslint clean.
 - [x] Close `component_scores_record_no_input_facts` with the evidence.
-- [ ] Codex handoff prompt; after merge, AC 10.
+- [x] Codex review: unused market links filtered from the served sources; provenance
+      identity and AC 11 boundary tests added. See the review notes below.
+- [ ] After merge, AC 10 (production work; not part of this review).
+
+## Codex review (2026-12-02)
+
+- **Fixed:** a resolved market price was served even when X4 never computed (financial
+  exclusion or missing shares). The runner's existing stored link is preserved (AC 3);
+  the batched API query now requires a matching computed ScoreResult. The live sweep uses
+  the same eligibility rule. Both regression cases failed before the correction.
+- **Fixed:** runner tests checked counts without verifying the linked facts. They now
+  compare canonical concept/year identities with literal input pairs. Routing every
+  Beneish input to the latest year fails the test despite unchanged row counts.
+- **Fixed:** AC 11 tests now cover a fact added/removed beside another recorded input,
+  all four models, coverage lost, facts without a ScoreResult, and a signal present at
+  only one endpoint. Broadening the unknown-input classification fails these controls.
+- **Verified:** X1's three declared facts include working capital's external reads and
+  cached total assets. Removing each fixture fact independently checks all five Altman
+  components' actual missing-input dependencies against literal expectations. Beneish's
+  first-read tuple order is incidental: the API explicitly sorts provenance by year and
+  concept; downstream diffs key facts by signal/concept/year.
+- **Verified:** loaded scoring values and fact IDs come from the same canonical rows,
+  so a computed input cannot lose its ID on the current database loader path. A missing
+  ID in a deliberately incomplete lookup is still treated as unknown recording under
+  AC 11; no version inference or heuristic was added. The 39 non-rewritten runs remain
+  under the same explicit legacy rule.
+- **Verified:** HTTP serialization retains market_sources even when empty; it is not
+  excluded by defaults/null settings. The query-count test still proves a flat ten-query
+  overview across different history lengths.
+- **Documentation corrected:** AC 4's stale `detail` example was wrong; schema, API and
+  page consistently use value_display. The runner comment also overstated a resolved
+  price as always used, and AC 11's prose overstated insufficient components as reading
+  nothing. Their existing storage and comparison semantics are retained.
+- **Fixture corrected:** the CP filing-link test had paired CP's accession with CPB's
+  CIK. It now passes CP's CIK and asserts the corresponding literal EDGAR URL.
+- **Read-only re-verification:** the saved pre-rescore snapshot still matches all 901
+  runs and 5,192 signals. The corrected market-source sweep serves 187 computed price
+  links (40 with FX), excluding three resolved links belonging to insufficient X4 rows.
+  CP's five-column card shows filing sources, a Tiingo close and the Bank of Canada
+  rate; its component button remains 21px tall and the table 1,198px wide. At 386px,
+  all five rows retain Input ratio / Weight / Adds / Sources labels and no source chip
+  extends past the viewport. AAPL shows price only; BCE's computed IFRS indices show
+  their t/t-1 filings while SGAI shows a dash; SHOP FY2023 cites the later comparative
+  filing and its legacy Altman sources remain dashes. No dev rescore or production
+  write was performed for this review.
+- **Deliberately unchanged:** explicit Altman tuples, recorded Beneish reads, Tiingo's USD
+  denomination and the pipeline's six-letter base+quote FX pairs. These match their
+  producing paths. Piotroski under-citation and the pre-existing maturity-table phone
+  overflow remain the recorded deferred work. Production AC 10 remains pending.

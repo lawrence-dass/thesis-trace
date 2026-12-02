@@ -25,6 +25,7 @@ from app.models import (
     ScoreInput,
     ScoreResult,
     ScoreRun,
+    SignalStatus,
 )
 from api.schemas import (
     ChangeProvenance,
@@ -273,15 +274,18 @@ async def _market_sources_for_runs(
     """Every component's non-filing inputs (the FYE close, and the FX rate that
     converted it), for every run, in ONE query (Ops 17). The runner has stored this
     link since Altman shipped; the provenance query joins canonical facts, so it
-    never surfaced. Price first, then its FX rate, matching the arithmetic order."""
+    never surfaced. A resolved price can remain linked when X4 was excluded or
+    insufficient: only a computed component consumed it. Price first, then FX."""
     if not run_ids:
         return {}
     rows = (
         await session.execute(
             select(ScoreInput.score_run_id, ScoreInput.signal_key, MarketPrice, FxRate)
+            .join(ScoreResult, (ScoreResult.score_run_id == ScoreInput.score_run_id)
+                  & (ScoreResult.signal_key == ScoreInput.signal_key))
             .join(MarketPrice, MarketPrice.id == ScoreInput.market_price_id)
             .outerjoin(FxRate, FxRate.id == ScoreInput.fx_rate_id)
-            .where(ScoreInput.score_run_id.in_(run_ids))
+            .where(ScoreInput.score_run_id.in_(run_ids), ScoreResult.status != SignalStatus.insufficient_data)
             .order_by(ScoreInput.score_run_id, ScoreInput.signal_key, MarketPrice.price_date.desc())
         )
     ).all()

@@ -10,12 +10,17 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import select
+import pytest
+from httpx import ASGITransport, AsyncClient
+
+from sqlalchemy import select, update
 
 from api.repository import _plain_decimal, get_company_overview
-from app.models import ScoreInput
+from api.deps import get_session
+from app.main import app
+from app.models import CanonicalFact, ScoreInput
 from raw_store.fx_rates import upsert_fx_rate
-from scoring.runner import score_altman
+from scoring.runner import score_altman, score_beneish
 from tests.conftest import requires_db
 from tests.test_altman import _prepare
 
@@ -68,3 +73,58 @@ async def test_a_converted_price_also_cites_its_fx_rate(db_session) -> None:
         {"kind": "market_price", "source": "tiingo", "date": "2024-12-31", "value_display": "106.20 USD"},
         {"kind": "fx_rate", "source": "bank_of_canada", "date": "2024-12-31", "value_display": "1 USD = 1.4389 CAD"},
     ]
+
+
+@requires_db
+@pytest.mark.parametrize("reason", ["excluded", "missing_shares"])
+async def test_an_uncomputed_x4_does_not_cite_a_resolved_but_unused_price(db_session, reason) -> None:
+    cik = await _prepare(db_session, is_financial=reason == "excluded")
+    if reason == "missing_shares":
+        await db_session.execute(
+            update(CanonicalFact).where(
+                CanonicalFact.issuer_cik == cik,
+                CanonicalFact.canonical_concept == "shares_outstanding",
+                CanonicalFact.fiscal_year == 2024,
+            ).values(superseded=True)
+        )
+    run = await score_altman(db_session, cik, 2024)
+    # Existing runs can retain the price the runner resolved before computation.
+    # Preserve that storage contract; the API must distinguish it from a used input.
+    links = (await db_session.execute(select(ScoreInput).where(
+        ScoreInput.score_run_id == run.id, ScoreInput.market_price_id.is_not(None),
+    ))).scalars().all()
+    assert len(links) == 1
+    signals = await _x4(db_session)
+    assert len(signals) == 5
+    x4 = signals["x4_market_value_equity"]
+    assert x4.status == "insufficient_data"
+    assert x4.market_sources == []
+    assert x4.model_dump()["market_sources"] == []  # field presence drives AC 6
+
+
+@requires_db
+async def test_the_http_overview_keeps_empty_market_sources_fields(db_session) -> None:
+    cik = await _prepare(db_session)
+    await score_altman(db_session, cik, 2024)
+    await score_beneish(db_session, cik, 2024)
+
+    async def override_session():
+        yield db_session
+
+    previous = app.dependency_overrides.copy()
+    app.dependency_overrides[get_session] = override_session
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            response = await client.get("/api/companies/SHOP/overview")
+        assert response.status_code == 200
+        scores = response.json()["scores"]
+        assert len(scores) == 2
+        assert sum(len(score["signals"]) for score in scores) == 13
+        for score in scores:
+            for signal in score["signals"]:
+                assert "market_sources" in signal
+                if signal["signal_key"] != "x4_market_value_equity":
+                    assert signal["market_sources"] == []
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(previous)

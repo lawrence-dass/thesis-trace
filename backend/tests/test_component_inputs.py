@@ -7,9 +7,11 @@ from __future__ import annotations
 
 from decimal import Decimal as D
 
+import pytest
+
 from sqlalchemy import func, select
 
-from app.models import ScoreInput, SignalStatus
+from app.models import CanonicalFact, ScoreInput, SignalStatus
 from formulas.engine import load_spec
 from scoring.altman import compute_altman
 from scoring.beneish import compute_beneish
@@ -48,14 +50,30 @@ def _inputs(components) -> dict:
     return {c.key: c.inputs for c in components}
 
 
+ALTMAN_INPUTS = {
+    "x1_working_capital": (("current_assets", 2024), ("current_liabilities", 2024), ("total_assets", 2024)),
+    "x2_retained_earnings": (("retained_earnings", 2024), ("total_assets", 2024)),
+    "x3_ebit": (("ebit", 2024), ("total_assets", 2024)),
+    "x4_market_value_equity": (("shares_outstanding", 2024), ("total_liabilities", 2024)),
+    "x5_sales": (("revenue", 2024), ("total_assets", 2024)),
+}
+
+BENEISH_INPUTS = {
+    "dsri": (("receivables", 2024), ("revenue", 2024), ("receivables", 2023), ("revenue", 2023)),
+    "gmi": (("revenue", 2024), ("cogs", 2024), ("revenue", 2023), ("cogs", 2023)),
+    "aqi": (("current_assets", 2024), ("ppe_net", 2024), ("total_assets", 2024),
+            ("current_assets", 2023), ("ppe_net", 2023), ("total_assets", 2023)),
+    "sgi": (("revenue", 2024), ("revenue", 2023)),
+    "depi": (("depreciation", 2024), ("ppe_net", 2024), ("depreciation", 2023), ("ppe_net", 2023)),
+    "sgai": (("sga", 2024), ("revenue", 2024), ("sga", 2023), ("revenue", 2023)),
+    "tata": (("net_income", 2024), ("cash_from_operations", 2024), ("total_assets", 2024)),
+    "lvgi": (("current_liabilities", 2024), ("long_term_debt", 2024), ("total_assets", 2024),
+             ("current_liabilities", 2023), ("long_term_debt", 2023), ("total_assets", 2023)),
+}
+
+
 def test_altman_components_record_each_fact_they_read() -> None:
-    assert _inputs(_altman(_facts()).components) == {
-        "x1_working_capital": (("current_assets", 2024), ("current_liabilities", 2024), ("total_assets", 2024)),
-        "x2_retained_earnings": (("retained_earnings", 2024), ("total_assets", 2024)),
-        "x3_ebit": (("ebit", 2024), ("total_assets", 2024)),
-        "x4_market_value_equity": (("shares_outstanding", 2024), ("total_liabilities", 2024)),
-        "x5_sales": (("revenue", 2024), ("total_assets", 2024)),
-    }
+    assert _inputs(_altman(_facts()).components) == ALTMAN_INPUTS
 
 
 def test_an_insufficient_altman_component_records_nothing() -> None:
@@ -73,18 +91,7 @@ def test_a_financial_sector_altman_records_nothing() -> None:
 def test_beneish_indices_record_each_fact_they_read() -> None:
     result = compute_beneish(_facts(), Y, load_spec("beneish_v1"), is_financial_sector=False)
     # Compared as sets: read order is incidental (DEPI reads year t-1 first).
-    expected = {
-        "dsri": (("receivables", 2024), ("revenue", 2024), ("receivables", 2023), ("revenue", 2023)),
-        "gmi": (("revenue", 2024), ("cogs", 2024), ("revenue", 2023), ("cogs", 2023)),
-        "aqi": (("current_assets", 2024), ("ppe_net", 2024), ("total_assets", 2024),
-                ("current_assets", 2023), ("ppe_net", 2023), ("total_assets", 2023)),
-        "sgi": (("revenue", 2024), ("revenue", 2023)),
-        "depi": (("depreciation", 2024), ("ppe_net", 2024), ("depreciation", 2023), ("ppe_net", 2023)),
-        "sgai": (("sga", 2024), ("revenue", 2024), ("sga", 2023), ("revenue", 2023)),
-        "tata": (("net_income", 2024), ("cash_from_operations", 2024), ("total_assets", 2024)),
-        "lvgi": (("current_liabilities", 2024), ("long_term_debt", 2024), ("total_assets", 2024),
-                 ("current_liabilities", 2023), ("long_term_debt", 2023), ("total_assets", 2023)),
-    }
+    expected = BENEISH_INPUTS
     got = _inputs(result.components)
     assert {k: set(v) for k, v in got.items()} == {k: set(v) for k, v in expected.items()}
     assert all(len(v) == len(set(v)) for v in got.values())  # no fact cited twice
@@ -130,6 +137,7 @@ async def test_the_runner_links_altman_facts_and_keeps_the_price_link(db_session
     ).scalars().all()
     assert [p.signal_key for p in price] == ["x4_market_value_equity"]
     assert price[0].canonical_fact_id is None  # the price row stays its own row
+    assert await _fact_identities(db_session, run.id) == {k: set(v) for k, v in ALTMAN_INPUTS.items()}
 
 
 @requires_db
@@ -143,3 +151,33 @@ async def test_the_runner_links_beneish_facts(db_session) -> None:
     # The fixture computes all eight indices (test_beneish asserts it): one row per
     # distinct (concept, year) each index read.
     assert links == {"dsri": 4, "gmi": 4, "aqi": 6, "sgi": 2, "depi": 4, "sgai": 4, "tata": 3, "lvgi": 6}
+    assert await _fact_identities(db_session, run.id) == {k: set(v) for k, v in BENEISH_INPUTS.items()}
+
+
+async def _fact_identities(session, run_id) -> dict:
+    rows = (await session.execute(
+        select(ScoreInput.signal_key, CanonicalFact.canonical_concept, CanonicalFact.fiscal_year)
+        .join(CanonicalFact, CanonicalFact.id == ScoreInput.canonical_fact_id)
+        .where(ScoreInput.score_run_id == run_id)
+    )).all()
+    assert rows
+    identities: dict = {}
+    for signal, concept, year in rows:
+        identities.setdefault(signal, set()).add((concept, year))
+    return identities
+
+
+@pytest.mark.parametrize("key", list(ALTMAN_INPUTS))
+def test_altman_declared_inputs_match_its_actual_missing_fact_dependencies(key) -> None:
+    # X1 reads working capital outside component(), and TA is cached before all
+    # five components. Removing each fact independently checks those dependencies
+    # against the literal citation list, rather than another declaration in code.
+    expected = {concept for concept, _year in ALTMAN_INPUTS[key]}
+    for concept in ROW:
+        component = next(c for c in _altman(_facts(missing=(concept,))).components if c.key == key)
+        if concept in expected:
+            assert component.status == SignalStatus.insufficient_data, (key, concept)
+            assert component.inputs == ()
+        else:
+            assert component.status == SignalStatus.pass_, (key, concept)
+            assert component.inputs == ALTMAN_INPUTS[key]
