@@ -73,6 +73,17 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
     migrate-on-start; no migration in this story), then `make prod-rescore YES=1` with an
     explicit yes, then a read-only overview check that x4 carries a Tiingo chip.
 
+11. **What Changed reports no phantom facts** (added 2026-12-02, found by the pre-review
+    behaviour search; blocking under rule 3 because the wrong claim is user-visible and
+    this story causes it). `diff/engine.py` compares two runs' input facts. An Altman or
+    Beneish run written before Ops 17 computed every component but linked no facts, so
+    against a rescored run every input read as appearing from nothing: on dev, OTEX's
+    DEFAULT view showed 725 such rows across 50 runs, and CP since the rescore 566, with
+    no figure moved. A signal that was computed but linked no facts is "inputs not
+    recorded": a fact missing on that side is skipped, not reported. An
+    `insufficient_data` signal genuinely read nothing and keeps today's behaviour (its new
+    facts are reported with coverage_gained).
+
 ## Tasks
 
 - [x] AC 1: `scoring/altman.py` records inputs; unit tests.
@@ -103,8 +114,16 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
 - [x] Record the deferred finding: `piotroski_signals_under_cite_their_inputs`. Counted
       per signal before writing it: 6 of 9 signals, not the 2 first noticed (11 missing
       links per computed run). Out of this story's ACs; no wrong figure (rule 3).
-- [ ] Pre-review checks (CLAUDE.md rule 5): full suite after the last edit, behaviour grep,
-      literals, mutations of the AC 1-5 lines, results in the PR body.
+- [x] AC 11: `_computed_without_inputs` in `diff/engine.py`; 4 tests in
+      `test_diff_engine.py` (2 fixes, both directions; 2 controls: coverage_gained still
+      reports its facts, and a real change beside an unrecorded signal still shows). Live
+      after the fix: CP since the rescore `no_change` (was 566 rows); OTEX's default view
+      3 fact rows (was 725+), each a real change (the 2026-09-02 share-count scale fix).
+- [x] Pre-review checks (CLAUDE.md rule 5), after the last edit: backend 825 passed, ruff
+      clean; web 268 passed, tsc and eslint clean, `next build` 19/19 pages against the dev
+      API (`make web-build` omits CI's ALLOW_OFFLINE_BUILD, so it needs a live API).
+      Behaviour search (every reader of score_inputs, every provenance consumer) found
+      AC 11. Literal expectations throughout. Mutations: backend 15/15, frontend 8/8.
 - [x] AC 9: browser render (dev, worktree API :8001 + web :3001, Chrome), no console errors.
       - CP FY2025 Altman: Sources column; each component's facts; X4 adds dashed
         "Tiingo close · 2025-12-31" and "Bank of Canada rate · 2025-12-31".
@@ -123,5 +142,5 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
         breakdown (unchanged with every breakdown hidden): noted on
         `fundamentals_and_maturity_chips_show_raw_concepts`, pre-dates this story.
       - After the fix: 268 web tests, tsc and eslint clean.
-- [ ] Close `component_scores_record_no_input_facts` with the evidence.
+- [x] Close `component_scores_record_no_input_facts` with the evidence.
 - [ ] Codex handoff prompt; after merge, AC 10.

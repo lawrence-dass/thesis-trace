@@ -6517,7 +6517,17 @@ fundamentals_and_maturity_chips_show_raw_concepts:
     words too, or a recorded decision to keep them.
 
 component_scores_record_no_input_facts:
-  status: open
+  status: resolved
+  resolved: 2026-12-02
+  resolved_by: >
+    Ops 17 (ops-17-component-scores-cite-their-inputs.md). Altman passes each component's
+    concepts; Beneish records them from the reads each index makes. The runner links them
+    for all four models through one helper. SignalOut.market_sources serves the Tiingo
+    close and Bank of Canada rate the runner always linked. The arithmetic table has its
+    Sources column back (non-link market chips). Dev rescore: 901 runs and 5192 signals
+    unchanged; fact links altman 0 -> 2043, beneish 0 -> 5715. The pre-review behaviour
+    search found What Changed would report every input of a pre-Ops-17 run as new (OTEX
+    default view: 725 rows); fixed in the same story (AC 11). Production rescore is AC 10.
   found: 2026-12-01
   source: Ops 14, designing the arithmetic table's Sources column
   where: scoring/altman.py, scoring/beneish.py (SignalOutcome.inputs never set); scoring/runner.py
