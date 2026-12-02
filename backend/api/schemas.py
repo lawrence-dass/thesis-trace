@@ -43,12 +43,24 @@ class Provenance(BaseModel):
     derivation: str | None = None
 
 
+class MarketSource(BaseModel):
+    """A non-filing input a component used: the FYE market close, or the FX rate that
+    converted it (Ops 17, AD-19). Kept apart from Provenance, which requires an
+    accession number; a price has none and must never be dressed as a filing."""
+
+    kind: Literal["market_price", "fx_rate"]
+    source: str  # "tiingo" | "bank_of_canada", as stored
+    date: str  # ISO date of the close or the rate
+    value_display: str  # e.g. "106.20 USD", "1 USD = 1.3532 CAD"
+
+
 class SignalOut(BaseModel):
     signal_key: str
     status: str  # pass | fail | insufficient_data
     value: float | None
     band_label: str | None
     provenance: list[Provenance]
+    market_sources: list[MarketSource] = []
     # A computed component's arithmetic, as display strings built server-side from the
     # stored Decimals and the spec's published weight (Ops 13). All three or none:
     # None for condition models and for a component that could not be computed.

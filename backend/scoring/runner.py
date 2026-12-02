@@ -99,6 +99,16 @@ def _applicability(spec, facts, fiscal_year: int, base_applicability, base_reaso
         combined = f"{base_reason} {combined}"
     return Applicability.computed_with_caveat, combined[:512]
 
+def _link_fact_inputs(session: AsyncSession, run_id, facts, outcomes) -> None:
+    """One ScoreInput per canonical fact each outcome read (AD-19). The single place
+    a scorer's `inputs` become provenance rows, for all four models (Ops 17)."""
+    for o in outcomes:
+        for concept, fy in o.inputs:
+            fid = facts.fact_id(concept, fy)
+            if fid is not None:
+                session.add(ScoreInput(score_run_id=run_id, signal_key=o.key, canonical_fact_id=fid))
+
+
 def _as_run_fields(pair) -> dict:
     applicability, caveat_reason = pair
     return {"applicability": applicability, "caveat_reason": caveat_reason}
@@ -137,10 +147,7 @@ async def score_piotroski(session: AsyncSession, issuer_cik: str, fiscal_year: i
                 threshold_ref=spec.formula_version,
             )
         )
-        for concept, fy in o.inputs:
-            fid = facts.fact_id(concept, fy)
-            if fid is not None:
-                session.add(ScoreInput(score_run_id=run.id, signal_key=o.key, canonical_fact_id=fid))
+    _link_fact_inputs(session, run.id, facts, outcomes)
     # Store the run-level band on the aggregate marker result for easy read.
     run.aggregate_value = score
     await session.flush()
@@ -206,8 +213,10 @@ async def score_altman(session: AsyncSession, issuer_cik: str, fiscal_year: int)
                 threshold_ref=spec.formula_version,
             )
         )
-    # Link the market price (and, if the issuer's currency required conversion,
-    # the FX rate) actually used, if any.
+    _link_fact_inputs(session, run.id, facts, result.components)
+    # Preserve the resolved market price/FX link, including on legacy insufficient
+    # runs. Resolution precedes computation; the overview checks the component's
+    # status before presenting this link as an input it used.
     if market_price_id is not None:
         session.add(
             ScoreInput(
@@ -256,6 +265,7 @@ async def score_beneish(session: AsyncSession, issuer_cik: str, fiscal_year: int
                 threshold_ref=spec.formula_version,
             )
         )
+    _link_fact_inputs(session, run.id, facts, result.components)
     await session.flush()
     return run
 
@@ -291,9 +301,6 @@ async def score_sloan(session: AsyncSession, issuer_cik: str, fiscal_year: int) 
             threshold_ref=spec.formula_version,
         )
     )
-    for concept, fy in outcome.inputs:
-        fid = facts.fact_id(concept, fy)
-        if fid is not None:
-            session.add(ScoreInput(score_run_id=run.id, signal_key=outcome.key, canonical_fact_id=fid))
+    _link_fact_inputs(session, run.id, facts, [outcome])
     await session.flush()
     return run

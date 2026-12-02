@@ -41,12 +41,22 @@ def compute_beneish(
         components = [SignalOutcome(s, SignalStatus.insufficient_data) for s in spec.signal_keys]
         return BeneishResult(components, None, None, Applicability.excluded_out_of_scope)
 
-    g = facts.get
     indices: dict[str, Decimal | None] = {}
+    # Each index's inputs are RECORDED from the reads it actually makes (Ops 17,
+    # AD-19), never declared beside the formula, so a citation cannot drift from
+    # the arithmetic it cites.
+    reads: list[tuple[str, int]] = []
+    read_by_index: dict[str, tuple[tuple[str, int], ...]] = {}
+
+    def g(concept: str, year: int):
+        reads.append((concept, year))
+        return facts.get(concept, year)
 
     def compute(key: str, fn) -> None:
+        reads.clear()
         try:
             indices[key] = round_ratio(fn(), spec)
+            read_by_index[key] = tuple(dict.fromkeys(reads))  # distinct, first-read order
         except InsufficientData:
             indices[key] = None
 
@@ -90,6 +100,7 @@ def compute_beneish(
             k,
             SignalStatus.pass_,
             value=float(v),
+            inputs=read_by_index[k],
             input_value=v,
             # Display only (Ops 13): M below is still summed from the UNROUNDED
             # products, so a rounded contribution can differ from its share of M by

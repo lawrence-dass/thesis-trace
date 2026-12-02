@@ -27,7 +27,7 @@ from app.models import (
     ScoreRun,
     SignalStatus,
 )
-from diff.engine import ChangeKind, diff_company_since
+from diff.engine import ChangeKind, _computed_without_inputs, diff_company_since
 from tests.conftest import requires_db
 
 T0 = datetime(2026, 1, 1, tzinfo=timezone.utc)   # prior endpoint
@@ -532,3 +532,172 @@ async def test_a_genuine_predecessor_is_still_compared(db_session) -> None:
     diff = await diff_company_since(db_session, "TEST", SINCE)
     assert diff.no_prior_state is False
     assert diff.has_changes is True
+
+
+# Ops 17: Altman and Beneish runs written before Ops 17 computed every component but
+# recorded no input facts. Found by the pre-review behaviour search: comparing one with
+# a rescored run reported every input as appearing from nothing (dev: OTEX's default
+# view, 725 fact rows across 50 runs, no figure moved).
+
+PASS = SignalStatus.pass_
+
+
+@requires_db
+async def test_a_run_from_before_inputs_were_recorded_reports_no_fact_change(db_session) -> None:
+    cik = await _seed_issuer(db_session)
+    await _add_run(db_session, cik, computed_at=T0, superseded=True,
+                   signals={"x3_ebit": (PASS, Decimal("0.2154"))})  # computed, no inputs
+    current = await _add_run(db_session, cik, computed_at=T1,
+                             signals={"x3_ebit": (PASS, Decimal("0.2154"))})
+    for concept, value in (("ebit", Decimal("120")), ("total_assets", Decimal("1000"))):
+        await _add_fact_input(db_session, cik, current, signal_key="x3_ebit", concept=concept,
+                              value=value, accession=ACC_OLD)
+    await db_session.commit()
+
+    diff = await diff_company_since(db_session, "TEST", SINCE)
+    assert diff.no_prior_state is False
+    assert diff.run_diffs == []  # nothing moved, so nothing to report
+    assert diff.has_changes is False
+
+
+@requires_db
+async def test_the_same_holds_when_the_unrecorded_run_is_the_current_one(db_session) -> None:
+    cik = await _seed_issuer(db_session)
+    prior = await _add_run(db_session, cik, computed_at=T0, superseded=True,
+                           signals={"x3_ebit": (PASS, Decimal("0.2154"))})
+    await _add_fact_input(db_session, cik, prior, signal_key="x3_ebit", concept="ebit",
+                          value=Decimal("120"), accession=ACC_OLD)
+    await _add_run(db_session, cik, computed_at=T1, signals={"x3_ebit": (PASS, Decimal("0.2154"))})
+    await db_session.commit()
+
+    assert (await diff_company_since(db_session, "TEST", SINCE)).has_changes is False
+
+
+@requires_db
+async def test_an_insufficient_signal_gaining_coverage_still_reports_its_new_facts(db_session) -> None:
+    """Control: an insufficient signal genuinely read nothing, so the facts it now
+    reads are real news (and Piotroski relied on this before Ops 17)."""
+    cik = await _seed_issuer(db_session)
+    await _add_run(db_session, cik, computed_at=T0, superseded=True,
+                   signals={"x3_ebit": (SignalStatus.insufficient_data, None)})
+    current = await _add_run(db_session, cik, computed_at=T1,
+                             signals={"x3_ebit": (PASS, Decimal("0.2154"))})
+    await _add_fact_input(db_session, cik, current, signal_key="x3_ebit", concept="ebit",
+                          value=Decimal("120"), accession=ACC_OLD)
+    await db_session.commit()
+
+    rd = (await diff_company_since(db_session, "TEST", SINCE)).run_diffs[0]
+    assert ChangeKind.coverage_gained in rd.kinds
+    assert [(f.canonical_concept, f.prior_value, f.current_value) for f in rd.fact_changes] == [
+        ("ebit", None, Decimal("120"))
+    ]
+
+
+@requires_db
+async def test_a_real_value_change_beside_an_unrecorded_signal_is_still_reported(db_session) -> None:
+    """Control: skipping one unrecorded signal must not hide another signal's change."""
+    cik = await _seed_issuer(db_session)
+    prior = await _add_run(db_session, cik, computed_at=T0, superseded=True,
+                           signals={"x3_ebit": (PASS, Decimal("0.2154")), "x5_sales": (PASS, Decimal("0.17"))})
+    await _add_fact_input(db_session, cik, prior, signal_key="x5_sales", concept="revenue",
+                          value=Decimal("900"), accession=ACC_OLD,
+                          mapping_version="concepts_v4")  # one live fact per version
+    current = await _add_run(db_session, cik, computed_at=T1,
+                             signals={"x3_ebit": (PASS, Decimal("0.2154")), "x5_sales": (PASS, Decimal("0.17"))})
+    await _add_fact_input(db_session, cik, current, signal_key="x3_ebit", concept="ebit",
+                          value=Decimal("120"), accession=ACC_OLD)
+    await _add_fact_input(db_session, cik, current, signal_key="x5_sales", concept="revenue",
+                          value=Decimal("950"), accession=ACC_NEW)
+    await db_session.commit()
+
+    rd = (await diff_company_since(db_session, "TEST", SINCE)).run_diffs[0]
+    assert [(f.signal_key, f.prior_value, f.current_value) for f in rd.fact_changes] == [
+        ("x5_sales", Decimal("900"), Decimal("950"))
+    ]
+
+
+@requires_db
+@pytest.mark.parametrize("model", list(Model))
+@pytest.mark.parametrize("removed", [False, True])
+async def test_a_recorded_signal_still_reports_an_added_or_removed_input(db_session, model, removed) -> None:
+    cik = await _seed_issuer(db_session)
+    prior = await _add_run(db_session, cik, model=model, computed_at=T0, superseded=True,
+                           signals={"recorded": (PASS, Decimal("0.2154"))})
+    current = await _add_run(db_session, cik, model=model, computed_at=T1,
+                             signals={"recorded": (PASS, Decimal("0.2154"))})
+    for run, version in ((prior, "concepts_v4"), (current, "concepts_v5")):
+        await _add_fact_input(db_session, cik, run, signal_key="recorded", concept="ebit",
+                              value=Decimal("120"), accession=ACC_OLD, mapping_version=version)
+    await _add_fact_input(db_session, cik, prior if removed else current,
+                          signal_key="recorded", concept="total_assets", value=Decimal("1000"),
+                          accession=ACC_OLD)
+    await db_session.commit()
+    diff = await diff_company_since(db_session, "TEST", SINCE)
+    assert len(diff.run_diffs) == 1
+    assert [(f.signal_key, f.canonical_concept, f.prior_value, f.current_value)
+            for f in diff.run_diffs[0].fact_changes] == [
+        ("recorded", "total_assets", Decimal("1000") if removed else None,
+         None if removed else Decimal("1000")),
+    ]
+
+
+@requires_db
+async def test_inputs_with_no_signal_result_are_not_treated_as_unrecorded(db_session) -> None:
+    cik = await _seed_issuer(db_session)
+    await _add_run(db_session, cik, computed_at=T0, superseded=True)
+    current = await _add_run(db_session, cik, computed_at=T1)
+    await _add_fact_input(db_session, cik, current, signal_key="no_result", concept="ebit",
+                          value=Decimal("120"), accession=ACC_OLD)
+    await db_session.commit()
+    diff = await diff_company_since(db_session, "TEST", SINCE)
+    assert len(diff.run_diffs) == 1
+    assert [(f.signal_key, f.prior_value, f.current_value) for f in diff.run_diffs[0].fact_changes] == [
+        ("no_result", None, Decimal("120")),
+    ]
+
+
+@pytest.mark.parametrize("model", list(Model))
+def test_unknown_inputs_require_a_computed_result_and_zero_linked_facts(model) -> None:
+    results = [
+        ScoreResult(model=model, signal_key="unknown", status=SignalStatus.pass_),
+        ScoreResult(model=model, signal_key="failed_condition", status=SignalStatus.fail),
+        ScoreResult(model=model, signal_key="recorded", status=SignalStatus.pass_),
+        ScoreResult(model=model, signal_key="missing", status=SignalStatus.insufficient_data),
+    ]
+    # Values are irrelevant here; only actual linked fact keys establish recording.
+    facts = {"recorded|net_income|2024": (None, None), "no_result|ebit|2024": (None, None)}
+    assert _computed_without_inputs(results, facts) == {"unknown", "failed_condition"}
+
+
+@requires_db
+async def test_a_signal_losing_coverage_still_reports_its_old_facts(db_session) -> None:
+    cik = await _seed_issuer(db_session)
+    prior = await _add_run(db_session, cik, computed_at=T0, superseded=True,
+                           signals={"x3_ebit": (PASS, Decimal("0.2154"))})
+    await _add_fact_input(db_session, cik, prior, signal_key="x3_ebit", concept="ebit",
+                          value=Decimal("120"), accession=ACC_OLD)
+    await _add_run(db_session, cik, computed_at=T1,
+                   signals={"x3_ebit": (SignalStatus.insufficient_data, None)})
+    await db_session.commit()
+    rd = (await diff_company_since(db_session, "TEST", SINCE)).run_diffs[0]
+    assert ChangeKind.coverage_lost in rd.kinds
+    assert [(f.signal_key, f.prior_value, f.current_value) for f in rd.fact_changes] == [
+        ("x3_ebit", Decimal("120"), None),
+    ]
+
+
+@requires_db
+@pytest.mark.parametrize("removed", [False, True])
+async def test_a_signal_present_at_only_one_endpoint_keeps_its_fact_change(db_session, removed) -> None:
+    cik = await _seed_issuer(db_session)
+    prior = await _add_run(db_session, cik, computed_at=T0, superseded=True,
+                           signals={"x3_ebit": (PASS, Decimal("0.2154"))} if removed else {})
+    current = await _add_run(db_session, cik, computed_at=T1,
+                             signals={} if removed else {"x3_ebit": (PASS, Decimal("0.2154"))})
+    await _add_fact_input(db_session, cik, prior if removed else current,
+                          signal_key="x3_ebit", concept="ebit", value=Decimal("120"), accession=ACC_OLD)
+    await db_session.commit()
+    rd = (await diff_company_since(db_session, "TEST", SINCE)).run_diffs[0]
+    assert [(f.signal_key, f.prior_value, f.current_value) for f in rd.fact_changes] == [
+        ("x3_ebit", Decimal("120") if removed else None, None if removed else Decimal("120")),
+    ]

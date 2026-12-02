@@ -278,6 +278,27 @@ async def _facts_by_run(
     return out
 
 
+def _computed_without_inputs(
+    results: list[ScoreResult], facts: dict[str, tuple[CanonicalFact, str | None]]
+) -> set[str]:
+    """Signals a run COMPUTED yet linked to no input fact: its inputs were never
+    recorded, not absent.
+
+    Altman and Beneish recorded no inputs until Ops 17, so every run they wrote
+    before it looks like this. Compared with a rescored run, each input would
+    otherwise read as appearing from nothing (dev, OTEX: 725 such rows, no figure
+    moved). An insufficient_data signal has no successfully computed input set
+    (it may have read partial inputs before failing). Its coverage gains/losses
+    keep reporting their facts.
+    """
+    with_facts = {key.split("|")[0] for key in facts}
+    return {
+        r.signal_key
+        for r in results
+        if r.status != SignalStatus.insufficient_data and r.signal_key not in with_facts
+    }
+
+
 def _classify_signal(prior: ScoreResult | None, current: ScoreResult | None) -> SignalChange | None:
     """Compare one signal across the two endpoints.
 
@@ -505,6 +526,8 @@ async def diff_company_since(
                 if change.kind not in rd.kinds:
                     rd.kinds.append(change.kind)
 
+        prior_unrecorded = _computed_without_inputs(prior_results, prior_facts)
+        cur_unrecorded = _computed_without_inputs(cur_results, cur_facts)
         for fact_key in sorted(set(prior_facts) | set(cur_facts)):
             p = prior_facts.get(fact_key)
             c = cur_facts.get(fact_key)
@@ -515,6 +538,12 @@ async def diff_company_since(
             if p_fact is None and c_fact is None:
                 continue
             signal_key, concept = fact_key.split("|")[0], fact_key.split("|")[1]
+            # The other side never recorded what this signal read, so "absent there"
+            # means unknown, not "appeared" or "disappeared" (Ops 17).
+            if (p_fact is None and signal_key in prior_unrecorded) or (
+                c_fact is None and signal_key in cur_unrecorded
+            ):
+                continue
             rd.fact_changes.append(
                 FactChange(
                     kind=ChangeKind.fact_change,
