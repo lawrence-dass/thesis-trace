@@ -152,6 +152,7 @@ CURATED_SECTIONS = (
     "component_scores_record_no_input_facts",
     "what_changed_shows_raw_signal_keys",
     "fundamentals_and_maturity_chips_show_raw_concepts",
+    "deploy_order_not_enforced",
 )
 
 pytestmark = pytest.mark.skipif(

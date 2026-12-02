@@ -18,7 +18,8 @@ WEB_PORT ?= 3001
 
 .DEFAULT_GOAL := help
 .PHONY: help test test-one lint api web web-lint web-test web-build web-types \
-        migrate migration db-up db-down psql pipeline brands reverse-dcf rescore py fmt
+        migrate migration db-up db-down psql pipeline brands reverse-dcf rescore py fmt \
+        prod-check prod-url prod-migrate prod-rescore prod-github-secret
 
 help:  ## List targets
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -97,6 +98,30 @@ endef
 
 migrate:  ## alembic upgrade head (run from the repo root, as CI does)
 	@$(LOADENV) && uv run --project backend alembic upgrade head
+
+# PRODUCTION (Ops 16). The URL is built from SUPABASE_PROJECT_REF + SUPABASE_DB_PASSWORD in
+# .env, never typed; every line printed is masked. Writes need YES=1. After a manual Render
+# deploy of a PR with a migration: prod-check, then prod-migrate YES=1 (scripts/prod_db.py).
+PROD_DB = $(MAKE) --no-print-directory py F=scripts/prod_db.py
+REQUIRE_YES = if [ "$(YES)" != "1" ]; then echo "$@ writes to PRODUCTION: re-run as make $@ YES=1"; exit 1; fi
+
+prod-check:  ## PRODUCTION, read-only: revision vs repo head, row count (masked)
+	@$(PROD_DB) ARGS=check
+
+prod-url:  ## PRODUCTION DB URL to the clipboard, for Render's DATABASE_URL (never printed)
+	@$(PROD_DB) ARGS=url
+
+prod-migrate:  ## PRODUCTION: alembic upgrade head (YES=1)
+	@$(REQUIRE_YES)
+	@$(PROD_DB) ARGS="migrate --yes"
+
+prod-rescore:  ## PRODUCTION: rescore every issuer from stored facts (YES=1)
+	@$(REQUIRE_YES)
+	@$(PROD_DB) ARGS="rescore --yes"
+
+prod-github-secret:  ## PRODUCTION URL into the nightly pipeline's DATABASE_URL secret (YES=1)
+	@$(REQUIRE_YES)
+	@$(PROD_DB) ARGS="github-secret --yes"
 
 migration:  ## New revision: make migration M="add widgets table"
 	@if [ -z "$(M)" ]; then echo 'usage: make migration M="what it does"'; exit 1; fi
