@@ -258,12 +258,97 @@ describe("layout comes from signal_kind, never the model name", () => {
   });
 });
 
+// Ops 17: an API that sends market_sources (CP FY2025's real values, from the dev store).
+const CP_ACC = "0000016875-26-000009";
+const ALTMAN_SOURCED: BreakdownLens = {
+  ...ALTMAN,
+  signals: [
+    sig("x3_ebit", "pass", {
+      input_display: "0.0921", weight_display: "3.3", contribution_display: "0.3039",
+      market_sources: [],
+      provenance: [
+        { accession_number: CP_ACC, canonical_concept: "ebit", fiscal_year: 2025, derivation: "ebit_pbt_plus_interest" },
+        { accession_number: CP_ACC, canonical_concept: "total_assets", fiscal_year: 2025 },
+      ],
+    }),
+    sig("x4_market_value_equity", "pass", {
+      input_display: "1.1350", weight_display: "0.6", contribution_display: "0.6810",
+      provenance: [
+        { accession_number: CP_ACC, canonical_concept: "shares_outstanding", fiscal_year: 2025 },
+        { accession_number: CP_ACC, canonical_concept: "total_liabilities", fiscal_year: 2025 },
+      ],
+      market_sources: [
+        { kind: "market_price", source: "tiingo", date: "2025-12-31", value_display: "73.63 USD" },
+        { kind: "fx_rate", source: "bank_of_canada", date: "2025-12-31", value_display: "1 USD = 1.3706 CAD" },
+      ],
+    }),
+    sig("x5_sales", "insufficient_data", { market_sources: [] }),
+  ],
+};
+
+describe("arithmetic table sources (Ops 17)", () => {
+  const sources = (t: ReturnType<typeof renderLens>, key: string) =>
+    t.row(key).querySelector<HTMLElement>('[data-cell="sources"]');
+  const headings = (t: ReturnType<typeof renderLens>) =>
+    [...t.container.querySelectorAll("thead th")].map((th) => th.textContent);
+
+  it("adds a Sources column naming each fact, linked to its filing", () => {
+    const t = renderLens(ALTMAN_SOURCED);
+    expect(headings(t)).toEqual(["Component", "Input ratio", "× Weight", "= Adds", "Sources"]);
+    const links = [...(sources(t, "x3_ebit")?.querySelectorAll("a") ?? [])];
+    expect(links.map((a) => a.textContent)).toEqual(["EBIT·FY2025derived", "Total assets·FY2025"]);
+    expect(links[1].getAttribute("href")).toBe("https://www.sec.gov/Archives/edgar/data/16732/000001687526000009/");
+  });
+
+  it("cites the Tiingo close and the Bank of Canada rate on X4, not as links", () => {
+    const t = renderLens(ALTMAN_SOURCED);
+    const cell = sources(t, "x4_market_value_equity");
+    const market = [...(cell?.querySelectorAll<HTMLElement>("[data-market-source]") ?? [])];
+    expect(market.map((m) => m.textContent)).toEqual(["Tiingo close·2025-12-31", "Bank of Canada rate·2025-12-31"]);
+    expect(market.map((m) => m.closest("a"))).toEqual([null, null]);
+    expect(market[0].getAttribute("title")).toBe(
+      "Fiscal-year-end closing price: 73.63 USD (Tiingo close, 2025-12-31). Market data, not an SEC filing.",
+    );
+    expect(market[1].getAttribute("title")).toBe(
+      "Exchange rate used to convert that price: 1 USD = 1.3706 CAD (Bank of Canada rate, 2025-12-31). Market data, not an SEC filing.",
+    );
+    expect(cell?.querySelectorAll("a")).toHaveLength(2); // shares, liabilities
+  });
+
+  it("shows a dash for a component with no sources", () => {
+    expect(sources(renderLens(ALTMAN_SOURCED), "x5_sales")?.textContent).toBe("Sources—");
+  });
+
+  it("an API older than Ops 17 (no market_sources) keeps Ops 14's four columns", () => {
+    const t = renderLens(ALTMAN);
+    expect(headings(t)).toEqual(["Component", "Input ratio", "× Weight", "= Adds"]);
+    expect(t.container.querySelector('[data-cell="sources"]')).toBeNull();
+    expect(t.container.querySelectorAll("tbody tr td")).toHaveLength(8); // 2 rows x 4 cells
+  });
+
+  it("keeps the constant and score rows the same width as the rest", () => {
+    const t = renderLens({ ...BENEISH, signals: [{ ...BENEISH.signals[0], market_sources: [] }] });
+    const width = (tr: Element | null) =>
+      [...(tr?.querySelectorAll("td") ?? [])].reduce((n, td) => n + Number(td.getAttribute("colspan") ?? 1), 0);
+    expect(width(t.row("tata"))).toBe(5);
+    expect(width(t.row("constant"))).toBe(5);
+    expect(width(t.container.querySelector("tfoot tr"))).toBe(5);
+  });
+
+  it("labels the Sources cell when rows stack on a phone", () => {
+    const t = renderLens(ALTMAN_SOURCED);
+    const labels = [...t.row("x4_market_value_equity").querySelectorAll<HTMLElement>("td > span.sm\\:hidden")];
+    expect(labels.map((s) => s.textContent)).toEqual(["Input ratio", "× Weight", "= Adds", "Sources"]);
+  });
+});
+
 describe("no raw key is visible", () => {
-  it.each([PIOTROSKI, ALTMAN, BENEISH])("$model", (lens) => {
+  it.each([PIOTROSKI, ALTMAN, BENEISH, ALTMAN_SOURCED])("$model", (lens) => {
     const t = renderLens(lens);
     for (const s of lens.signals) {
       expect(t.text).not.toContain(s.signal_key);
       for (const p of s.provenance) expect(t.text).not.toContain(p.canonical_concept);
+      for (const m of s.market_sources ?? []) expect(t.text).not.toContain(m.source);
     }
   });
 });

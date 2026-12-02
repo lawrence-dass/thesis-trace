@@ -16,12 +16,17 @@
 // differs by model (Altman's weighted term, Beneish's raw index), and printing Beneish's
 // index under "Adds" would be a wrong figure (Codex round 1 of #178, F1).
 //
-// The arithmetic table has no Sources column: neither component scorer records which
-// facts it read (engineering-findings.yaml, component_scores_record_no_input_facts).
+// Sources (Ops 17): both tables cite each signal's filing facts, and a component also
+// its market data (the Tiingo close, and the Bank of Canada rate that converted it). The
+// arithmetic table shows the column only when the API sends `market_sources`, which
+// every API since Ops 17 does, even when empty. Vercel ships on merge, ahead of Render:
+// an older API's page stays exactly the four-column table Ops 14 drew, rather than a
+// Sources column of dashes the API never had the data to fill.
 import conceptLabels from "../lib/conceptLabels.json";
 import signalLabels from "../lib/signalLabels.json";
 import { Badge, signalVariant } from "./ui/Badge";
 import { CitationChip } from "./ui/CitationChip";
+import { MarketSourceChip, type MarketSourceData } from "./ui/MarketSourceChip";
 import { Term } from "./ui/Term";
 import { TERM_DEFINITIONS, type TermId } from "./ui/termDefinitions";
 
@@ -37,6 +42,8 @@ export type BreakdownSignal = {
   status: string;
   value: number | null;
   provenance: BreakdownProvenance[];
+  /** Absent only from an API older than Ops 17 (see the header comment). */
+  market_sources?: MarketSourceData[];
   input_display?: string | null;
   weight_display?: string | null;
   contribution_display?: string | null;
@@ -85,6 +92,37 @@ const TD = "block px-0 py-0.5 sm:table-cell sm:px-2 sm:py-2 sm:align-middle";
 const TD_NUM = `${TD} font-mono tabular-nums text-[var(--color-ink-muted)] sm:text-right`;
 const FOOT = "block border-t border-[var(--color-border-strong)] pt-2 sm:table-row";
 
+/** A signal's sources: filing chips (linked to EDGAR), then market-data chips. */
+function SourcesCell({ signal, cik }: { signal: BreakdownSignal; cik?: string }) {
+  const filings = cik ? signal.provenance : [];
+  const market = signal.market_sources ?? [];
+  return (
+    <td className={TD} data-cell="sources">
+      <StackLabel>Sources</StackLabel>
+      {filings.length + market.length > 0 ? (
+        <span className="flex flex-wrap gap-1">
+          {filings.map((p, i) => (
+            <CitationChip
+              key={`f${i}`}
+              cik={cik as string}
+              accessionNumber={p.accession_number}
+              canonicalConcept={p.canonical_concept}
+              label={CONCEPT_LABEL[p.canonical_concept]}
+              fiscalYear={p.fiscal_year}
+              derivation={p.derivation ?? null}
+            />
+          ))}
+          {market.map((m, i) => (
+            <MarketSourceChip key={`m${i}`} source={m} />
+          ))}
+        </span>
+      ) : (
+        <span className="text-[var(--color-ink-faint)]">{DASH}</span>
+      )}
+    </td>
+  );
+}
+
 function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
   const met = lens.signals.filter((s) => s.status === "pass").length;
   return (
@@ -112,26 +150,7 @@ function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
                 </span>
               ) : null}
             </td>
-            <td className={TD} data-cell="sources">
-              <StackLabel>Sources</StackLabel>
-              {cik && s.provenance.length > 0 ? (
-                <span className="flex flex-wrap gap-1">
-                  {s.provenance.map((p, i) => (
-                    <CitationChip
-                      key={i}
-                      cik={cik}
-                      accessionNumber={p.accession_number}
-                      canonicalConcept={p.canonical_concept}
-                      label={CONCEPT_LABEL[p.canonical_concept]}
-                      fiscalYear={p.fiscal_year}
-                      derivation={p.derivation ?? null}
-                    />
-                  ))}
-                </span>
-              ) : (
-                <span className="text-[var(--color-ink-faint)]">{DASH}</span>
-              )}
-            </td>
+            <SourcesCell signal={s} cik={cik} />
           </tr>
         ))}
       </tbody>
@@ -148,8 +167,10 @@ function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
   );
 }
 
-function ArithmeticTable({ lens }: { lens: BreakdownLens }) {
+function ArithmeticTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
   const inputHeading = INPUT_HEADING[lens.model] ?? "Input";
+  // The field's PRESENCE, not its contents: see the header comment.
+  const withSources = lens.signals.some((s) => s.market_sources !== undefined);
   // Computed, but its breakdown was never stored (see the header comment).
   const unbroken = lens.signals.some((s) => s.status !== "insufficient_data" && s.contribution_display == null);
   return (
@@ -161,6 +182,7 @@ function ArithmeticTable({ lens }: { lens: BreakdownLens }) {
           <th className={TH_NUM}>{inputHeading}</th>
           <th className={TH_NUM}>× Weight</th>
           <th className={TH_NUM}>= Adds</th>
+          {withSources ? <th className={TH}>Sources</th> : null}
         </tr>
       </thead>
       <tbody className="block sm:table-row-group">
@@ -184,6 +206,7 @@ function ArithmeticTable({ lens }: { lens: BreakdownLens }) {
                 <StackLabel>= Adds</StackLabel>
                 {s.contribution_display ?? DASH}
               </td>
+              {withSources ? <SourcesCell signal={s} cik={cik} /> : null}
             </tr>
           );
         })}
@@ -196,6 +219,7 @@ function ArithmeticTable({ lens }: { lens: BreakdownLens }) {
               <StackLabel>= Adds</StackLabel>
               {lens.constant_display}
             </td>
+            {withSources ? <td className={`${TD} hidden sm:table-cell`} /> : null}
           </tr>
         ) : null}
       </tbody>
@@ -206,6 +230,7 @@ function ArithmeticTable({ lens }: { lens: BreakdownLens }) {
           <td className={`${TD_NUM} font-semibold text-[var(--color-ink)]`} data-footer>
             {lens.aggregate_value === null ? "Insufficient data" : (lens.display_value ?? DASH)}
           </td>
+          {withSources ? <td className={`${TD} hidden sm:table-cell`} /> : null}
         </tr>
       </tfoot>
     </table>
@@ -219,5 +244,5 @@ function ArithmeticTable({ lens }: { lens: BreakdownLens }) {
 }
 
 export function SignalBreakdown({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
-  return lens.signal_kind === "condition" ? <ConditionTable lens={lens} cik={cik} /> : <ArithmeticTable lens={lens} />;
+  return lens.signal_kind === "condition" ? <ConditionTable lens={lens} cik={cik} /> : <ArithmeticTable lens={lens} cik={cik} />;
 }

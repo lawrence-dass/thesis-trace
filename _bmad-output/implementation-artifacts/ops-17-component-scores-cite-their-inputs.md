@@ -85,7 +85,13 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
       caught `Decimal(float)` printing 1.43890000000000006785... for an identity-map row.
       Live: `scripts/check_market_sources.py` on dev — 5192 signals, 190 price links,
       40 with FX, all served exactly as stored. Suite 821 passed.
-- [ ] AC 5-6: `SignalBreakdown.tsx` Sources column, `MarketSourceChip`; render tests.
+- [x] AC 5-6: `SignalBreakdown.tsx` Sources column (shared `SourcesCell`, also used by the
+      condition table), `ui/MarketSourceChip.tsx`; 7 render tests (30 in the file, 267 web).
+      The column is keyed on the field's PRESENCE, so an Ops 14-era API keeps the exact
+      four-column table. Chip text is "Bank of Canada rate · {date}", not "USD/CAD": the
+      pair is not an API field and the page doesn't parse display strings; the value
+      ("1 USD = 1.3706 CAD") is in the tooltip. Mutations M1-M8 all caught (PR body).
+      tsc and eslint clean.
 - [ ] AC 7: `scripts/check_rescore_unchanged.py` snapshot → `make rescore` → compare.
 - [ ] Record the deferred finding: Piotroski `roa_increasing` / `accruals` omit the
       total_assets facts they divide by (out of this story's ACs; rule 3).
