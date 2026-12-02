@@ -169,6 +169,9 @@ async def test_overview_query_count_does_not_grow_with_history(db_session) -> No
 #                                     existence check, each O(1) per issuer
 #                                     (constant regardless of fiscal-year
 #                                     count), never per-year.
+#   2026-12-01   10 /  10, slope  0   Ops 17: +1 fixed cost, every run's market
+#                                     sources (close + FX) in one IN query,
+#                                     batched like the provenance load.
 #
 # PER_YEAR_QUERIES IS NOW ZERO, and that is the whole point. It was 16 — sixteen
 # round trips per fiscal year, forever, so OTEX's twenty years of history cost 486
@@ -178,6 +181,6 @@ async def test_overview_query_count_does_not_grow_with_history(db_session) -> No
 #
 # If this ever goes above zero again, the overview has become an N+1 again. That is
 # the failure this file now exists to catch; the totals below are secondary.
-SHORT_HISTORY_QUERIES = 9
-LONG_HISTORY_QUERIES = 9
+SHORT_HISTORY_QUERIES = 10
+LONG_HISTORY_QUERIES = 10
 PER_YEAR_QUERIES = 0

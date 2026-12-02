@@ -79,7 +79,12 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
       index makes (a wrapping `g`), not declared, so citation and arithmetic can't drift.
 - [x] AC 3: `scoring/runner.py` writes them via `_link_fact_inputs`, now shared by all four
       scorers; runner tests (`tests/test_component_inputs.py`, 7 tests). Suite 818 passed.
-- [ ] AC 4: `MarketSource` schema + batched loader in `api/repository.py`; repository test.
+- [x] AC 4: `MarketSource` schema + `_market_sources_for_runs` (one IN query; overview
+      9 → 10 queries, slope still 0, `test_overview_query_count` updated with the reason);
+      `tests/test_market_sources.py` (3). `_plain_decimal` goes through `str()`: the test
+      caught `Decimal(float)` printing 1.43890000000000006785... for an identity-map row.
+      Live: `scripts/check_market_sources.py` on dev — 5192 signals, 190 price links,
+      40 with FX, all served exactly as stored. Suite 821 passed.
 - [ ] AC 5-6: `SignalBreakdown.tsx` Sources column, `MarketSourceChip`; render tests.
 - [ ] AC 7: `scripts/check_rescore_unchanged.py` snapshot → `make rescore` → compare.
 - [ ] Record the deferred finding: Piotroski `roa_increasing` / `accruals` omit the

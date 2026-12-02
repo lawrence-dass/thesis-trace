@@ -18,6 +18,7 @@ from app.models import (
     CanonicalFact,
     DataQualityIssue,
     Filing,
+    FxRate,
     IssueStatus,
     Issuer,
     MarketPrice,
@@ -38,6 +39,7 @@ from api.schemas import (
     FundamentalsFigureOut,
     FundamentalsOut,
     LensScoreOut,
+    MarketSource,
     MaturityBucketOut,
     MaturityProfileOut,
     NearTermDebtShareOut,
@@ -254,6 +256,59 @@ async def _provenance_for_runs(
     return grouped
 
 
+def _plain_decimal(d: Decimal) -> str:
+    """A stored NUMERIC as written, trailing zeros dropped, at least two places:
+    106.200000 -> "106.20", 1.35320000 -> "1.3532". No rounding: the chip shows the
+    figure the scorer multiplied, not a re-formatted approximation of it.
+
+    Through str(): an object still in the session's identity map can hold the float
+    it was created with, and Decimal(1.4389) is 1.43890000000000006785..."""
+    whole, _, frac = format(Decimal(str(d)).normalize(), "f").partition(".")
+    return f"{whole}.{frac.ljust(2, '0')}"
+
+
+async def _market_sources_for_runs(
+    session: AsyncSession, run_ids: list
+) -> dict[tuple, list[MarketSource]]:
+    """Every component's non-filing inputs (the FYE close, and the FX rate that
+    converted it), for every run, in ONE query (Ops 17). The runner has stored this
+    link since Altman shipped; the provenance query joins canonical facts, so it
+    never surfaced. Price first, then its FX rate, matching the arithmetic order."""
+    if not run_ids:
+        return {}
+    rows = (
+        await session.execute(
+            select(ScoreInput.score_run_id, ScoreInput.signal_key, MarketPrice, FxRate)
+            .join(MarketPrice, MarketPrice.id == ScoreInput.market_price_id)
+            .outerjoin(FxRate, FxRate.id == ScoreInput.fx_rate_id)
+            .where(ScoreInput.score_run_id.in_(run_ids))
+            .order_by(ScoreInput.score_run_id, ScoreInput.signal_key, MarketPrice.price_date.desc())
+        )
+    ).all()
+    grouped: dict[tuple, list[MarketSource]] = {}
+    for run_id, signal_key, price, fx in rows:
+        out = grouped.setdefault((run_id, signal_key), [])
+        out.append(
+            MarketSource(
+                kind="market_price",
+                source=price.source,
+                date=price.price_date.isoformat(),
+                value_display=f"{_plain_decimal(price.close_price)} USD",
+            )
+        )
+        if fx is not None:
+            base, quote = fx.currency_pair[:3], fx.currency_pair[3:]
+            out.append(
+                MarketSource(
+                    kind="fx_rate",
+                    source=fx.source,
+                    date=fx.rate_date.isoformat(),
+                    value_display=f"1 {base} = {_plain_decimal(fx.rate)} {quote}",
+                )
+            )
+    return grouped
+
+
 async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOverviewOut | None:
     issuer = await get_issuer_by_ticker(session, ticker)
     if issuer is None:
@@ -275,6 +330,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
     run_ids = [run.id for run in runs]
     results_by_run = await _results_for_runs(session, run_ids)
     provenance_by_signal = await _provenance_for_runs(session, run_ids)
+    market_by_signal = await _market_sources_for_runs(session, run_ids)
 
     scores: list[LensScoreOut] = []
     for run in runs:
@@ -286,6 +342,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                 value=float(r.value) if r.value is not None else None,
                 band_label=r.band_label,
                 provenance=provenance_by_signal.get((run.id, r.signal_key), []),
+                market_sources=market_by_signal.get((run.id, r.signal_key), []),
                 **component_arithmetic(run.formula_version, r),
             )
             for r in results
