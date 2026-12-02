@@ -1,6 +1,6 @@
 # Ops 17: Altman and Beneish components cite their inputs
 
-Status: review
+Status: done
 Date: 2026-12-01
 Records: `component_scores_record_no_input_facts` (engineering-findings.yaml) — resolves it.
 Scope: scoring input links, one API field, the arithmetic table's Sources column. No score,
@@ -146,7 +146,21 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
 - [x] Close `component_scores_record_no_input_facts` with the evidence.
 - [x] Codex review: unused market links filtered from the served sources; provenance
       identity and AC 11 boundary tests added. See the review notes below.
-- [ ] After merge, AC 10 (production work; not part of this review).
+- [x] After merge, AC 10 (2026-12-02, each step confirmed before the next):
+      - Render was still on b3d6003 (#180); a manual "Deploy latest commit" put cdb5aca
+        (#182) live, confirmed by Lawrence. The AC's "auto" was wrong.
+      - The local checkout was one commit behind. `make prod-rescore` runs LOCAL code, so
+        it was synced to cdb5aca first; the old scorers would have linked no facts.
+      - `make prod-check`: schema up to date. `make prod-rescore YES=1` (explicit yes):
+        792 runs, 13 issuers, exit 0.
+      - One read-only GET of CP's production overview: FY2025 X4 cites Tiingo 2025-12-31
+        (73.63 USD) and Bank of Canada 2025-12-31 (1 USD = 1.3706 CAD). Beneish: 93 of 93
+        computed components cite facts. Altman: 80 of 82; the two without are FY2009 X1
+        and X2 (`live_score_runs_the_pipeline_no_longer_produces`).
+      - Not done: no before/after score comparison on production (AC 7 ran on dev), no
+        browser render of the production page, no filer but CP.
+- [x] Second Codex review's tests (9886a92) were committed 11 minutes after #182 merged,
+      so they reached `main` in the follow-up PR, not in #182.
 
 ## Codex review (2026-12-02)
 
