@@ -1,6 +1,6 @@
 # Ops 16: A backend deploy can't run ahead of its schema
 
-Status: in-progress
+Status: done
 Date: 2026-12-01
 Records: `deploy_order_not_enforced` (engineering-findings.yaml, new).
 Scope: deploy tooling only. No product code, no figure.
@@ -60,5 +60,23 @@ makes it and the deploy order permanent.
 - [x] AC 6: 12 tests in `test_prod_db.py`; 10/10 mutations caught (PR body).
 - [x] AC 7: project-context.md + `deploy_order_not_enforced` (+ CURATED_SECTIONS).
 - [x] Pre-review checks: `make test` 811 passed, `make lint` 0, ruff on the script 0.
-- [ ] AC 8: guided dashboard change (Start Command, auto-deploy) and the pipeline secret,
+- [x] AC 8: guided dashboard change (Start Command, auto-deploy) and the pipeline secret,
       verified.
+      - Pipeline secret: `make prod-github-secret YES=1`, exit 0; GitHub lists DATABASE_URL
+        updated 2026-12-02 00:02:47Z. First real use: the 10:23 UTC run.
+      - Render Root Directory is `backend`; Auto-Deploy was already "On Commit".
+      - The first deploy with the new Start Command FAILED (`Path doesn't exist:
+        db/migrations`): "Save, rebuild, and deploy" rebuilt the already-deployed commit,
+        which still had the cwd-relative alembic.ini. Render kept the previous version
+        serving (overview and /health 200 throughout). "Deploy latest commit" (b3d6003) went
+        Live; `make prod-check`: e7b2c4a91f05 = repo head, up to date; AAPL overview 200,
+        scores unchanged. **Lesson: after changing a start command, deploy the latest commit,
+        not a rebuild.**
+
+## Follow-up (2026-12-02): `uv run --no-dev`
+
+The successful deploy's log showed `uv run` downloading ruff and pygments at START: the build
+syncs with `--no-dev`, but a bare `uv run` re-syncs the default groups, so every start, and
+every wake from free-tier sleep, installed dev tools. Both halves of the start command now pass
+`--no-dev`; `test_render_migrates_before_it_serves` pins the new command. The dashboard's
+Start Command must be updated to match after merge.
