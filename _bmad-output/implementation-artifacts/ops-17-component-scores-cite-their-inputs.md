@@ -193,3 +193,44 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
   denomination and the pipeline's six-letter base+quote FX pairs. These match their
   producing paths. Piotroski under-citation and the pre-existing maturity-table phone
   overflow remain the recorded deferred work. Production AC 10 remains pending.
+
+## Codex second review (2026-12-02)
+
+- **Scope:** reviewed the first review's market-source eligibility fix, downstream
+  provenance consumers, and the new tests' expected values. No new production-code
+  defect was confirmed; the first review's settled scoring and AC 11 decisions remain
+  unchanged.
+- **Market-source controls added:** financial-sector exclusion writes an
+  `insufficient_data` X4 result and an `excluded_out_of_scope` run. Tests now retain a
+  stored market link while independently checking the API query and sweep against
+  literal expectations for `pass`, `fail`, `insufficient_data`, and an absent X4
+  result. Both computed statuses retain their source; the latter two cases do not.
+  Restricting either query to `pass` fails the `[fail]` test. Allowing a missing result
+  through either query fails the `[no_result]` test (each mutation run independently
+  with `make test-one T=tests/test_market_sources.py::test_market_api_and_sweep_require_a_computed_result`,
+  exit 2). All mutations were restored.
+- **Explanation controls added:** Altman and Beneish gain distinct accession citations
+  without changing their literal explanation text. Raw values, arithmetic display
+  strings, and market display values cannot enter that text. A planted market-value
+  leak fails both model cases in
+  `test_new_component_provenance_adds_citations_without_adding_explanation_figures`
+  (exit 2); restored. The HTTP test also checks the new component citations while
+  keeping an armed LLM spy: even `polish=true` never calls it.
+- **Other consumers verified:** compare reads verdicts, not input-link counts; a render
+  control pins its four model rows and displayed verdicts despite different source
+  counts. `sectionFreshness` uses fact period ends, ignoring market observation dates
+  and duplicate citation periods; a literal control now covers component sources.
+  Golden scoring assertions read run/result values, not provenance counts. The other
+  market-input readers filter by the market/FX foreign keys, so new fact links do not
+  change their inputs.
+- **Literal-expectation audit:** the component-input, diff-engine, and market-source
+  tests compare independently specified facts, events, or display strings. Set
+  comparisons are backed by counts where duplicates matter; none of their assertions
+  depends on a loop over an unchecked empty result.
+- **Comment corrected:** the market-source test header claimed a resolved stored
+  price was necessarily used. The code is correct: a resolved link can survive an
+  excluded or insufficient X4. Only the header changed, not that storage policy.
+- **Deliberately unchanged:** production logic, the first review's settled areas,
+  deferred Piotroski under-citation, and the phone-layout finding. This review adds no
+  layout change. The story remains `review`; production AC 10 remains pending. No dev
+  or production rows were changed; database mutations used the guarded test database.

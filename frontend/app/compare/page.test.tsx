@@ -1,11 +1,12 @@
 /** @vitest-environment jsdom */
 
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VerdictItem } from "../components/VerdictGlyph";
-import { cellKey, VerdictCell } from "./page";
+import ComparePage, { cellKey, VerdictCell } from "./page";
+import * as api from "../lib/api";
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
 function verdict(overrides: Partial<VerdictItem> = {}): VerdictItem {
   return {
@@ -86,4 +87,23 @@ describe("VerdictCell", () => {
 
     expect(screen.getByText("Reason unavailable for this stored run.")).toBeTruthy();
   });
+});
+
+it("the comparison ignores component provenance and market values in full overviews", async () => {
+  const v = verdict({ model: "altman", aggregate_value: 4.216667, display_value: "4.22", band_label: null });
+  const sourcedScore = {
+    model: "altman", fiscal_year: 2025,
+    signals: [{ signal_key: "x4_market_value_equity", provenance: [
+      { accession_number: "0000000000-25-000001", canonical_concept: "shares_outstanding", fiscal_year: 2025 },
+    ], market_sources: [{ kind: "market_price", source: "tiingo", date: "2025-12-31", value_display: "9876543.21 USD" }] }],
+  };
+  vi.spyOn(api, "apiGet")
+    .mockResolvedValueOnce({ state: "ok", ticker: "CP", verdict: [v], scores: [sourcedScore] })
+    .mockResolvedValueOnce({ state: "ok", ticker: "SHOP", verdict: [v], scores: [sourcedScore, sourcedScore] });
+  const { container } = render(await ComparePage({ searchParams: Promise.resolve({ tickers: "CP,SHOP" }) }));
+  expect([...container.querySelectorAll("thead th")].map(e => e.textContent)).toEqual(["Lens", "CP", "SHOP"]);
+  expect(screen.getAllByText("4.22")).toHaveLength(2);
+  expect(container.querySelectorAll("tbody tr")).toHaveLength(4);
+  expect(container.textContent).not.toContain("9876543.21");
+  expect(container.textContent).not.toContain("shares_outstanding");
 });

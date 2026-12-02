@@ -13,6 +13,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from api.deps import get_session
+from api.schemas import LensScoreOut, SignalOut
 from app.config import Settings
 from app.main import app
 from app.models import Base
@@ -20,6 +21,7 @@ from canonicalization.canonicalize import canonicalize_issuer
 from canonicalization.mappings import seed_concept_mappings
 from explanation.llm import polish, rewrite_enabled
 from explanation.score_format import band_edges, format_score
+from explanation.template import _lens_sentences
 from ingestion.company_facts import parse_company_facts
 from raw_store.market_prices import upsert_fye_close
 from raw_store.repository import persist_company_facts
@@ -166,6 +168,12 @@ async def test_explanation_read_never_calls_the_llm(seeded_app, monkeypatch: pyt
     assert calls == []
     assert body["llm_rewrite"] is False
     assert body["explanations"] == plain["explanations"]  # deterministic text, unchanged
+    components = [e for e in body["explanations"] if e["model"] in ("altman", "beneish")]
+    assert len(components) == 2
+    for explanation in components:
+        assert explanation["citations"]
+        assert len(explanation["citations"]) == len(set(explanation["citations"]))
+        assert "106.20 USD" not in explanation["text"]
 
 
 async def test_llm_rewrite_disabled_returns_text_unchanged(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -185,3 +193,36 @@ async def test_llm_rewrite_disabled_returns_text_unchanged(monkeypatch: pytest.M
     assert rewrite_enabled() is False
     original = "Piotroski F-Score for FY2024 is 7 — classified Strong."
     assert await polish(original) == original
+
+
+@pytest.mark.parametrize(("model", "key", "aggregate", "display", "band", "expected"), [
+    ("altman", "x3_ebit", 4.216667, "4.22", "Safe",
+     "Altman Z-Score for FY2024 is 4.22 — classified Safe. Components computed: EBIT."),
+    ("beneish", "tata", -2.635965, "-2.64", "No manipulation flag",
+     "Beneish M-Score for FY2024 is -2.64 — classified No manipulation flag. Components computed: Total Accruals."),
+])
+def test_new_component_provenance_adds_citations_without_adding_explanation_figures(
+    model, key, aggregate, display, band, expected,
+) -> None:
+    signal = SignalOut(
+        signal_key=key, status="pass", value=1234567.123456, band_label=None,
+        input_display="2345678.1234", weight_display="3456789.1", contribution_display="4567890.1234",
+        provenance=[], market_sources=[{
+            "kind": "market_price", "source": "tiingo", "date": "2024-12-31",
+            "value_display": "9876543.21 USD",
+        }],
+    )
+    lens = LensScoreOut(model=model, category="quality_health", fiscal_year=2024,
+                       formula_version=f"{model}_v1", aggregate_value=aggregate,
+                       display_value=display, band_label=band, applicability="computed", signals=[signal])
+    assert _lens_sentences(lens) == (expected, [])
+    cited = SignalOut(**{**signal.model_dump(), "provenance": [
+        {"accession_number": "0000000000-25-000001", "canonical_concept": "net_income",
+         "fiscal_year": 2024, "period_end": "2024-12-31"},
+        {"accession_number": "0000000000-25-000001", "canonical_concept": "total_assets",
+         "fiscal_year": 2024, "period_end": "2024-12-31"},
+        {"accession_number": "0000000000-25-000002", "canonical_concept": "cash_from_operations",
+         "fiscal_year": 2024, "period_end": "2024-12-31"},
+    ]})
+    lens.signals = [cited]
+    assert _lens_sentences(lens) == (expected, ["0000000000-25-000001", "0000000000-25-000002"])
