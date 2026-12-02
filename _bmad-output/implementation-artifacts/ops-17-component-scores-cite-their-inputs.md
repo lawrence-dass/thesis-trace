@@ -74,9 +74,11 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
 
 ## Tasks
 
-- [ ] AC 1: `scoring/altman.py` records inputs; unit tests.
-- [ ] AC 2: `scoring/beneish.py` records inputs; unit tests.
-- [ ] AC 3: `scoring/runner.py` writes them; runner test.
+- [x] AC 1: `scoring/altman.py` records inputs; unit tests.
+- [x] AC 2: `scoring/beneish.py` records inputs; unit tests. Recorded from the reads each
+      index makes (a wrapping `g`), not declared, so citation and arithmetic can't drift.
+- [x] AC 3: `scoring/runner.py` writes them via `_link_fact_inputs`, now shared by all four
+      scorers; runner tests (`tests/test_component_inputs.py`, 7 tests). Suite 818 passed.
 - [ ] AC 4: `MarketSource` schema + batched loader in `api/repository.py`; repository test.
 - [ ] AC 5-6: `SignalBreakdown.tsx` Sources column, `MarketSourceChip`; render tests.
 - [ ] AC 7: `scripts/check_rescore_unchanged.py` snapshot → `make rescore` → compare.
