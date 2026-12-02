@@ -6506,9 +6506,14 @@ fundamentals_and_maturity_chips_show_raw_concepts:
     "raised by {raised_by}", a pipeline stage (canonicalization | validation | ingestion,
     models.py:617). No dev filer has a data-quality change, so that row is unrendered and
     no render test draws it.
+  also_seen: >
+    2026-12-02, Ops 17's phone check (CP, 386px viewport): the maturity table (its "Year 5"
+    and "After year 5" columns, and these chips) is wider than the viewport, so the whole
+    page scrolls sideways by 125px. Measured: hiding every score breakdown leaves the 125px;
+    the tab bar is not the cause. Pre-dates Ops 17.
   next: >
     A small story: label both chips, with a render test that no raw concept is visible on
-    either card. Decide with it whether the caveat's identifiers and the raised_by stage get
+    either card; and let the maturity table scroll inside its card on a phone. Decide with it whether the caveat's identifiers and the raised_by stage get
     words too, or a recorded decision to keep them.
 
 component_scores_record_no_input_facts:

@@ -105,6 +105,23 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
       links per computed run). Out of this story's ACs; no wrong figure (rule 3).
 - [ ] Pre-review checks (CLAUDE.md rule 5): full suite after the last edit, behaviour grep,
       literals, mutations of the AC 1-5 lines, results in the PR body.
-- [ ] AC 9: browser render.
+- [x] AC 9: browser render (dev, worktree API :8001 + web :3001, Chrome), no console errors.
+      - CP FY2025 Altman: Sources column; each component's facts; X4 adds dashed
+        "Tiingo close · 2025-12-31" and "Bank of Canada rate · 2025-12-31".
+      - **Found and fixed:** the new column narrowed Component, so "Market Value of Equity"
+        wrapped and its Term button centred the lines. Names are one line from `sm` up
+        (`sm:whitespace-nowrap`); re-rendered: 21px tall, table 1198px in a 1238px card.
+        A render test pins the class (jsdom has no layout; the screenshot is the check).
+      - BCE FY2025 Beneish (IFRS): every index cites t and t-1 with readable labels; SGAI
+        "—" (by-nature filer, no SG&A, correct). No raw key in the table.
+      - AAPL: X4 cites Tiingo only, no FX chip.
+      - SHOP FY2023: Beneish cites the FY2024 10-K (…-25-000012), where its FY2023 facts
+        live; its Altman run is legacy (dashes, as designed).
+      - Phone (386px same-origin iframe; Chrome would not size the window below 1280): rows
+        stack, labels Input ratio / × Weight / = Adds / Sources, no chip past the edge.
+        The page scrolls sideways 125px, measured as the maturity table, not the
+        breakdown (unchanged with every breakdown hidden): noted on
+        `fundamentals_and_maturity_chips_show_raw_concepts`, pre-dates this story.
+      - After the fix: 268 web tests, tsc and eslint clean.
 - [ ] Close `component_scores_record_no_input_facts` with the evidence.
 - [ ] Codex handoff prompt; after merge, AC 10.

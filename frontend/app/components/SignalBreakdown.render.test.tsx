@@ -335,6 +335,12 @@ describe("arithmetic table sources (Ops 17)", () => {
     expect(width(t.container.querySelector("tfoot tr"))).toBe(5);
   });
 
+  it("keeps a component's name on one line beside the Sources column (browser check)", () => {
+    // jsdom has no layout: this pins the class; the screenshot in the PR is the check.
+    const name = renderLens(ALTMAN_SOURCED).row("x4_market_value_equity").querySelector('[data-cell="component"]');
+    expect(name?.className.split(" ")).toContain("sm:whitespace-nowrap");
+  });
+
   it("labels the Sources cell when rows stack on a phone", () => {
     const t = renderLens(ALTMAN_SOURCED);
     const labels = [...t.row("x4_market_value_equity").querySelectorAll<HTMLElement>("td > span.sm\\:hidden")];

@@ -190,7 +190,9 @@ function ArithmeticTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
           const missing = s.status === "insufficient_data";
           return (
             <tr key={s.signal_key} className={ROW} data-signal={s.signal_key}>
-              <td className={`${TD} font-medium text-[var(--color-ink)]`}>
+              {/* One line from sm up: with the Sources column (Ops 17) a long name like
+                  "Market Value of Equity" wrapped, and its Term button centred the lines. */}
+              <td className={`${TD} font-medium text-[var(--color-ink)] sm:whitespace-nowrap`} data-cell="component">
                 <SignalName signalKey={s.signal_key} />
                 {missing ? <span className="sr-only"> (insufficient data)</span> : null}
               </td>
