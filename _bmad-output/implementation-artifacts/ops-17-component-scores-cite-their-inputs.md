@@ -100,8 +100,9 @@ Ops 14 therefore shipped the arithmetic table without a Sources column.
       5192 signals, no field changed. Fact links: altman 0 → 2043, beneish 0 → 5715,
       piotroski 3154 → 3154, sloan 776 → 776 (the shared `_link_fact_inputs` writes what
       the two old loops did). AC 4's sweep re-run after: 190 price links, 40 FX, OK.
-- [ ] Record the deferred finding: Piotroski `roa_increasing` / `accruals` omit the
-      total_assets facts they divide by (out of this story's ACs; rule 3).
+- [x] Record the deferred finding: `piotroski_signals_under_cite_their_inputs`. Counted
+      per signal before writing it: 6 of 9 signals, not the 2 first noticed (11 missing
+      links per computed run). Out of this story's ACs; no wrong figure (rule 3).
 - [ ] Pre-review checks (CLAUDE.md rule 5): full suite after the last edit, behaviour grep,
       literals, mutations of the AC 1-5 lines, results in the PR body.
 - [ ] AC 9: browser render.

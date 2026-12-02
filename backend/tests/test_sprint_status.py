@@ -153,6 +153,7 @@ CURATED_SECTIONS = (
     "what_changed_shows_raw_signal_keys",
     "fundamentals_and_maturity_chips_show_raw_concepts",
     "deploy_order_not_enforced",
+    "piotroski_signals_under_cite_their_inputs",
 )
 
 pytestmark = pytest.mark.skipif(

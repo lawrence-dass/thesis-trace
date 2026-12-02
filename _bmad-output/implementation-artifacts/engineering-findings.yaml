@@ -6749,3 +6749,27 @@ deploy_order_not_enforced:
     score_results), so a schema-behind deploy fails its health check instead of looking
     live; (b) a Piotroski/Sloan layout when signal_kind is missing (an API older than the
     page): keep the Met / Not met table rather than the all-dash formula table.
+
+piotroski_signals_under_cite_their_inputs:
+  status: open
+  found: 2026-12-02
+  source: Ops 17, while making Altman and Beneish cite their inputs
+  where: scoring/piotroski.py (each _bool_signal's hand-written inputs tuple)
+  what: >
+    6 of Piotroski's 9 signals cite fewer facts than they read, so their Sources chips
+    under-state what the condition used (AD-19). Counted per signal, not from the first
+    example: roa_increasing omits total_assets t and t-1; accruals omits total_assets t;
+    leverage_decreasing omits total_assets t and t-1; current_ratio_increasing omits
+    current_assets and current_liabilities t-1; gross_margin_increasing omits gross_profit
+    and revenue t-1; asset_turnover_increasing omits revenue and total_assets t-1. 11
+    missing links per fully computed run. roa_positive, cfo_positive and
+    shares_not_diluted are complete; Sloan is complete. No figure is wrong: the arithmetic
+    reads every fact, only the citation list is short.
+  why_deferred: >
+    Not in Ops 17's ACs, and no wrong figure is visible (CLAUDE.md story rule 3).
+  next: >
+    A small story: record Piotroski's inputs from the reads each signal makes (Ops 17's
+    Beneish pattern, a wrapping getter) rather than hand-written tuples, so the list cannot
+    drift again; literal tests per signal; `make rescore` with
+    scripts/check_rescore_unchanged.py (expect piotroski links 3154 -> about 3154 + 11 per
+    computed run, no score change).
