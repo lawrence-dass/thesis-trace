@@ -1,49 +1,47 @@
-# Handover — 2026-12-01 13:38 | Claude Code (Opus 5.5)
+# Handover — 2026-12-01 17:26 | Claude Code (Opus 5.5)
 
 ## Mode
-Task complete (pending Codex round 2)
+Task complete
 
 ## Focus
-- **Task**: Ops 14, breakdown rows show the arithmetic (closes breakdown_rows_show_internal_keys)
-- **Branch**: claude/ops-14-breakdown-tables-2026-12-01 (worktree .worktrees/ops-14), PR #178 open
-- **State**: complete-pending-review
-- **Progress**: Ops 13 merged (#177). Ops 14 round-1 fixes pushed (e02a314); Codex round 2 prompt handed to Lawrence
+- **Task**: Ops 16 (deploy can't run ahead of its schema) + follow-up; Ops 14 round 2, Ops 15 also shipped
+- **Branch**: main @ c8b4058 (all merged: #178 #179 #180 #181); no open PR
+- **State**: complete; production healthy and verified
+- **Progress**: Ops 13-16 merged, deployed, migrated, rescored
 
 ## Resume Point
-Wait for Lawrence to paste Codex's round-2 reply on PR #178. Triage per CLAUDE.md Story
-workflow rule 5: fix blocking findings with proof (another round follows); fix should-fix
-and nit on the branch, re-run all suites and the mutation set, and hand over for merge.
-The mutation harness was a scratchpad script (lost between sessions). Rebuild it from the
-C1-C8 and F1-F18 table in PR #178's body if needed.
+1. After 10:23 UTC 2026-12-02, check the nightly pipeline's run (`gh run list --workflow pipeline.yml -L 1`): the first use of its DATABASE_URL secret, reset tonight via `make prod-github-secret YES=1`. If it failed to log in, re-run that target.
+2. Then start story `component_scores_record_no_input_facts` (engineering-findings.yaml): Altman/Beneish scorers record their input facts, rescore, restore Ops 14's Sources column. Open decision for Lawrence: how to cite Altman's market price (Tiingo, not a filing).
 
 ## Uncommitted Files
-None. The main checkout still has an untracked .claude/settings.local.json.bak-2026-10-08 (not ours).
+- .claude/handoff/CURRENT.md + archive copy (this handover; rides in the next session's first PR)
+- .claude/settings.local.json.bak-2026-10-08 (old, untracked; not ours)
 
 ## What Happened This Session
-- Mockups for the breakdown rows (.mockups/breakdown-rows/, git-ignored). Lawrence chose C (input x weight = contribution).
-- Ops 13 (#177, merged): score_results.input_value/contribution (migration e7b2c4a91f05), `make rescore`, API signal_kind/constant_display/display strings. Two Codex rounds.
-- Ops 14 (#178, open): components/SignalBreakdown.tsx (condition table and arithmetic table), conceptLabels.json, exported LensCard. Codex round 1: 2 blocking, fixed.
-- New findings: live_score_runs_the_pipeline_no_longer_produces, component_scores_record_no_input_facts, what_changed_shows_raw_signal_keys.
+- #178 (Ops 14) Codex round 2 run, should-fix test added, merged.
+- #179 (Ops 15) What Changed reads in words: mockup B, 7 tests, 10/10 mutations, self-review round, merged.
+- Production outage (~2h): #177 deployed without its migration → company pages 500; then hand-built Supabase URLs broke Render's DB login. Fixed in 6 verified steps; migrated to e7b2c4a91f05, rescored 13 companies (2,133 rows with arithmetic, scores unchanged).
+- #180 (Ops 16): migrate-on-start in Render, alembic.ini `%(here)s`, `make prod-*` (scripts/prod_db.py), finding deploy_order_not_enforced. #181: `uv run --no-dev` at start.
+- Render dashboard updated to the new Start Command; auto-deploy was already On Commit.
 
 ## Decisions Made
-- Variant C, split into backend (Ops 13) and UI (Ops 14). Altman's ratio is STORED, never derived on read.
-- No Sources column on the arithmetic table: Altman and Beneish record 0 input facts. Deferred (Lawrence).
-- A row without stored arithmetic shows dashes and a caption, never `value` (Beneish's value is the raw index). No model-name logic in the frontend.
-- Dev DB: the Ops 13 columns were added by ALTER TABLE; its stamp is left at 13.5b's c4e8b1d93f27.
+- Migrate on start (Render pre-deploy is paid-only; free plan, one instance). Auto-deploy on.
+- Production DB only via `make prod-*` (URL built from SUPABASE_PROJECT_REF + SUPABASE_DB_PASSWORD in .env, masked). Never hand-edit a DSN or paste output that may contain one.
+- Production ops: one verified step at a time, explicit yes before each prod write.
+- After changing Render's Start Command: "Deploy latest commit", not "rebuild".
 
 ## Context Needed
-- PRODUCTION ORDER: on Render, run `alembic upgrade head`, then `make rescore`, then merge #178. Without the rescore, every Altman and Beneish row shows dashes (never wrong numbers).
-- #159 (13.5b) and e7b2c4a91f05 both follow 9c993b00d588. Whichever merges second re-parents onto the other, and also updates the literal in test_component_arithmetic.py::_migration. After both merge, run `alembic stamp head` on dev, never `upgrade`.
-- `make web-build` defaults to :8000 (riskpulse). Build locally with NEXT_PUBLIC_API_BASE_URL=http://localhost:8001.
+- .env: DATABASE_URL is DEV (localhost). Old PROD_DATABASE_URL / SUPABASE_DATABASE_URL lines are broken and unused; Lawrence may delete them.
+- Dev DB stamped c4e8b1d93f27 (Story 13.5b, PR #159, unmerged; .worktrees/13-5b): `alembic upgrade` on dev fails by design; after #159 merges, `alembic stamp head` (finding migration_parent_shared_by_ops_9_and_13_5b). #159 must re-parent onto e7b2c4a91f05.
+- Open small stories: fundamentals_and_maturity_chips_show_raw_concepts; deploy_order_not_enforced's /health-touches-a-table and signal_kind fallback.
 
 ## Next Action
-Ask Lawrence for Codex's round-2 reply on PR #178. After merge: `git worktree remove .worktrees/ops-14`. Next story: what_changed_shows_raw_signal_keys (small), then component_scores_record_no_input_facts.
+`gh run list --workflow pipeline.yml -L 1` after 10:23 UTC; then `git worktree add .worktrees/<story> -b claude/<story>-<date> origin/main` and write the story file for component_scores_record_no_input_facts.
 
 ## References
-- _bmad-output/implementation-artifacts/ops-14-breakdown-rows-show-the-arithmetic.md
-- _bmad-output/implementation-artifacts/ops-13-component-arithmetic-stored-and-served.md
-- _bmad-output/implementation-artifacts/engineering-findings.yaml (the three new findings above)
-- project-context.md: .claude/context/project-context.md (Learnings — 2026-12-01, Ops 13-14)
+- .claude/context/project-context.md (Learnings — 2026-12-01, the production outage; Ops 16)
+- _bmad-output/implementation-artifacts/engineering-findings.yaml (component_scores_record_no_input_facts, deploy_order_not_enforced, fundamentals_and_maturity_chips_show_raw_concepts)
+- _bmad-output/implementation-artifacts/ops-16-production-db-tooling.md
 
 ---
-*Generated by /session-end — 2026-12-01 13:38*
+*Generated by /session-end — 2026-12-01 17:26*

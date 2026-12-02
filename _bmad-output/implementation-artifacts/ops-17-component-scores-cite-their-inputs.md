@@ -1,0 +1,89 @@
+# Ops 17: Altman and Beneish components cite their inputs
+
+Status: in-progress
+Date: 2026-12-01
+Records: `component_scores_record_no_input_facts` (engineering-findings.yaml) — resolves it.
+Scope: scoring input links, one API field, the arithmetic table's Sources column. No score,
+no formula, no mapping changes.
+
+## Why
+
+AD-19: provenance travels with every value. Piotroski and Sloan record each signal's
+`(concept, fiscal_year)` inputs; the runner turns them into `score_inputs` rows and the page
+into source chips. Altman and Beneish never set `SignalOutcome.inputs`, so the dev store
+holds 0 fact links for either (Piotroski 3154, Sloan 776). Altman already links the market
+price (and FX rate) it used (`score_inputs.market_price_id` / `fx_rate_id`), but the
+overview's provenance query joins on `canonical_facts`, so that link never reaches the API.
+Ops 14 therefore shipped the arithmetic table without a Sources column.
+
+## Decisions (Lawrence, 2026-12-01)
+
+- **The market price is cited as a non-filing source chip** ("Tiingo close · {date}"), and the
+  Bank of Canada FX rate the same way when the filer reports in CAD. It names where the
+  figure came from without dressing it as an SEC filing. Not a link: Tiingo has no public
+  per-date page.
+
+## Acceptance criteria
+
+1. **Altman records its fact inputs.** Every *computed* component's `SignalOutcome.inputs`
+   lists each canonical fact it read, year t:
+   - x1: current_assets, current_liabilities, total_assets
+   - x2: retained_earnings, total_assets
+   - x3: ebit, total_assets
+   - x4: shares_outstanding, total_liabilities (the price stays a `market_price_id` link)
+   - x5: revenue, total_assets
+   An `insufficient_data` component records none (Piotroski's existing rule). A
+   financial-sector exclusion records none.
+2. **Beneish records its fact inputs**, years t and t-1, per index, matching what
+   `beneish.py` actually reads: dsri (receivables, revenue), gmi (revenue, cogs), aqi
+   (current_assets, ppe_net, total_assets), sgi (revenue), depi (depreciation, ppe_net),
+   sgai (sga, revenue), tata (net_income, cash_from_operations, total_assets; year t only),
+   lvgi (current_liabilities, long_term_debt, total_assets).
+3. **The runner writes them.** `score_altman` and `score_beneish` add one `ScoreInput` per
+   recorded fact with a resolvable `fact_id`, exactly as `score_piotroski` does. Altman's
+   existing price/FX row is unchanged.
+4. **The API serves market sources.** `SignalOut` gains `market_sources: list[MarketSource]`
+   (default `[]`), each `{kind: "market_price" | "fx_rate", source, date, detail}` (e.g.
+   `market_price`, `tiingo`, `2025-12-31`, close as a display string; `fx_rate`,
+   `bank_of_canada`, date, `USDCAD`), loaded in the same batched style as
+   `_provenance_for_runs` (one query for all runs, no per-signal query). `Provenance` is not
+   overloaded: it requires an accession number, which a price does not have.
+5. **The arithmetic table shows Sources** (Altman, Beneish): one cell per component row
+   holding its fact chips (labelled via `conceptLabels.json`) and, for x4, a non-link
+   "Tiingo close · {date}" chip and, when present, "Bank of Canada USD/CAD · {date}". A row
+   with no sources shows "—" (insufficient components, and the 39 legacy runs in
+   `live_score_runs_the_pipeline_no_longer_produces`, which no rescore replaces). The phone
+   stacked layout labels the cell "Sources", as Ops 14's F2 fix does for condition rows.
+6. **Old API, new page.** If the API predates this story (no `market_sources`), the page
+   renders exactly as Ops 14 did for that table — never an error, never an all-dash layout.
+   (The 2026-12-01 outage: Vercel ships on merge, ahead of Render.)
+7. **Scores unchanged.** After `make rescore` on dev, every non-superseded run's aggregate
+   value and every component's stored arithmetic equal their pre-rescore values (a script
+   compares before/after and exits nonzero on any difference, and on reading zero rows).
+8. **Tests, literal expectations:** scorer unit tests pin each component's `inputs` tuple
+   (AC 1-2); a runner test asserts `score_inputs` rows land for both models (count first,
+   then content); a repository test asserts `market_sources` for a CAD filer (price + FX)
+   and a USD filer (price only); render tests for the Sources cell, the "—" row, the
+   market chips and the old-API case.
+9. **Browser render (DoD 5)**, subjects chosen by code path: CP (CAD → FX chip; derived
+   facts), a USD us-gaap filer (price only), an IFRS filer (BCE or CCJ, Beneish via ifrs
+   concepts), SHOP FY2023 (facts only as a later filing's comparative). Phone width once.
+10. **Production**, guided, one verified step at a time: backend deploys first (auto,
+    migrate-on-start; no migration in this story), then `make prod-rescore YES=1` with an
+    explicit yes, then a read-only overview check that x4 carries a Tiingo chip.
+
+## Tasks
+
+- [ ] AC 1: `scoring/altman.py` records inputs; unit tests.
+- [ ] AC 2: `scoring/beneish.py` records inputs; unit tests.
+- [ ] AC 3: `scoring/runner.py` writes them; runner test.
+- [ ] AC 4: `MarketSource` schema + batched loader in `api/repository.py`; repository test.
+- [ ] AC 5-6: `SignalBreakdown.tsx` Sources column, `MarketSourceChip`; render tests.
+- [ ] AC 7: `scripts/check_rescore_unchanged.py` snapshot → `make rescore` → compare.
+- [ ] Record the deferred finding: Piotroski `roa_increasing` / `accruals` omit the
+      total_assets facts they divide by (out of this story's ACs; rule 3).
+- [ ] Pre-review checks (CLAUDE.md rule 5): full suite after the last edit, behaviour grep,
+      literals, mutations of the AC 1-5 lines, results in the PR body.
+- [ ] AC 9: browser render.
+- [ ] Close `component_scores_record_no_input_facts` with the evidence.
+- [ ] Codex handoff prompt; after merge, AC 10.
