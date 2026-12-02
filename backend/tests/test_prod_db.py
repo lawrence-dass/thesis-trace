@@ -105,8 +105,8 @@ def test_render_migrates_before_it_serves() -> None:
 
     service = yaml.safe_load((_ROOT / "render.yaml").read_text())["services"][0]
     assert service["startCommand"] == (
-        "uv run alembic -c ../alembic.ini upgrade head && "
-        "uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+        "uv run --no-dev alembic -c ../alembic.ini upgrade head && "
+        "uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port $PORT"
     )
 
 

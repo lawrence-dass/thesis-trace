@@ -23,7 +23,9 @@ services:
     # Without this, #177 went live on 2026-12-01 ahead of its columns and every company
     # page 500'd. NOTE: the live service was created in the dashboard, not from this
     # file, so its Start Command must be changed there to match (Settings > Start Command).
-    startCommand: "uv run alembic -c ../alembic.ini upgrade head && uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT"
+    # --no-dev: a bare `uv run` re-syncs the default groups at start, so every start (and
+    # every wake from free-tier sleep) downloaded ruff and pygments that the build skipped.
+    startCommand: "uv run --no-dev alembic -c ../alembic.ini upgrade head && uv run --no-dev uvicorn app.main:app --host 0.0.0.0 --port $PORT"
     healthCheckPath: /health
     envVars:
       - key: DATABASE_URL

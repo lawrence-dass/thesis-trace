@@ -320,6 +320,11 @@
   into chat exposed credentials; three resets. After a reset: `make prod-url` into Render, and
   `make prod-github-secret YES=1` for the pipeline. **Never ask Lawrence to hand-edit a DSN, or
   to paste output that may contain one.** [Source: `deploy_order_not_enforced`; Ops 16]
+- **After changing Render's Start Command, use "Manual Deploy → Deploy latest commit", not
+  "Save, rebuild, and deploy".** The rebuild redeploys the commit already live: Ops 16's new
+  command ran against the pre-#180 alembic.ini and failed (`Path doesn't exist:
+  db/migrations`). Render kept the old version serving, so migrate-on-start failed safe, as
+  designed. [Source: Ops 16, AC 8]
 - **Two errors from the same 500 page meant different things.** `ProgrammingError` = connected,
   schema behind. asyncpg `InternalServerError` "tenant/user not found" = never logged in. Read
   the error type before choosing a fix.
