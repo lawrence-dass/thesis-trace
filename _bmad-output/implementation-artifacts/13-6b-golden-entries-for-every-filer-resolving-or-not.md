@@ -114,3 +114,59 @@ this story must not pin it.
 - Not verified: SHOP, CP, ZTS and QSR's fixtures were trimmed on 2026-09-10 and their full documents
   were not re-read. The documented trim keeps every fact on the brand class and segment axes.
 - QSR's impairment is deliberately not pinned (D-w, 13.6c).
+
+## Codex review (2026-12-03)
+
+Reviewed the branch at 61d3945 against the six criteria and `docs/CODE_REVIEW.md`.
+Only saved fixtures, synthetic XML and the guarded test database were used. No dev
+or production rows changed, and no SEC, Tiingo or Bank of Canada requests were made.
+The story and sprint status stay `review`; this review does not merge the PR.
+
+### Review Findings
+
+- [x] **F1, blocking — accession text was accepted outside a fact.** Replaced every
+  real CP accession in its company-facts fixture, then added the original accession
+  as an unrelated JSON field. The old guard passed; the negative probe reported
+  `DID NOT RAISE`. Fixed in 505fc6b: read `accn` from actual fact/unit records, with
+  a regression and an audit mutation restoring the substring check (AC 1).
+- [x] **F2, blocking — a missing figure could borrow another year's filing.** Kept
+  Kettle's FY2025 period end and evidence but changed the requested year to FY2024.
+  Filing and store checks both passed. Fixed in f98b3a8: missing-impairment evidence
+  must belong to the requested store year, with CPB/ZTS regressions and a guard-off
+  audit mutation (AC 5). Missing rows still correctly carry no invented date/value.
+- [x] **F3, blocking — a count did not prove which facts were stored.** Replaced one
+  of OTEX's 96 dimensioned raw facts with an unrelated concept and context, retaining
+  the count. Both absence checks passed. The comment promising the filing's facts
+  was right; the count-only code was wrong. Fixed in 35fa981: compare concept, value,
+  unit, period, issuer and all dimensions with the independent XML reader. Three
+  filer regressions reject substituted fields, and a duplicate-row control keeps
+  the literal count guard independently necessary (AC 4). The audit weakens both
+  checks separately; it still requires assertion failures, never crashes.
+- [x] **F4, should-fix — QName-only namespace bindings are lost by the trimmer.**
+  A synthetic retained USD fact loses `xmlns:iso4217`; a dimension-only namespace
+  also disappears. Deferred: no current golden outcome was shown wrong; general
+  trim-tool hardening is outside the criteria. Recorded with the reproducer in
+  `engineering-findings.yaml#instance_fixture_trim_loses_qname_bindings_and_nil_facts`.
+- [x] **F5, should-fix — nil evidence on a retained axis is dropped.** A synthetic
+  numeric `xsi:nil` brand fact and its context disappear. The helper's unconditional
+  "nothing ... is dropped" comment is broader than the code. Deferred in the same
+  finding: no missing current member/figure was demonstrated; preserve evidence
+  before using the helper for further absence claims.
+
+Rejected: none. The six criteria are met against the saved fixtures after the fixes;
+the source-file authentication and historical trim completeness below remain unverified.
+
+### Verification and limits
+
+The durable regressions replace the temporary probes. Final verification is
+`make test`, `make lint`, and `make py F=scripts/verify_dimensioned_golden_guards.py`
+after the last edit; exact results are reported with the review. The audit now has
+56 deliberate mutations (three added), and the original 13.6a/scalar expectations
+are untouched. No frontend or production code changed, so no frontend rerun or
+Render migration/rescore is required by this story.
+
+Not verified: matching each saved XML file to its claimed SEC accession, or proving
+the September-trimmed fixtures retained every relevant fact from their originals.
+Neither can be established from the trimmed files alone under the no-fetch limit.
+QSR's impairment decision D-w, raw backlinks (13.6a F5), and the main checkout's
+uncommitted handover files were deliberately left alone.
