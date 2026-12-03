@@ -4943,6 +4943,8 @@ segment_and_brand_intangible_tagging_across_filers:
     direct, filed, early-warning signal that an acquired brand is deteriorating
     BEFORE a write-down lands. Worth treating as a first-class target of the
     epic rather than a curiosity.
+  finding_corrected_by: >
+    story_13_5c_segment_kinds_recorded (2026-12-03): QSR's segments are not all brands.
   consequence_for_the_epic: >
     Build on the INTANGIBLES axis first, not the segment axis. Brand-level
     carrying value plus impairment generalises across all three filers checked
@@ -6095,6 +6097,30 @@ story_13_5b_segment_payloads_materialized:
     Under concepts_v21, after merging main: the same 48 payloads, 48/48 matching their
     source rows, run twice on the dev store inside a rolled-back transaction. Dev's
     stored payloads are still the concepts_v20 set until `make segments` or a pipeline run.
+
+story_13_5c_segment_kinds_recorded:
+  status: done
+  found: 2026-12-03
+  found_by: >
+    Story 13.5c: `make migrate` + `make segments` (twice) on the dev store, plus a query of
+    the stored segment-axis members per filer. No fetch.
+  finding: >
+    Every dev issuer (14, NKE included) has exactly one issuer_segment_kinds row: CPB
+    product_category, ZTS geography, QSR brand; SHOP and CP no_segment_axis; OTEX
+    single_generic_member; BCE, CCJ and SU out_of_scope_ifrs; AAPL, KO, MSFT, NVDA and NKE
+    not_reviewed. No figure changed: CPB's 48 payloads under concepts_v21 hash identically
+    to its 48 under concepts_v20.
+  corrects: >
+    "QSR: individual BRANDS" (segment_and_brand_intangible_tagging_across_filers, and the
+    epic's AC) is true of four of its six FY2025 segments. International (998M revenue) and
+    Restaurant Holdings (1,840M) are not brands. Stored as brand with both named (D-o).
+  limit: >
+    SHOP, CP and OTEX rest on one 10-K each, surveyed live 2026-09-08. The dev store holds
+    no Inline XBRL facts for them, so it neither confirms nor contradicts that. Their notes
+    say "latest 10-K surveyed", never "has never reported segments".
+  deferred: >
+    Classifying AAPL, KO, MSFT and NVDA, which do report segments, and re-surveying older
+    SHOP, CP and OTEX filings: backlog, outside the frozen v1.0 scope.
 
 ops_2_latest_filing_pivot_followed_storage_time:
   status: done

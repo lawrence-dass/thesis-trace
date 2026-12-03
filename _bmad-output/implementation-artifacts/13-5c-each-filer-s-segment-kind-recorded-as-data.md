@@ -4,7 +4,7 @@ baseline_commit: dfda009
 
 # Story 13.5c: Each filer's segment-kind, recorded as data
 
-Status: ready-for-dev
+Status: review
 
 GitHub issue: #184 (milestone M1: Data ready, due 2026-12-18). The PR body says `Closes #184`.
 
@@ -61,27 +61,29 @@ change, no API, no page, no new segment figures.
 ## Tasks / Subtasks
 
 - [x] **0. Decisions D-n, D-o and D-p confirmed** and recorded above with the date.
-- [ ] **1. Spec and loader** (AC 2, 3, 4, 6): `backend/segments/specs/segment_kinds_v1.yaml`,
+- [x] **1. Spec and loader** (AC 2, 3, 4, 6): `backend/segments/specs/segment_kinds_v1.yaml`,
       `backend/segments/kinds.py`.
-- [ ] **2. Migration and model** (AC 1): parent `c4e8b1d93f27`, one head.
-- [ ] **3. Materializer and wiring** (AC 3, 5): upsert on the named constraint, refreshing every
+- [x] **2. Migration and model** (AC 1): parent `c4e8b1d93f27`, one head.
+- [x] **3. Materializer and wiring** (AC 3, 5): upsert on the named constraint, refreshing every
       non-key column; `pipeline/run.py`; `segments/__main__.py`.
-- [ ] **4. Tests** (AC 1-7), counts asserted first. Expected kinds are literals in the test, never
-      read from the spec. Each CHECK is exercised on the Alembic-created table, not only the ORM one.
-- [ ] **5. Mutation audit:** extend `scripts/verify_segment_payload_guards.py`. Each mutation must be
-      caught by a named failing assertion, not by a crash.
-- [ ] **6. Live-data DoD**
-  - [ ] (1) `engineering-findings.yaml` checked for an existing answer (done while drafting, below).
-  - [ ] (2) Per-year company-facts check: N/A. Company-facts carries no dimensions, and no concept or
+- [x] **4. Tests** (AC 1-6; AC 7 is proved on the dev store, task 6), counts asserted first. Expected
+      kinds are literals in the test, never read from the spec. Each CHECK is exercised on the
+      Alembic-created table, not only the ORM one.
+- [x] **5. Mutation audit:** its own script, `scripts/verify_segment_kind_guards.py`, reusing the
+      payload audit's reporter (it mutates three modules; that one mutates only `store.py`). Each
+      mutation must be caught by a named failing assertion, not by a crash.
+- [x] **6. Live-data DoD**
+  - [x] (1) `engineering-findings.yaml` checked for an existing answer (done while drafting, below).
+  - [x] (2) Per-year company-facts check: N/A. Company-facts carries no dimensions, and no concept or
         figure is mapped here. No EDGAR fetch; no ticker or CIK is requested.
-  - [ ] (3) Mapping spec `note`s read for CPB and QSR before any kind is called wrong.
-  - [ ] (4) Golden fixture: N/A, no golden entry here (13.6b).
-  - [ ] (5) Browser: N/A, nothing renders (13.7b).
-  - [ ] (6) `make migrate` then `make segments` on dev, twice: one row per issuer, the AC 2-3 values,
+  - [x] (3) Mapping spec `note`s read for CPB and QSR before any kind is called wrong.
+  - [x] (4) Golden fixture: N/A, no golden entry here (13.6b).
+  - [x] (5) Browser: N/A, nothing renders (13.7b).
+  - [x] (6) `make migrate` then `make segments` on dev, twice: one row per issuer, the AC 2-3 values,
         48 CPB payloads unchanged. Record `story_13_5c_segment_kinds_recorded` in
         `engineering-findings.yaml` and `CURATED_SECTIONS`.
-  - [ ] (7) Anything found is triaged blocking or deferred.
-- [ ] **7. Close.** `make test` and `make lint` after the last edit, all segment audits, status
+  - [x] (7) Anything found is triaged blocking or deferred: nothing blocking; deferrals listed below.
+- [x] **7. Close.** `make test` and `make lint` after the last edit, all segment audits, status
       `review`, commit, push, PR, Codex prompt.
 
 ## Dev Notes
@@ -138,12 +140,30 @@ change, no API, no page, no new segment figures.
 
 ### Agent Model Used
 
-### Debug Log References
+claude-opus-5-5
 
 ### Completion Notes List
+
+- Dev store: 14 issuers, 14 rows, every value as AC 2-3 and D-p state; a second run left 14.
+- AC 7: CPB's 48 payloads under `concepts_v21` hash identically to the 48 under `concepts_v20`
+  (key, value, unit, status, accession, member as filed, period end).
+- The pipeline's summary gains `segment_kind`; `segments` keeps its three-count shape.
+- 17 in-memory mutations killed, plus two made by hand to the migration (CHECK weakened, key column
+  dropped), each caught by a named assertion and restored. Suite counts are in the PR body.
 
 ### Change Log
 
 - 2026-12-03: story file created. D-n, D-o and D-p proposed, then confirmed the same day.
 
+- 2026-12-03: implemented, verified on the dev store, status → review.
+
 ### File List
+
+- `backend/segments/kinds.py`, `backend/segments/specs/segment_kinds_v1.yaml` (new)
+- `db/migrations/versions/d7a2f5b8c316_add_issuer_segment_kinds.py` (new)
+- `backend/app/models.py`, `backend/pipeline/run.py`, `backend/segments/__main__.py`
+- `backend/tests/test_segment_kinds.py` (new), `backend/tests/test_sprint_status.py`
+- `scripts/verify_segment_kind_guards.py` (new)
+- `CLAUDE.md` (v1.0 release plan)
+- `_bmad-output/implementation-artifacts/`: this file, `13-5b-…md` (status), `sprint-status.yaml`,
+  `engineering-findings.yaml`
