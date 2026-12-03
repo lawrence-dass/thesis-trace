@@ -64,7 +64,8 @@ async def _both(db_session, cik: str):
 
 
 def test_the_spec_declares_each_filers_level() -> None:
-    spec = load_impairment_spec()
+    """Pin v2's historical declaration, independently of later default versions."""
+    spec = load_impairment_spec("brand_impairment_v2")
     assert spec.common.inputs == (IMPAIRMENT,)
     assert spec.row_set_from == "brand_carrying_value_v1"
     assert spec.common.formula.formula_version == "brand_impairment_v2"
