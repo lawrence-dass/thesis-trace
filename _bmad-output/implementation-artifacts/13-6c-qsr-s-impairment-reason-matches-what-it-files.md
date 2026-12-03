@@ -165,7 +165,8 @@ level and reason are wrong. Found in 13.6b and logged as decision D-w.
 - Saved instance: f-544 is c-1 (FY2025), f-546 is c-8 (FY2024) and f-545 is c-21 (FY2023). All
   three contexts are undimensioned.
 - Dev, `concepts_v21`, after `make brands`: v1 and v2 have 88 impairment rows each. CPB's 50
-  and ZTS's 8 are identical in every field. All 30 of QSR's changed only `level` and `reason`.
+  and ZTS's 8 are identical in every semantic field (excluding the surrogate UUID `id`,
+  `formula_version` and `computed_at`). All 30 of QSR's changed only `level` and `reason`.
 - The harness identifies a missing figure's brand as `(axis, context[axis])`. With the default
   context that is the old `(axis, member_as_filed)` pair. "Charges brands" now checks every
   axis in the context, so a charge on QSR's class axis also fails `filer_only`.
@@ -184,3 +185,81 @@ level and reason are wrong. Found in 13.6b and logged as decision D-w.
 - Production keeps its v1 rows (D-y). `pipeline.yml` checks out `main` (10:23 UTC), so the first
   nightly run after merge writes v2 beside them. No Render deploy is needed, and there is no
   migration.
+
+## Codex review (2026-12-03)
+
+Reviewed c12c812 against base 8d6c366, following `docs/CODE_REVIEW.md`. The spec change
+and production materializer are correct. The review found one blocking identity gap
+in the golden harness and three should-fix test/coverage gaps. Fixes are separate
+commits; the story and sprint tracker remain `review`, and this review does not merge.
+
+### Review findings
+
+- [x] **F1, blocking — missing-row proof could name a different brand (AC 4).**
+  Changed Tim Hortons' missing-impairment context to the real Burger King context
+  while retaining `member_key: tim_hortons`. Both filing and store checks passed.
+  `make test-one T=tests/test_review_136c_probes.py` exited 2 with
+  `test_missing_tim_hortons_cannot_cite_burger_king: DID NOT RAISE`.
+  Fixed in **6fb7d63**: connect the missing row to the same brand-year's filed
+  carrying-value identity and compare its full context. The durable regression
+  covers both years and deliberately proves Burger King really exists in the
+  filing. Two audit cases substitute the other brand and disable the identity guard.
+- [x] **F2, should-fix — retained versions were not exercised.** The same probe
+  file also failed on a valid v1/v2 store: `expected one row, found 2`. Independently,
+  removing the impairment stale-delete's formula-version predicate left all
+  **26** original unit tests passing (`make test-one T=tests/test_brand_impairments.py`,
+  exit 0), despite allowing deletion of retained v1 rows after a brand-year vanishes.
+  Fixed in **bd03446**: golden brand queries select the writer's current formula;
+  regressions cover coexistence and wrong-version stamps, while a real v1/current
+  materialization test checks repeat runs and empty-current-set cleanup preserve
+  every old field, including its ID and timestamp. Each guard has its own mutation.
+- [x] **F3, should-fix — class-axis audit could be credited for another guard.**
+  Replaced the `per_brand` predicate with one that checks the figure's axis for
+  every concept but other axes only for the named `filed_concept`. The original
+  `make test-one T=tests/test_golden_dimensioned.py::test_qsrs_missing_impairment_reads_the_brand_from_its_context`
+  still exited 0 (`1 passed`). The simpler existing mutation instead died by a
+  message mismatch: the named concept's later company-wide check also rejected
+  the moved fact. Fixed in **04af913**: move a differently named impairment fact
+  onto the class axis while keeping the named company-wide fact intact, so removal
+  of the class scan actually accepts bad evidence and yields `DID NOT RAISE`.
+  Added the surviving predicate to the audit and the exact QSR `level: none` YAML
+  corruption named by AC 5, alongside the existing `brand` case.
+- [x] **F4, should-fix — the declaration test pinned the latest default.** A later
+  default with otherwise identical answers made the test fail only because its
+  version was not v2. The temporary pure probe
+  `make test-one T=tests/test_review_136c_probes.py::test_the_v2_spec_test_survives_a_later_default`
+  exited 2 before the correction and 0 afterward. Fixed in **c4c4853**: load the
+  historical v2 declaration explicitly. Current-default behavior remains covered
+  by materialization and pipeline tests; future versions need not break this one.
+
+The temporary probes were removed after durable controls replaced them. No
+confirmed finding remains unfixed. Rejected/outside scope: the shared reason is
+tag-neutral and satisfies D-x; its first sentence is clear, while its reference
+to a level's `note` is maintainer prose. No current page consumes it. Presentation
+belongs to 13.7b, which can use the filer's published `rationale`; v2 was not rewritten
+after its rows were stamped. Trim-tool hardening remains the existing deferred
+13.6b finding, not new work here.
+
+### Independent evidence and final checks
+
+- The local dev comparison used a connection forced to
+  `default_transaction_read_only=on`, confirmed with `SHOW transaction_read_only`.
+  CPB: 50 v1 + 50 v2 rows identical; ZTS: 8 + 8 identical; QSR: 30 + 30 differing
+  only on level/reason, all missing with no brand value. Compared every semantic
+  column, excluding surrogate ID, version and computation timestamp; those
+  bookkeeping fields are necessarily different for separately stored versions.
+  The earlier "every field" wording above was imprecise; the code was correct.
+  Stored annual company-wide QSR facts also cover all 13 years FY2013-2025 at 0 USD.
+- Direct comparison with the base proves v1 byte-identical and all 16 previous
+  dimensioned figures, three absent blocks and two scalar sections unchanged.
+- Final commands after the last edit: `make test`, `make lint`,
+  `make py F=scripts/verify_brand_impairment_guards.py`, and
+  `make py F=scripts/verify_dimensioned_golden_guards.py`. Exact results are in
+  the review report. The audits now contain 13 and 69 mutations respectively.
+- No SEC, Tiingo or Bank of Canada requests; no dev or production writes. All
+  test mutations ran against the guarded test database or in memory. No frontend
+  change, migration, mapping change, Render deploy or production cleanup was made.
+- Not reverified live: SEC origin/authenticity and completeness of the saved
+  instances, the historical 13.3 verification's probable cause, or production's
+  current rows. The read-only dev verification corroborates the recorded data;
+  it does not authenticate the original filing documents.
