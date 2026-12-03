@@ -277,10 +277,22 @@ def _fractional_entry(tmp_path, monkeypatch, literal):
     original = (FIXTURES / "cpb_instance.xml").read_text()
     xml = tmp_path / "fraction.xml"
     xml.write_text(original.replace(">470000000<", f">{literal}<"))
-    text = GOLDEN_FILE.read_text()
-    assert text.count("value: 470000000\n") == 1
-    text = text.replace("value: 470000000\n", f"value: {literal}\n")
-    text = text.replace("fixture: cpb_instance.xml,", f"fixture: {json.dumps(str(xml))},")
+    entries = [e for e in load_entries() if e["ticker"] == "CPB"]
+    assert len(entries) == 1
+    entry = copy.deepcopy(entries[0])
+    figures = [f for f in entry["figures"] if (
+        f["store"], f["member_key"], f["figure"], f["fiscal_year"]
+    ) == ("brand_figures", "snyders_of_hanover", "carrying_value", 2025)]
+    assert len(figures) == 1
+    entry["figures"] = figures
+    instances = [i for i in entry["instances"] if i["accession"] == figures[0]["accession"]]
+    assert len(instances) == 1
+    entry["instances"] = instances
+    instances[0]["fixture"] = str(xml)
+    figures[0]["value"] = "__review_fraction__"
+    text = yaml.safe_dump({"dimensioned": [entry]})
+    assert text.count("value: __review_fraction__\n") == 1
+    text = text.replace("value: __review_fraction__\n", f"value: {literal}\n")
     golden = tmp_path / "golden.yaml"
     golden.write_text(text)
     monkeypatch.setitem(globals(), "GOLDEN_FILE", golden)
@@ -377,7 +389,12 @@ async def test_a_corrupted_dimensioned_figure_is_rejected(db_session) -> None:
     """The guard bites: each wrong field fails the SAME checks the real entry passes."""
     (entry,) = [e for e in load_entries() if e["ticker"] == "CPB"]
     cik = await run_entry(db_session, entry)
-    fy2025 = {f["store"]: f for f in entry["figures"] if f["fiscal_year"] == 2025}
+    # These proof figures deliberately differ between years (D-r). Additional
+    # valid figures such as Rao's must not silently replace the controls.
+    proof_keys = {("brand_figures", "snyders_of_hanover", "carrying_value"),
+                  ("segment_payloads", "meals_beverages", "segment_revenue")}
+    fy2025 = {f["store"]: f for f in entry["figures"]
+              if f["fiscal_year"] == 2025 and (f["store"], f["member_key"], f["figure"]) in proof_keys}
     assert set(fy2025) == {"brand_figures", "segment_payloads"}
     async with AsyncSession(bind=db_session.bind) as committed:
         for store, honest in fy2025.items():
@@ -394,6 +411,30 @@ async def test_a_corrupted_dimensioned_figure_is_rejected(db_session) -> None:
             # A member nobody filed matches no row, and that is a failure too.
             with pytest.raises(AssertionError, match="expected one row, found 0"):
                 await assert_stored(committed, cik, {**honest, "member_key": "nobody"})
+
+
+@requires_db
+async def test_corruption_controls_allow_additional_valid_figures(db_session, monkeypatch) -> None:
+    entries = copy.deepcopy(load_entries())
+    matches = [e for e in entries if e["ticker"] == "CPB"]
+    assert len(matches) == 1
+    (entry,) = matches
+    raos = {
+        "store": "brand_figures", "member_key": "raos", "figure": "carrying_value",
+        "fiscal_year": 2025, "period_end": "2025-08-03", "value": 1470000000, "unit": "USD",
+        "accession": "0000016732-25-000112",
+        "axis": "us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis",
+        "member_as_filed": "cpb:TrademarksRaosMember",
+        "filed_concept": "us-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill",
+    }
+    entry["figures"].append(raos)
+    validate(entries)
+    monkeypatch.setitem(globals(), "load_entries", lambda: entries)
+    await test_a_corrupted_dimensioned_figure_is_rejected(db_session)
+    # Prove the added figure is valid, rather than excusing an invalid entry.
+    assert_filed(entry, "0000016732", raos)
+    async with AsyncSession(bind=db_session.bind) as committed:
+        await assert_stored(committed, "0000016732", raos)
 
 
 def test_the_format_rejects_anything_misspelled_missing_or_empty() -> None:

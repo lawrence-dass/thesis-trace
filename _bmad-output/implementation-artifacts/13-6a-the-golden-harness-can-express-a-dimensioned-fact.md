@@ -112,6 +112,16 @@ Out of scope: entries for every filer and the `insufficient_data` entries (13.6b
   member rename. Those remain D-s / 13.6b's work. No second real fixture or new
   golden figure was added.
 
+- **F4, should-fix — a legitimate added figure broke the corruption controls (fixed).**
+  Temporarily appended Rao's FY2025 1,470M carrying value. The filing/store golden
+  test passed, but `test_a_corrupted_dimensioned_figure_is_rejected` failed with
+  `DID NOT RAISE` (make exit 2, 1 failed / 10 passed). Its dictionary silently
+  chose the last brand; Rao's unchanged amount across years invalidated the
+  control's deliberately different-year assumption. Controls now select the
+  declared Snyder's/Meals proof members explicitly. A regression also proves
+  the added Rao's entry independently matches the saved filing and stored row.
+  The temporary golden edit was restored; no extra permanent entry was added.
+
 ## Review focus
 
 Claims to check, not facts:

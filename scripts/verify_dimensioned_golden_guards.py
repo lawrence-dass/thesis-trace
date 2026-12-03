@@ -81,6 +81,9 @@ CASES = {
     "only_first_instance_forwarded": (
         HARNESS, '            for i in entry["instances"]\n',
         '            for i in entry["instances"][:1]\n', "test_run_entry_forwards_every_declared_instance"),
+    "last_figure_replaces_corruption_proof": (
+        HARNESS, 'if f["fiscal_year"] == 2025 and (f["store"], f["member_key"], f["figure"]) in proof_keys}',
+        'if f["fiscal_year"] == 2025}', "test_corruption_controls_allow_additional_valid_figures"),
     "missing_row_accepted": (
         HARNESS, "    assert len(rows) == 1, f", "    if not rows:\n        return\n    assert True, f", BITES),
     "empty_list_accepted": (
