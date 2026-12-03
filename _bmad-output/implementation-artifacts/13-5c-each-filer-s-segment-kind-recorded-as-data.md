@@ -167,3 +167,15 @@ claude-opus-5-5
 - `CLAUDE.md` (v1.0 release plan)
 - `_bmad-output/implementation-artifacts/`: this file, `13-5b-…md` (status), `sprint-status.yaml`,
   `engineering-findings.yaml`
+
+## Codex review (2026-12-03)
+
+- **F1, should-fix — payload-bearing pipeline coverage (fixed).** Making the kind
+  write conditional on zero payloads still passed
+  `make test-one T='tests/test_segment_kinds.py tests/test_segment_payloads.py'`
+  (exit 0, 35 passed). The original writer is correct; the integration assertion
+  covered only SHOP, which has no payloads. Added a real CPB fixture run checking
+  18 committed payloads and one literal `ok` / `product_category` kind row. The
+  new mandatory mutation `pipeline_skips_payload_bearing_issuers` must fail
+  `test_run_issuer_commits_a_kind_beside_its_filed_payloads` by assertion. No
+  production behavior or version changed. Status stays `review`.

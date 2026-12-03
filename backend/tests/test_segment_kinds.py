@@ -17,7 +17,7 @@ from sqlalchemy import insert, inspect, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Issuer, IssuerSegmentKind
+from app.models import Issuer, IssuerSegmentKind, SegmentPayload
 from pipeline.universe import PHASE1_UNIVERSE
 from segments.kinds import SEGMENT_KINDS, materialize_segment_kind, parse_segment_kinds
 from tests.conftest import requires_db
@@ -160,6 +160,40 @@ async def test_run_issuer_commits_the_kind_for_a_filer_with_no_payloads(db_sessi
         assert len(rows) == 1
         assert (rows[0].issuer_cik, rows[0].reason_code) == (summary["cik"], "no_segment_axis")
     assert summary["segment_kind"] == "no_segment_axis"
+
+
+def _cpb_pipeline_inputs() -> tuple[dict, dict]:
+    from ingestion.inline_xbrl import parse_instance
+
+    fixtures = Path(__file__).parent / "fixtures"
+    accession = "0000016732-25-000112"
+    return json.loads((fixtures / "cpb_company_facts.json").read_text()), {
+        "ticker": "CPB",
+        "inline_facts": parse_instance(
+            (fixtures / "cpb_instance.xml").read_text(), accession_number=accession, fiscal_year=2025,
+        ),
+        "inline_accession_number": accession,
+    }
+
+
+@requires_db
+async def test_run_issuer_commits_a_kind_beside_its_filed_payloads(db_session) -> None:
+    from pipeline import run
+
+    payload, kwargs = _cpb_pipeline_inputs()
+    summary = await run.run_issuer(db_session, payload, **kwargs)
+    assert summary["segments"] == {"written": 18, "removed": 0, "insufficient": 0}
+    async with AsyncSession(bind=db_session.bind) as committed:
+        payloads = (await committed.execute(select(SegmentPayload))).scalars().all()
+        assert len(payloads) == 18
+        assert {p.issuer_cik for p in payloads} == {CPB}
+        kinds = await _kinds(committed)
+        assert len(kinds) == 1
+        assert (kinds[0].issuer_cik, kinds[0].kind_version, kinds[0].status,
+                kinds[0].kind, kinds[0].reason_code) == (
+            CPB, "segment_kinds_v1", "ok", "product_category", None,
+        )
+    assert summary["segment_kind"] == "product_category"
 
 
 @requires_db
