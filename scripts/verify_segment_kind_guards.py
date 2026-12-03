@@ -72,6 +72,11 @@ CASES = {
         "segment_kind = await materialize_segment_kind(session, parsed.cik)"
         " if not segments['written'] else None",
         "test_run_issuer_commits_a_kind_beside_its_filed_payloads"),
+    "pipeline_commits_payloads_before_the_kind": (
+        RUN, "    segment_kind = await materialize_segment_kind(session, parsed.cik)",
+        "    await session.commit()\n"
+        "    segment_kind = await materialize_segment_kind(session, parsed.cik)",
+        "test_a_kind_write_failure_rolls_back_its_filed_payloads"),
     "make_segments_skips_filers_without_payloads": (
         CLI, '            print(f"{issuer.ticker} segment kind:',
         '                print(f"{issuer.ticker} segment kind:',

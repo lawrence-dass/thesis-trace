@@ -179,3 +179,12 @@ claude-opus-5-5
   new mandatory mutation `pipeline_skips_payload_bearing_issuers` must fail
   `test_run_issuer_commits_a_kind_beside_its_filed_payloads` by assertion. No
   production behavior or version changed. Status stays `review`.
+- **F2, should-fix — transaction failure coverage (fixed).** Adding a commit between
+  the payload and kind writes still passed the original combined kind/payload
+  tests (exit 0, 35 passed). Success-only checks did not prove AC 5's atomicity.
+  Added an injected kind-write failure after observing 18 pending CPB payloads,
+  then a rollback and independent-session checks that no payload, kind or issuer
+  was committed. The new mandatory mutation
+  `pipeline_commits_payloads_before_the_kind` must fail
+  `test_a_kind_write_failure_rolls_back_its_filed_payloads` by assertion. The
+  existing single-transaction production code is correct and remains unchanged.

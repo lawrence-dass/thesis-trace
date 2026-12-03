@@ -197,6 +197,31 @@ async def test_run_issuer_commits_a_kind_beside_its_filed_payloads(db_session) -
 
 
 @requires_db
+async def test_a_kind_write_failure_rolls_back_its_filed_payloads(db_session, monkeypatch) -> None:
+    from pipeline import run
+
+    called = []
+
+    async def fail_kind_write(session, cik):
+        pending = (await session.execute(select(SegmentPayload))).scalars().all()
+        assert len(pending) == 18
+        assert {p.issuer_cik for p in pending} == {CPB}
+        called.append(cik)
+        raise RuntimeError("injected kind write failure")
+
+    monkeypatch.setattr(run, "materialize_segment_kind", fail_kind_write)
+    payload, kwargs = _cpb_pipeline_inputs()
+    with pytest.raises(RuntimeError, match="injected kind write failure"):
+        await run.run_issuer(db_session, payload, **kwargs)
+    assert called == [CPB]
+    await db_session.rollback()
+    async with AsyncSession(bind=db_session.bind) as committed:
+        assert (await committed.execute(select(SegmentPayload))).scalars().all() == []
+        assert await _kinds(committed) == []
+        assert (await committed.execute(select(Issuer))).scalars().all() == []
+
+
+@requires_db
 async def test_make_segments_writes_a_kind_for_every_stored_issuer(db_session, monkeypatch) -> None:
     from contextlib import asynccontextmanager
 
