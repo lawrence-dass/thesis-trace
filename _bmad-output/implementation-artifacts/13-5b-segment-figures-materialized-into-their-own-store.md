@@ -80,6 +80,18 @@ segment-axis members are BRANDS (`segment_brand_members`), never segment payload
 
 ## Dev Notes
 
+### Review Findings
+
+- [x] [Review][Patch] Cover stale cleanup with no remaining sources and isolate other
+  issuers in both delete branches. Skipping empty writes or removing the issuer filter
+  still passed all 11 original payload tests.
+- [x] [Review][Patch] Exercise constraints on the migration-created table. Removing
+  `member_key` from the migration's named unique constraint still passed its round-trip
+  test; checking a constraint's name did not verify its deployed behavior.
+
+Rejected: refreshing `computed_at` is deliberate materialization metadata, explicitly
+required by task 2, rather than a change to the filed figure or provenance.
+
 - Pattern: `brands/store.py` `materialize_brand_carrying_values` — upsert on a named constraint,
   `computed_at=func.now()`, stale delete scoped to the version pair; `brands/__main__.py` for the
   CLI (tests monkeypatch `get_sessionmaker`).
@@ -134,7 +146,77 @@ claude-opus-5-5
 - `backend/tests/test_segment_payloads.py`, `test_segment_payload_migration.py` (new)
 - `backend/tests/test_sprint_status.py`
 - `scripts/verify_segment_payload_guards.py` (new)
+- `backend/tests/test_segment_payload_deploy.py` (Codex review)
 - `_bmad-output/implementation-artifacts/engineering-findings.yaml`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
 - `_bmad-output/implementation-artifacts/13-5a-cpb-s-segment-concepts-mapped.md` (status → done)
 - `_bmad-output/implementation-artifacts/13-5b-segment-figures-materialized-into-their-own-store.md`
+
+## Codex review (2026-12-03)
+
+**Verdict: approve after fixing two verification gaps; no production-code defect
+confirmed.** No materializer, migration, API, page, or pipeline behavior changed in
+this review. Status remains `review` here and in `sprint-status.yaml`.
+
+### Findings and reproduction
+
+1. **Should-fix — stale-delete coverage.** Before the fix, either an early return when
+   `written` was empty or removal of the issuer delete filter still returned exit 0,
+   `11 passed`, from `make test-one T=tests/test_segment_payloads.py`. Added a two-case
+   regression covering empty/nonempty writes with other-issuer and other-version
+   sentinels, and made both mutations mandatory in the payload audit.
+2. **Should-fix — deployed constraint coverage.** Before the fix, removing `member_key`
+   from the migration's unique constraint still returned exit 0, `1 passed`, from
+   `make test-one T=tests/test_segment_payload_migration.py`. The production migration
+   was correct; the test's "equals the model" claim exceeded its assertions. It now
+   checks the literal key columns, FK endpoints and index, and constraint behavior is
+   tested on both ORM-created and Alembic-created tables. Afterward the same mutation
+   fails `test_alembic_roundtrip_matches_the_model_and_keeps_filed_facts` (make exit 2).
+   Weakening the migration's CHECK to allow an absence without a reason fails
+   `test_the_table_refuses_a_value_without_status_or_an_absence_without_reason[alembic]`
+   with `DID NOT RAISE` (make exit 2). Both mutations were restored.
+
+### Deployment, migration and data checks
+
+- Both scheduled pipeline and Render start migrate before using the new code. Added
+  a workflow-order control; it also rejects ignoring a failed migration. A missing-table
+  probe using local SHOP fixtures confirms that even a filer without segments fails
+  the stale DELETE before commit. Rolling back discards that issuer's new work while
+  preserving previously committed issuers. The normal workflow never ingests if its
+  migration step fails. No early commit or swallowed database exception was added.
+- The migration graph has exactly one head, `c4e8b1d93f27`, immediately after
+  `e7b2c4a91f05`. Replayed the entire graph in an empty schema on the guarded test
+  database. A before/after schema comparison at the production parent proves existing
+  tables' columns, indexes, PKs, unique/check constraints and FKs do not change; only
+  the segment table and its declared indexes are added.
+- Canonicalization retires or supersedes member facts without deleting them. A new
+  regression exercises its real supersession helper while a payload references the
+  old source, then verifies the payload keeps its ID and refreshes the source ID,
+  value, accession, member-as-filed, date, unit and timestamp. Two more audit mutations
+  protect value and timestamp refreshes. `computed_at` remains refreshed metadata as
+  explicitly required by task 2; idempotency preserves figures and provenance.
+- `origin/main` was fetched at `d758ea0` and is an ancestor of the reviewed head.
+  Direct comparison found only the intended additions to models, pipeline and make
+  targets; conflict resolutions preserve main's findings and curated keys. No API,
+  page, scoring or existing model field was removed or reverted.
+- Read filters require issuer, declared segment axis/concept/member, running mapping
+  version and a non-superseded row. QSR segment-axis brands remain excluded. Extra
+  axes still veto the whole segment-year; an entirely absent year writes no row.
+  Stale deletion remains scoped even when nothing is written. Literal expectations
+  and positive row counts guard against empty-result passes. The real CPB instance
+  pipeline test still pins 18 payloads and matches each to its filed value.
+
+### Verification limits and deliberate non-changes
+
+- All database writes, including the missing-table and migration probes, used the
+  guarded test database. No dev/production writes or live EDGAR, Tiingo, or Bank of
+  Canada requests were made. AC 6's 48-row dev-store write/idempotency probe was **not
+  re-run**: even a rolled-back write would violate this review's hard limit. The
+  earlier dev-store evidence is retained as prior evidence, not a new verification.
+- D-k, D-l and D-m, QSR classification, schema parenting, and production logic remain
+  unchanged. No out-of-scope defect was confirmed, so no deferred finding was added.
+- Final required checks after the last edit: `make test`, `make lint`,
+  `make py F=scripts/verify_segment_payload_guards.py`, and
+  `make py F=scripts/verify_segment_mapping_guards.py`. The payload audit now includes
+  15 mandatory mutations; the mapping audit includes 12. The three existing brand
+  audits were also re-run against the merged code.

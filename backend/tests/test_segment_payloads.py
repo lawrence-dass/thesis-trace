@@ -1,19 +1,19 @@
 """Segment payloads, materialized into their own store (Story 13.5b).
 
 DB tests seed `canonical_member_facts` rows shaped like the dev store's segment
-rows (single-axis contexts on CPB's segment axis, concepts_v20) and assert the ROW
+rows (single-axis contexts on CPB's segment axis, the running mapping) and assert the ROW
 COUNT before anything about the rows.
 """
 
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -225,6 +225,50 @@ async def test_a_segment_year_that_stops_resolving_is_removed(db_session) -> Non
 
 
 @requires_db
+@pytest.mark.parametrize("keep_one_source", [False, True])
+async def test_stale_cleanup_is_scoped_even_when_the_last_source_disappears(
+    db_session, keep_one_source,
+) -> None:
+    accns = await _cpb(db_session, years=(2024, 2025))
+    await _issuer(db_session, QSR, "QSR")
+    gone = _seg(accns[2024], REVENUE, "meals_beverages", 2024, 90)
+    db_session.add(gone)
+    if keep_one_source:
+        db_session.add(_seg(accns[2025], REVENUE, "meals_beverages", 2025, 100))
+    await db_session.flush()
+    await materialize_segment_payloads(db_session, CPB)
+    assert len(await _payloads(db_session)) == (2 if keep_one_source else 1)
+    # Distinct keys from the surviving source ensure a missing issuer/version
+    # predicate cannot be masked by the NOT IN clause.
+    await db_session.execute(insert(SegmentPayload), [
+        dict(issuer_cik=CPB, axis=SEGMENT_AXIS, member_key="snacks",
+             canonical_concept=REVENUE, fiscal_year=2019, mapping_version="concepts_v19",
+             status="ok", value=11),
+        dict(issuer_cik=QSR, axis=SEGMENT_AXIS, member_key="tim_hortons",
+             canonical_concept=REVENUE, fiscal_year=2020, mapping_version=MAPPING_VERSION,
+             status="ok", value=22),
+    ])
+    assert len(await _payloads(db_session, cik=None)) == (4 if keep_one_source else 3)
+
+    gone.superseded = True
+    await db_session.flush()
+    assert await materialize_segment_payloads(db_session, CPB) == {
+        "written": 1 if keep_one_source else 0, "removed": 1, "insufficient": 0,
+    }
+    db_session.expire_all()
+    rows = await _payloads(db_session, cik=None)
+    assert len(rows) == (3 if keep_one_source else 2)
+    expected = {
+        (CPB, "concepts_v19", "snacks", 2019, Decimal("11")),
+        (QSR, MAPPING_VERSION, "tim_hortons", 2020, Decimal("22")),
+    }
+    if keep_one_source:
+        expected.add((CPB, MAPPING_VERSION, "meals_beverages", 2025, Decimal("100")))
+    assert {(r.issuer_cik, r.mapping_version, r.member_key, r.fiscal_year, r.value)
+            for r in rows} == expected
+
+
+@requires_db
 async def test_a_value_that_turns_insufficient_loses_every_source_field(db_session) -> None:
     accns = await _cpb(db_session, years=(2025,))
     db_session.add(_seg(accns[2025], REVENUE, "meals_beverages", 2025, 100))
@@ -243,6 +287,52 @@ async def test_a_value_that_turns_insufficient_loses_every_source_field(db_sessi
     assert (row.source_member_fact_id, row.accession_number, row.member_as_filed) == (
         None, None, None,
     )
+
+
+@requires_db
+async def test_supersession_keeps_the_referenced_fact_and_refreshes_the_payload(db_session) -> None:
+    from canonicalization.canonicalize import _supersede_member
+
+    accns = await _cpb(db_session, years=(2025,))
+    source = _seg(accns[2025], REVENUE, "meals_beverages", 2025, 100)
+    db_session.add(source)
+    await db_session.flush()
+    await materialize_segment_payloads(db_session, CPB)
+    first = await _payloads(db_session)
+    assert len(first) == 1
+    payload_id, old_source_id = first[0].id, source.id
+    await db_session.execute(update(SegmentPayload).values(
+        computed_at=datetime(2000, 1, 1, tzinfo=timezone.utc),
+    ))
+    accession = "0000016732-25-000113"
+    await _filing(db_session, CPB, accession, 2025)
+    replacement = _seg(accession, REVENUE, "meals_beverages", 2025, Decimal("123.456789"))
+    # Synthetic metadata changes exercise every source column independently.
+    replacement.period_end = date(2025, 8, 3)
+    replacement.unit = "CAD"
+    replacement.member_as_filed = "cpb:RenamedMealsMember"
+    await _supersede_member(db_session, source, replacement)
+    await db_session.flush()
+    new_source_id = replacement.id
+    sources = (await db_session.execute(select(CanonicalMemberFact))).scalars().all()
+    assert len(sources) == 2
+    assert source.superseded and source.superseded_by == new_source_id
+    # The existing FK still points to the retained source before materialization.
+    assert (await _payloads(db_session))[0].source_member_fact_id == old_source_id
+    assert await materialize_segment_payloads(db_session, CPB) == {
+        "written": 1, "removed": 0, "insufficient": 0,
+    }
+    db_session.expire_all()
+    rows = await _payloads(db_session)
+    assert len(rows) == 1
+    row = rows[0]
+    assert (row.id, row.source_member_fact_id) == (payload_id, new_source_id)
+    assert (row.status, row.value, row.unit, row.period_end, row.reason,
+            row.accession_number, row.member_as_filed) == (
+        "ok", Decimal("123.456789"), "CAD", date(2025, 8, 3), None,
+        "0000016732-25-000113", "cpb:RenamedMealsMember",
+    )
+    assert row.computed_at > datetime(2000, 1, 1, tzinfo=timezone.utc)
 
 
 @requires_db
@@ -270,9 +360,14 @@ async def test_rows_under_another_mapping_version_are_never_touched(db_session) 
 
 
 @requires_db
+@pytest.mark.parametrize("schema", ["model", "alembic"])
 async def test_the_table_refuses_a_value_without_status_or_an_absence_without_reason(
-    db_session,
+    db_session, schema,
 ) -> None:
+    if schema == "alembic":
+        from tests.test_segment_payload_migration import _recreate_with_migration
+
+        await _recreate_with_migration(db_session)
     await _cpb(db_session, years=(2025,))
     base = dict(issuer_cik=CPB, axis=SEGMENT_AXIS, member_key="snacks",
                 canonical_concept=REVENUE, fiscal_year=2025, mapping_version=MAPPING_VERSION)
@@ -289,6 +384,12 @@ async def test_the_table_refuses_a_value_without_status_or_an_absence_without_re
         async with db_session.begin_nested():
             await db_session.execute(insert(SegmentPayload).values(**base, status=OK, value=1))
     assert len(await _payloads(db_session)) == 1
+    await db_session.execute(insert(SegmentPayload).values(
+        **{**base, "member_key": "meals_beverages"}, status=OK, value=2,
+    ))
+    rows = await _payloads(db_session)
+    assert len(rows) == 2
+    assert {(r.member_key, r.value) for r in rows} == {("snacks", 0), ("meals_beverages", 2)}
 
 
 # --- wiring (AC 5) -----------------------------------------------------------

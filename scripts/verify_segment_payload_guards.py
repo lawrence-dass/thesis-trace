@@ -60,6 +60,17 @@ CASES = {
           "    removed = 0")],
         ["test_a_segment_year_that_stops_resolving_is_removed"],
     ),
+    "empty_write_set_skips_cleanup": (
+        [("    stale = delete(SegmentPayload).where(",
+          "    if not written:\n"
+          "        return {'written': 0, 'removed': 0, 'insufficient': insufficient}\n"
+          "    stale = delete(SegmentPayload).where(")],
+        ["test_stale_cleanup_is_scoped_even_when_the_last_source_disappears"],
+    ),
+    "stale_delete_crosses_issuers": (
+        [("        SegmentPayload.issuer_cik == issuer_cik,\n", "")],
+        ["test_stale_cleanup_is_scoped_even_when_the_last_source_disappears"],
+    ),
     "stale_delete_crosses_versions": (
         [("        SegmentPayload.mapping_version == MAPPING_VERSION,\n    )", "    )")],
         ["test_rows_under_another_mapping_version_are_never_touched"],
@@ -70,6 +81,19 @@ CASES = {
           " | {'source_member_fact_id', 'accession_number', 'member_as_filed', 'unit',"
           " 'period_end'}},")],
         ["test_a_value_that_turns_insufficient_loses_every_source_field"],
+    ),
+    # Keep insufficient updates valid: this must die on a stale value assertion,
+    # not on the database rejecting an invalid status/value pair.
+    "upsert_keeps_old_value": (
+        [("            set_={c: statement.excluded[c] for c in values if c not in _KEY_COLUMNS},",
+          "            set_={c: statement.excluded[c] for c in values if c not in _KEY_COLUMNS"
+          " and (c != 'value' or values['status'] != OK)},")],
+        ["test_supersession_keeps_the_referenced_fact_and_refreshes_the_payload"],
+    ),
+    "upsert_keeps_old_timestamp": (
+        [("            set_={c: statement.excluded[c] for c in values if c not in _KEY_COLUMNS},",
+          "            set_={c: statement.excluded[c] for c in values if c not in _KEY_COLUMNS | {'computed_at'}},")],
+        ["test_supersession_keeps_the_referenced_fact_and_refreshes_the_payload"],
     ),
     "value_rounded": (
         [("                value=row.value,  # the filed amount, carried exactly",
