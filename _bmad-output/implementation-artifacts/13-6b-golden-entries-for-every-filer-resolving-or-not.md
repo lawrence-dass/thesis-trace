@@ -23,12 +23,13 @@ only. No production code, mapping, migration, API or page change.
 Out of scope: AAPL, MSFT, NVDA, KO (`not_reviewed`, D-p); BCE, SU, CCJ (out of scope, IFRS); following
 a figure to its raw row (13.6a's F5); the production parser's handling of unknown context content.
 
-**Open decision D-w (found 2026-12-03 while reading the QSR filing):** `brand_impairment_v1` declares
+**D-w: A, confirmed by Lawrence 2026-12-03.** 13.6b pins QSR's carrying values only. The reason is fixed
+and its impairment entry added in Story 13.6c (#197), before 13.7b. What was found: `brand_impairment_v1` declares
 QSR `none` because it "tags no impairment concept in any of four filings". That is wrong. QSR files
 `us-gaap:GoodwillAndIntangibleAssetImpairment`, undimensioned, value 0, for every year 2013-2025 (dev
 `raw_facts`; for FY2023-2025 also `qsr_instance.xml`, f-544 to f-546). No stored value is wrong; the
 reason and level are. No API or page reads `brand_figures` yet. AC 3's "verified reason" rule means
-this story must not pin it. Its QSR impairment entry waits for Lawrence's answer.
+this story must not pin it.
 
 **Decisions (D-t, D-u and D-v: all A, confirmed by Lawrence 2026-12-03):**
 
@@ -53,7 +54,7 @@ this story must not pin it. Its QSR impairment entry waits for Lawrence's answer
      `cpb:TrademarksKettleBrandMember`); the 10%-or-less disclosure across its rename (FY2023, FY2025;
      FY2024's 1,293M is in neither saved filing);
      Snyder's FY2025 impairment; one brand-year whose impairment is `insufficient_data`.
-   - QSR: one named brand's carrying value in two years, and its impairment absence (level `none`).
+   - QSR: one named brand's carrying value in two years. Its impairment absence moved to 13.6c (D-w).
    - ZTS: the "Brands" aggregate in two years, and its impairment absence (level `filer_only`).
 3. **Absence is pinned with its verified reason.** OTEX, SHOP and CP: no `brand_figures` and no
    `segment_payloads` row in any year, the segment-kind row's reason code, and the instance shown
@@ -90,6 +91,16 @@ this story must not pin it. Its QSR impairment entry waits for Lawrence's answer
   FY2024; ZTS Brands 66M FY2024 and 67M FY2025. Kettle's value never changes, so only the member name
   tells its years apart; the 10%-or-less figure changes value AND name.
 - `make brands` was run on dev on 2026-12-03 (approved): 178 rows at `concepts_v21`, which had none.
+
+- Design for task 2, so 13.6a's entries stay as written: an optional `context` map per figure, defaulting
+  to `{axis: member_as_filed}`, compared whole in both `filed_values` and `assert_stored`. QSR needs it:
+  its row's `source_axis` is the segment axis, beside `us-gaap:TradeNamesMember` on the class axis.
+  Check on dev which of the two its source fact's `member_as_filed` holds (not yet read).
+- Read by hand from the instances on 2026-12-03 (period end, context): Kettle 318M, 2023-07-30 c-16
+  (23-000109), 2024-07-28 c-218 and 2025-08-03 c-75 (25-000112); 10%-or-less 434M, 2023-07-30 c-21 and
+  2,587M, 2025-08-03 c-80; Snyder's impairment 150M, FY2025 c-70; QSR Tim Hortons 6,224M, 2025-12-31 c-359
+  and 5,972M, 2024-12-31 c-360; ZTS Brands 67M, 2025-12-31 c-367 and 66M, 2024-12-31 c-368.
+- Impairment levels come from the spec, not from the data, so a trimmed fixture cannot change them.
 
 ## Review focus
 
