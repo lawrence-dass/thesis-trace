@@ -5201,7 +5201,9 @@ story_13_3_brand_member_live_verification:
     concept, ImpairmentOfIntangibleAssetsExcludingGoodwill (FY2020 26M, FY2021
     27M, FY2022 39M, FY2023 35M, FY2024 15M, FY2025 5M). Not one impairment fact
     carries a member, in any of four filings.
-    (3) QSR — no impairment concept appears in any of its four filings.
+    (3) QSR — no impairment concept appears in any of its four filings. [SUPERSEDED
+    2026-12-03: QSR files GoodwillAndIntangibleAssetImpairment company-wide; see
+    story_13_6c_qsr_impairment_is_filer_level.]
     (4) Rao's — cpb:TrademarksRaosMember appears from the FY2024 filing (Sovos
     closed March 2024) carrying IndefiniteLivedIntangibleAssetsExcludingGoodwill
     and IndefinitelivedIntangibleAssetsAcquired, and NEVER an impairment. Rao's
@@ -6947,3 +6949,50 @@ piotroski_signals_under_cite_their_inputs:
     drift again; literal tests per signal; `make rescore` with
     scripts/check_rescore_unchanged.py (expect piotroski links 3154 -> about 3154 + 11 per
     computed run, no score change).
+
+story_13_6c_qsr_impairment_is_filer_level:
+  status: done
+  found: 2026-12-03
+  found_by: >
+    Story 13.6b, pinning QSR's golden entries (decision D-w). Live-verified in Story
+    13.6c: one data.sec.gov company-facts fetch for QSR (CIK 0001618756) only,
+    10-K annual facts re-bucketed on `end`, not `fy`.
+  question: >
+    Does QSR file any impairment concept, and at what level? brand_impairment_v1 said
+    it files none (story_13_3_brand_member_live_verification, item 3).
+  finding: >
+    It does, company-wide only. us-gaap:GoodwillAndIntangibleAssetImpairment is 0 in
+    every fiscal year 2013-2025, and the saved FY2025 instance carries it with no
+    member (contexts c-1, c-8, c-21: FY2025, 2024, 2023). No impairment fact in that
+    instance sits on the segment or class axis. QSR's other impairment-named tags are
+    not brand charges: GainLossOnSalesOfAssetsAndAssetImpairmentCharges (a combined
+    figure, every year) and ImpairmentOfLongLivedAssetsToBeDisposedOf (FY2012-13 only).
+    Item 3 of story_13_3_brand_member_live_verification is superseded by this entry.
+    Probable cause, not verified: that pass read instances through the member-fact
+    parser, which keeps dimensioned facts, and QSR's charge has no member.
+  resolution: >
+    brand_impairment_v2 (decision D-x, Lawrence 2026-12-03): QSR is `filer_only`, the
+    same level as ZTS; the shared reason's text names no tag, and each filer's note
+    names its own. v1 is unedited. On dev at concepts_v21, `make brands` wrote 88 v2
+    rows; compared semantic fields with v1 (excluding surrogate ID, formula_version
+    and computed_at), CPB's 50 and ZTS's 8 are identical, and
+    QSR's 30 changed only level and reason (none/filer_tags_no_impairment ->
+    filer_only/impairment_reported_only_at_filer_level), all insufficient_data with
+    no value (decision D-e). Golden entries: QSR Tim Hortons FY2025 and FY2024.
+  old_rows: >
+    Decision D-y: v1 impairment rows stay in dev and production beside v2, as every
+    mapping_version bump leaves its rows. Nothing reads brand_figures yet; 13.7b reads
+    the current FORMULA_VERSION.
+  not_rendered: >
+    No API or page reads brand_figures until 13.7a/13.7b, so DoD rule 5 has nothing
+    to render in this story. 13.8a renders it.
+  codex_review_2026_12_03: >
+    Independently corroborated all 88 row pairs using a local connection forced
+    read-only: CPB 50 and ZTS 8 unchanged in every semantic field, QSR 30 differing
+    only in level/reason. Stored QSR annual company-wide facts cover FY2013-2025
+    at 0 USD. No dev/production rows written and no financial-provider requests.
+    Fixed the golden harness's missing-brand/context bridge, current-formula
+    selection alongside retained v1, class-axis behavioral controls and the
+    historical-v2 test's dependence on the latest default. See the story review.
+    Shared reason text meets D-x; its note reference is maintainer prose, so 13.7b
+    should use the filer rationale when choosing reader-facing wording.

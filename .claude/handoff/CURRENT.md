@@ -1,57 +1,62 @@
-# Handover — 2026-12-03 10:08 | Claude Code (Opus 5.5)
+# Handover — 2026-12-03 11:27 | Claude Code (Opus 5.5)
 
 ## Mode
-Mid-task
+Task complete
 
 ## Focus
-- **Task**: Story 13.6b, golden entries for every filer (#186, M1, due 2026-12-18)
-- **Branch**: `claude/story-13-6b-golden-entries-2026-12-03`, worktree `.worktrees/13-6b` (`.env` linked), pushed at `33870a8`, no PR
-- **State**: mid-task, nothing blocking
-- **Progress**: tasks 0 and 1 of 0-6 done
+- **Task**: Story 13.6b, golden entries for every filer (#186, M1). MERGED as PR #198 (8d6c366).
+- **Branch**: none open. Worktree `.worktrees/13-6b` still exists; remove it.
+- **State**: complete. Next story 13.6c (#197) not started.
+- **Progress**: M1 (due 2026-12-18): 13.6c, 13.7a, 13.8b remain. No open PRs.
 
 ## Resume Point
-Task 2: extend `backend/tests/test_golden_dimensioned.py`. Add the optional `context` map for
-QSR's two dimensions, `insufficient_data` figures, and a filer-level `absent` block. An absence
-must first prove that the instance's facts were stored. The design and the hand-read values with
-their context ids are in the story's Dev Notes. First check on dev what a QSR source fact's
-`member_as_filed` holds.
+Start Story 13.6c (#197, `13-6c-qsr-s-impairment-reason-matches-what-it-files`, backlog in
+sprint-status). QSR files `us-gaap:GoodwillAndIntangibleAssetImpairment` (undimensioned, 0, every
+year 2013-2025), so `backend/formulas/specs/brand_impairment_v1.yaml` declaring QSR `none`
+("tags no impairment concept") is wrong. Write the story file first (`bmad-create-story`). The fix
+needs a new spec version (frozen once stamped), so expect decisions to ask Lawrence. Also add
+13.6c's golden entry for QSR's impairment, which 13.6b deliberately left out (D-w).
 
 ## Uncommitted Files
-- Worktree: none.
-- Main checkout: this handover and its archive copy, plus the old
-  `.claude/settings.local.json.bak-2026-10-08` (not ours).
+Main checkout (1 commit behind origin/main): CURRENT.md and archive/2026-12-03-10-08.md (both now
+merged via #198, so the local copies are stale), this handover and its archive copy, and
+`.claude/settings.local.json.bak-2026-10-08` (not ours, leave it).
 
 ## What Happened This Session
-- Merged: #159, #183, #195 (13.5c) and #196 (13.6a). The v1.0 plan and `docs/CODE_REVIEW.md` were adopted.
-- Render was deployed to `dcf3c56`. #196 needs no deploy.
-- Fetched and trimmed the CPB FY2023 and OTEX FY2025 filings. No further SEC fetch is approved.
-- Ran `make brands` on dev: 178 rows at `concepts_v21`.
+- 13.6b: harness gained a `context` map, `insufficient_data` figures and a filer-level `absent`
+  block; CPB/QSR/ZTS pinned, OTEX/SHOP/CP absences pinned; 53 mutations, later 56.
+- Codex round 1 found 3 blocking harness gaps (F1-F3), fixed in its own commits; checked one by
+  one and declared safe. F4/F5 (trim script) deferred:
+  `engineering-findings.yaml#instance_fixture_trim_loses_qname_bindings_and_nil_facts`.
+- Found: QSR's citation `member_as_filed` is the class member (TradeNamesMember); the brand is
+  only in `dimensions`. 13.7a must read it there (recorded in the golden_harness finding).
+- CI frontend failed once on a Google Fonts download in `next build`; unrelated to the code.
+  Lawrence merged anyway; not to be chased.
+- Wrote a reusable playbook outside this repo: ~/Documents/projects/dev-playbook/PLAYBOOK.md.
 
 ## Decisions Made
-- D-t, D-u, D-v: all A. D-w: A, so 13.6b pins no QSR impairment entry. 13.6c (#197) fixes the
-  reason and must merge before 13.7b.
-- Render Auto-Deploy stays off. Ask before every deploy or production endpoint request.
-- CPB's 10%-or-less figure is pinned for FY2023 and FY2025, not FY2024.
+- Ralph/AFK loop: adopt for the NEXT project per the playbook (Docker Desktop sandbox, staged
+  Codex: manual first, then `codex exec`). Not on ThesisTrace now unless Lawrence asks.
+- Self-hosting the font (`next/font/local`) is backlog, not v1.0 (frozen list).
 
 ## Context Needed
-- **Approved, still to do: a read-only production count.** First confirm that a nightly run (about
-  12:44 UTC) succeeded on a commit that includes #195. Use an uncommitted script that reuses
-  `scripts/prod_db.py`'s `parts`, `url` and `masker` in a read-only transaction. Count CPB
-  `segment_payloads` (expect 48), `issuer_segment_kinds` (one per company), and `brand_figures` by
-  version. Report any difference; fix nothing without asking.
-- Friday 2026-12-04: ten-minute schedule check.
-- 13.6a was the first review using the guide. After three, ask whether it helps.
+- Approved, still to do: read-only production count (see archive/2026-12-03-10-08.md, Context
+  Needed) — confirm a nightly run succeeded on a commit including #195 first.
+- Friday 2026-12-04: ten-minute schedule check. Reviews using the guide so far: 13.6a, 13.6b
+  (ask after three whether it helps).
+- sprint-status still says 13.6b `review` on main; set it to `done # merged #198, 2026-12-03`
+  in the next PR.
 
 ## Next Action
-1. Run `git -C .worktrees/13-6b status`, then read the 13.6b story file and start task 2.
-2. After the pre-review checks, open the PR (`Closes #186`) and give the one-line Codex prompt.
-   Never merge. Copy this handover and its archive copy into that PR.
-3. Then 13.6c, then 13.7a.
+1. In the main checkout, discard the stale handover copies, then `git pull origin main`
+   (carry THIS handover across). `git worktree remove .worktrees/13-6b`.
+2. New worktree for 13.6c, copy this handover in, then `bmad-create-story` for 13.6c.
 
 ## References
-- In `.worktrees/13-6b/_bmad-output/implementation-artifacts/`:
-  `13-6b-golden-entries-for-every-filer-resolving-or-not.md`, `sprint-status.yaml`
-- In `.worktrees/13-6b/`: `scripts/verify_dimensioned_golden_guards.py`, `docs/CODE_REVIEW.md`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml` (Epic 13 block)
+- `backend/formulas/specs/brand_impairment_v1.yaml`
+- `docs/CODE_REVIEW.md`
+- project-context.md: .claude/context/project-context.md
 
 ---
-*Generated by /session-end — 2026-12-03 10:08*
+*Generated by /session-end — 2026-12-03 11:27*

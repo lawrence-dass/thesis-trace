@@ -35,6 +35,7 @@ NAMED = "test_a_filing_that_names_a_brand_or_another_segment_is_not_absent"
 GAINED = "test_an_absent_filer_that_gains_a_row_is_rejected"
 BRANDS, SEGMENTS, RUN = "brands/store.py", "segments/store.py", "pipeline/run.py"
 GOLDEN, HARNESS = "tests/golden/phase1_golden.yaml", "tests/test_golden_dimensioned.py"
+IMPAIRMENT_SPEC = "formulas/specs/brand_impairment_v2.yaml"
 # The newest US-GAAP spec, found rather than named: the next mapping story adds another.
 MAPPING = str(
     max(
@@ -96,7 +97,12 @@ CASES = {
         HARNESS, '    assert entries, "no dimensioned golden entries"', "    entries = entries or []", FORMAT),
     "empty_figures_accepted": (HARNESS, "        assert entry[\"figures\"], f", "        assert True, f", FORMAT),
     "unread_figure_key_accepted": (
-        HARNESS, "                assert set(figure) == keys, f", "                assert True, f", FORMAT),
+        HARNESS, '                keys = FIGURE_KEYS | ({"context"} & set(figure))\n                assert set(figure) == keys, f',
+        '                keys = FIGURE_KEYS | ({"context"} & set(figure))\n                assert True, f', FORMAT),
+    # 13.6c: a missing figure's keys are checked by the same rule.
+    "unread_missing_figure_key_accepted": (
+        HARNESS, '                keys = NO_VALUE_KEYS | ({"context"} & set(figure))\n                assert set(figure) == keys, f',
+        '                keys = NO_VALUE_KEYS | ({"context"} & set(figure))\n                assert True, f', FORMAT),
     # --- Story 13.6b: the golden data ---
     "golden_reason": (
         GOLDEN, "reason: no_impairment_disclosed_for_brand\n", "reason: filer_tags_no_impairment\n", MATCH),
@@ -129,7 +135,8 @@ CASES = {
     "reason_comparison_off": (HARNESS, "        assert got == want, f", "        assert True, f", MISSING),
     "charged_brand_accepted": (HARNESS, "    assert not charged, f", "    assert True, f", MISSING),
     "unnamed_brand_accepted": (
-        HARNESS, "    assert any(brand in f.members for f in now), f", "    assert True, f", MISSING),
+        HARNESS, "    assert any(set(context.items()) <= set(f.members) for f in now), (", "    assert True, (",
+        MISSING),
     "unreported_concept_accepted": (HARNESS, "    assert reported, f", "    assert True, f", MISSING),
     "charged_brands_accepted_as_filer_only": (
         HARNESS, "        assert not per_brand, f", "        assert True, f", MISSING),
@@ -175,6 +182,68 @@ CASES = {
     "zero_facts_accepted": (HARNESS, '            assert absent["dimensioned_facts"] > 0, f', "            assert True, f", FORMAT),
     "qsr_level_none_accepted": (
         HARNESS, '                assert figure["level"] in ("brand", "filer_only"), f', "                assert True, f", FORMAT),
+    # --- Story 13.6c: QSR's impairment is company-wide (D-x) ---
+    "golden_qsr_reason_reverted": (
+        GOLDEN, 'fiscal_year: 2025\n        period_end: "2025-12-31"\n'
+        "        reason: impairment_reported_only_at_filer_level\n        level: filer_only\n"
+        '        accession: "0001618756',
+        'fiscal_year: 2025\n        period_end: "2025-12-31"\n'
+        "        reason: filer_tags_no_impairment\n        level: filer_only\n"
+        '        accession: "0001618756', MATCH),
+    "golden_qsr_level_none": (
+        GOLDEN, 'fiscal_year: 2025\n        period_end: "2025-12-31"\n'
+        "        reason: impairment_reported_only_at_filer_level\n        level: filer_only\n"
+        '        accession: "0001618756',
+        'fiscal_year: 2025\n        period_end: "2025-12-31"\n'
+        "        reason: impairment_reported_only_at_filer_level\n        level: none\n"
+        '        accession: "0001618756', MATCH),
+    "golden_qsr_level_brand": (
+        GOLDEN, "        level: filer_only\n        accession: \"0001618756-26-000017\"\n"
+        "        axis: us-gaap:StatementBusinessSegmentsAxis\n        member_as_filed: us-gaap:TradeNamesMember\n"
+        "        context:\n          us-gaap:StatementBusinessSegmentsAxis: qsr:TimHortonsMember\n"
+        "          us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis: us-gaap:TradeNamesMember\n"
+        "        filed_concept: us-gaap:GoodwillAndIntangibleAssetImpairment\n      - store",
+        "        level: brand\n        accession: \"0001618756-26-000017\"\n"
+        "        axis: us-gaap:StatementBusinessSegmentsAxis\n        member_as_filed: us-gaap:TradeNamesMember\n"
+        "        context:\n          us-gaap:StatementBusinessSegmentsAxis: qsr:TimHortonsMember\n"
+        "          us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis: us-gaap:TradeNamesMember\n"
+        "        filed_concept: us-gaap:GoodwillAndIntangibleAssetImpairment\n      - store", MATCH),
+    "golden_qsr_context_dropped": (
+        GOLDEN, "        context:\n          us-gaap:StatementBusinessSegmentsAxis: qsr:TimHortonsMember\n"
+        "          us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis: us-gaap:TradeNamesMember\n"
+        "        filed_concept: us-gaap:GoodwillAndIntangibleAssetImpairment\n      - store",
+        "        filed_concept: us-gaap:GoodwillAndIntangibleAssetImpairment\n      - store", MATCH),
+    "spec_qsr_level_reverted": (
+        IMPAIRMENT_SPEC, '  "0001618756":  # QSR\n    level: filer_only\n',
+        '  "0001618756":  # QSR\n    level: none\n', MATCH),
+    "spec_version_not_bumped": (
+        "brands/impairment.py", 'FORMULA_VERSION = "brand_impairment_v2"',
+        'FORMULA_VERSION = "brand_impairment_v1"', MATCH),
+    "missing_figure_context_ignored": (
+        HARNESS, "    brand = (figure[\"axis\"], context[figure[\"axis\"]])",
+        "    brand = (figure[\"axis\"], figure[\"member_as_filed\"])", "test_qsrs_missing_impairment_reads_the_brand_from_its_context"),
+    "missing_figure_identity_ignored": (
+        HARNESS, "        assert identity_source.dimensions == _context(figure), (",
+        "        assert True, (", "test_a_missing_brand_cannot_borrow_another_brands_context"),
+    "brand_formula_version_ignored": (
+        HARNESS, '        query = query.where(BrandFigure.formula_version == BRAND_FORMULAS[figure["figure"]])',
+        "        query = query", "test_a_brand_figure_under_another_formula_is_not_current"),
+    "golden_qsr_impairment_cites_another_brand": (
+        GOLDEN, "        context:\n          us-gaap:StatementBusinessSegmentsAxis: qsr:TimHortonsMember\n"
+        "          us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis: us-gaap:TradeNamesMember\n"
+        "        filed_concept: us-gaap:GoodwillAndIntangibleAssetImpairment\n      - store",
+        "        context:\n          us-gaap:StatementBusinessSegmentsAxis: qsr:BurgerKingMember\n"
+        "          us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis: us-gaap:TradeNamesMember\n"
+        "        filed_concept: us-gaap:GoodwillAndIntangibleAssetImpairment\n      - store", MATCH),
+    "per_brand_checks_only_the_figure_axis": (
+        HARNESS, "    per_brand = [f for f in impairments if set(context) & set(dict(f.members))]",
+        "    per_brand = [f for f in impairments if figure[\"axis\"] in dict(f.members)]",
+        "test_qsrs_missing_impairment_reads_the_brand_from_its_context"),
+    "class_axis_checks_only_the_named_concept": (
+        HARNESS, "    per_brand = [f for f in impairments if set(context) & set(dict(f.members))]",
+        '    per_brand = [f for f in impairments if figure["axis"] in dict(f.members) or '
+        '(f.concept == figure["filed_concept"] and set(context) & set(dict(f.members)))]',
+        "test_qsrs_missing_impairment_reads_the_brand_from_its_context"),
     "filer_entry_dropped": (GOLDEN, "  - ticker: SHOP\n    fixture: shop_real_company_facts.json\n    instances:",
         "  - ticker: SHOPX\n    fixture: shop_real_company_facts.json\n    instances:",
         "test_every_us_gaap_filer_in_the_epic_is_pinned"),

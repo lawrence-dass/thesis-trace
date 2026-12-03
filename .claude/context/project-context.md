@@ -328,3 +328,11 @@
 - **Two errors from the same 500 page meant different things.** `ProgrammingError` = connected,
   schema behind. asyncpg `InternalServerError` "tenant/user not found" = never logged in. Read
   the error type before choosing a fix.
+
+## Learnings — 2026-12-03
+
+- **A count proves how many facts were stored, not which ones.** 13.6b's absence check matched
+  the stored dimensioned facts to a literal count, and swapping one fact for a different one
+  kept the count and passed. The fix compares each fact's contents against an independent
+  reader. When a check counts rows to prove something was stored, ask whether a substitution
+  would also pass. [Source: PR #198, Codex F3, commit 35fa981]
