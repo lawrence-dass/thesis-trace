@@ -77,6 +77,23 @@ Out of scope: entries for every filer and the `insufficient_data` entries (13.6b
 - Do not pin `MAPPING_VERSION` as a literal: the next mapping story would break the test.
 - No live provider requests.
 
+## Codex review (2026-12-03)
+
+- **F1, blocking — independent reader accepted a qualified subset (fixed).** Added
+  a `domestic` non-XDT qualifier inside Snyder's `c-73` segment while preserving
+  its sole explicit member. `make test-one T=tests/test_review_136a_probes.py`
+  exited 2: `test_non_xdt_qualifier_is_not_a_member_alone` expected no match but
+  received `(470000000, USD)`. This contradicted AC 3; the "member alone" claim
+  was correct, and the reader was incomplete. It now rejects unknown XML or
+  mixed text in segment/scenario containers and counts only their direct member
+  children. Controls cover both containers, mixed text and a second explicit
+  dimension, with a positive check on the original saved fact. The audit must
+  kill `unrecognized_context_content_ignored` by the named assertion.
+  XBRL 2.1 permits arbitrary XML in these containers: see
+  https://www.xbrl.org/WGN/dimensions-use/WGN-2015-03-25/dimensions-use-WGN-2015-03-25.html.
+  No production parser or fixture was changed; production hardening beyond this
+  independent guard is outside this story's frozen scope.
+
 ## Review focus
 
 Claims to check, not facts:

@@ -42,6 +42,8 @@ STORES = {
     "brand_figures": (BrandFigure, "brand_key", "figure", "source_axis"),
     "segment_payloads": (SegmentPayload, "member_key", "canonical_concept", "axis"),
 }
+XBRLI = "{http://www.xbrl.org/2003/instance}"
+EXPLICIT_MEMBER = "{http://xbrl.org/2006/xbrldi}explicitMember"
 
 
 def validate(entries) -> list[dict]:
@@ -93,13 +95,18 @@ def filed_values(path: Path, cik: str, figure: dict) -> set[tuple[Decimal, str]]
         if local(element) == "unit":
             measures = [m.text.strip() for m in element.iter() if local(m) == "measure"]
             units[element.get("id")] = "/".join(m.removeprefix("iso4217:") for m in measures)
-        if local(element) != "context":
+        if element.tag != f"{XBRLI}context":
+            continue
+        containers = element.findall(f"{XBRLI}entity/{XBRLI}segment") + element.findall(f"{XBRLI}scenario")
+        # A single recognized dimension does not prove the context is otherwise
+        # unqualified. XBRL 2.1 also permits non-dimensional XML here. Fail closed
+        # rather than repeating ingestion's assumption that it can be ignored.
+        if any(_has_other_context_content(c) for c in containers):
             continue
         parts = list(element.iter())
         members = [
             (m.get("dimension"), (m.text or "").strip())
-            for m in parts
-            if local(m) in ("explicitMember", "typedMember")
+            for container in containers for m in container
         ]
         ends = [m.text.strip() for m in parts if local(m) in ("instant", "endDate")]
         ciks = [m.text.strip() for m in parts if local(m) == "identifier"]
@@ -115,6 +122,13 @@ def filed_values(path: Path, cik: str, figure: dict) -> set[tuple[Decimal, str]]
         for fact in root
         if fact.tag == tag and fact.get("contextRef") in contexts
     }
+
+
+def _has_other_context_content(container: ElementTree.Element) -> bool:
+    return bool((container.text or "").strip()) or any(
+        m.tag != EXPLICIT_MEMBER or len(m) or (m.tail or "").strip()
+        for m in container
+    )
 
 
 def assert_filed(entry: dict, cik: str, figure: dict) -> None:
@@ -201,6 +215,35 @@ async def run_entry(db_session: AsyncSession, entry: dict) -> str:
 
 
 # --- the tests ---------------------------------------------------------------
+
+
+@pytest.mark.parametrize("location, extension", [
+    ("segment", '<review:subset xmlns:review="http://review.example/qualifier">domestic</review:subset>'),
+    ("scenario", '<review:subset xmlns:review="http://review.example/qualifier">domestic</review:subset>'),
+    ("segment", "domestic"),
+    ("segment", '<xbrldi:explicitMember dimension="us-gaap:FairValueByMeasurementFrequencyAxis">us-gaap:FairValueMeasurementsNonrecurringMember</xbrldi:explicitMember>'),
+])
+def test_independent_reader_rejects_context_qualifiers(tmp_path, location, extension) -> None:
+    entries = [e for e in load_entries() if e["ticker"] == "CPB"]
+    assert len(entries) == 1
+    figures = [f for f in entries[0]["figures"] if (
+        f["store"], f["member_key"], f["figure"], f["fiscal_year"]
+    ) == ("brand_figures", "snyders_of_hanover", "carrying_value", 2025)]
+    assert len(figures) == 1
+    (figure,) = figures
+    original_path = FIXTURES / "cpb_instance.xml"
+    assert filed_values(original_path, "0000016732", figure) == {(Decimal("470000000"), "USD")}
+    original = original_path.read_text()
+    start = original.index('<ns0:context id="c-73">')
+    end = original.index("</ns0:context>", start)
+    context = original[start:end]
+    if location == "segment":
+        changed = context.replace("<ns0:segment>", "<ns0:segment>" + extension, 1)
+    else:
+        changed = context + f"<ns0:scenario>{extension}</ns0:scenario>"
+    path = tmp_path / "qualified.xml"
+    path.write_text(original[:start] + changed + original[end:])
+    assert filed_values(path, "0000016732", figure) == set()
 
 
 @requires_db
