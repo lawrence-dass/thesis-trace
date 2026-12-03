@@ -223,7 +223,7 @@ development_status:
   13-5a-cpb-s-segment-concepts-mapped: done  # merged #158, 2026-10-10
   13-5b-segment-figures-materialized-into-their-own-store: done  # merged #159, 2026-12-03
   13-5c-each-filer-s-segment-kind-recorded-as-data: done  # merged #195, 2026-12-03
-  13-6a-the-golden-harness-can-express-a-dimensioned-fact: ready-for-dev
+  13-6a-the-golden-harness-can-express-a-dimensioned-fact: review
   13-6b-golden-entries-for-every-filer-resolving-or-not: backlog
   13-7a-provenance-carries-the-member: backlog
   13-7b-the-acquisition-performance-section: backlog

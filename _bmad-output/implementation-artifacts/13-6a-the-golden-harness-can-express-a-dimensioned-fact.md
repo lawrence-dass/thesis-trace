@@ -4,7 +4,7 @@ baseline_commit: dcf3c56
 
 # Story 13.6a: The golden harness can express a dimensioned fact
 
-Status: ready-for-dev (blocked on decisions D-q, D-r and D-s)
+Status: review
 
 GitHub issue: #185 (milestone M1: Data ready, due 2026-12-18). The PR body says `Closes #185`.
 
@@ -21,16 +21,16 @@ Test code and golden YAML only. No production code, mapping, migration, API or p
 
 Out of scope: entries for every filer and the `insufficient_data` entries (13.6b).
 
-**Decisions (PROPOSED, not yet confirmed by Lawrence):**
+**Decisions (Lawrence, 2026-12-03, all as recommended):**
 
-- **D-q: where the entries live.** Recommended: a new top-level `dimensioned:` list in
+- **D-q: where the entries live.** A new top-level `dimensioned:` list in
   `phase1_golden.yaml`, with its own test. The scalar entries and `_run_pipeline` stay untouched, so
-  the existing golden values cannot move. Alternative: extend each company's `expected` block, which
+  the existing golden values cannot move. Rejected: extending each company's `expected` block, which
   makes every scalar entry run through a second ingestion path.
-- **D-r: the proof entry.** Recommended: CPB, Snyder's of Hanover carrying value, FY2025 470M and
+- **D-r: the proof entry.** CPB, Snyder's of Hanover carrying value, FY2025 470M and
   FY2024 620M. Both years are in one filing and differ, so a wrong year or wrong member changes the
   number. Rao's is 1,470M in both years and would hide a year mix-up.
-- **D-s: brand renames across filings.** Recommended: 13.6b decides. One instance is one filing, so it
+- **D-s: brand renames across filings.** 13.6b decides. One instance is one filing, so it
   holds one era's member names; covering the older aliases needs a second CPB instance, which is not
   in the repo. 13.6a's format must allow several instances per entry, so 13.6b adds data only.
 
@@ -52,15 +52,16 @@ Out of scope: entries for every filer and the `insufficient_data` entries (13.6b
 
 ## Tasks / Subtasks
 
-- [ ] **0. Decisions D-q, D-r and D-s confirmed** and recorded above with the date.
-- [ ] **1. Format and proof entry** in `backend/tests/golden/phase1_golden.yaml` (AC 1, 2).
-- [ ] **2. Harness** in `backend/tests/test_golden_dimensioned.py` (AC 1, 2, 3, 5).
-- [ ] **3. Corruption tests** (AC 4).
-- [ ] **4. Mutations:** break the carrying-value stage and the member mapping, and confirm the golden
-      entry fails by assertion. Record each with the test that caught it.
-- [ ] **5. Records:** update `golden_harness_cannot_reach_dimensioned_member_facts`, tracker, "Review
+- [x] **0. Decisions D-q, D-r and D-s confirmed** and recorded above with the date.
+- [x] **1. Format and proof entry** in `backend/tests/golden/phase1_golden.yaml` (AC 1, 2).
+- [x] **2. Harness** in `backend/tests/test_golden_dimensioned.py` (AC 1, 2, 3, 5).
+- [x] **3. Corruption tests** (AC 4).
+- [x] **4. Mutations:** break the carrying-value stage and the member mapping, and confirm the golden
+      entry fails by assertion. Record each with the test that caught it. In
+      `scripts/verify_dimensioned_golden_guards.py`.
+- [x] **5. Records:** update `golden_harness_cannot_reach_dimensioned_member_facts`, tracker, "Review
       focus" below.
-- [ ] **6. Pre-review checks** after the last edit: full backend and frontend suites, lint, results in
+- [x] **6. Pre-review checks** after the last edit: full backend and frontend suites, lint, results in
       the PR body.
 
 ## Dev Notes
@@ -78,4 +79,14 @@ Out of scope: entries for every filer and the `insufficient_data` entries (13.6b
 
 ## Review focus
 
-To be written when the work is done.
+Claims to check, not facts:
+
+- **Independence.** `filed_values` must not share code or assumptions with `ingestion/inline_xbrl.py`.
+  Look for a filing shape where it would accept a value that is not the member's own.
+- **The entry fails for the right reason.** Corrupting a golden value is caught by the filing check
+  first; `test_a_corrupted_dimensioned_figure_is_rejected` exercises the stored check separately.
+- **Format limits.** It expresses only `ok` figures. An `insufficient_data` entry is 13.6b's, and its
+  strict key set will need extending there. Is anything else 13.6b needs missing?
+- **The segment figures go beyond D-r's proof entry.** They are there because AC 1 names the segment
+  store, and a branch of the harness no entry uses would be untested.
+- **The audit swaps file text in memory.** Check each case mutates what it claims to.

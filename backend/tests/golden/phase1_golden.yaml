@@ -811,3 +811,69 @@ companies:
     status: pending_fixture
   - ticker: MSFT
     status: pending_fixture
+
+# --- Dimensioned figures (Story 13.6a, 2026-12-03) ---------------------------
+# A figure that belongs to one brand or segment. Company facts carry no members,
+# so these entries also name Inline XBRL instances. Read by
+# test_golden_dimensioned.py ONLY; `companies` above never goes through this path.
+#
+# One instance is one filing, so it holds one era's member names. `instances` is a
+# list so an entry can span a brand rename (13.6b).
+#
+# Every value below was read by hand from cpb_instance.xml. The test finds it there
+# again with the standard library's XML parser, not ingestion/, before it looks at
+# what the pipeline stored. Context ids are cited for a human reader.
+dimensioned:
+  - ticker: CPB
+    fixture: cpb_company_facts.json
+    instances:
+      - {fixture: cpb_instance.xml, accession: "0000016732-25-000112", fiscal_year: 2025}
+    figures:
+      # Snyder's of Hanover, not Rao's: Rao's is 1,470M in both years, which would
+      # hide a year mix-up. Contexts c-73 and c-216.
+      - store: brand_figures
+        member_key: snyders_of_hanover
+        figure: carrying_value
+        fiscal_year: 2025
+        period_end: "2025-08-03"
+        value: 470000000
+        unit: USD
+        accession: "0000016732-25-000112"
+        axis: us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis
+        member_as_filed: cpb:TrademarksSnydersOfHanoverMember
+        filed_concept: us-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill
+      - store: brand_figures
+        member_key: snyders_of_hanover
+        figure: carrying_value
+        fiscal_year: 2024
+        period_end: "2024-07-28"
+        value: 620000000
+        unit: USD
+        accession: "0000016732-25-000112"
+        axis: us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis
+        member_as_filed: cpb:TrademarksSnydersOfHanoverMember
+        filed_concept: us-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill
+      # Meals & Beverages revenue, so the segment store is exercised too. Contexts
+      # c-207 and c-203.
+      - store: segment_payloads
+        member_key: meals_beverages
+        figure: segment_revenue
+        fiscal_year: 2025
+        period_end: "2025-08-03"
+        value: 6050000000
+        unit: USD
+        accession: "0000016732-25-000112"
+        axis: us-gaap:StatementBusinessSegmentsAxis
+        member_as_filed: cpb:MealsBeveragesMember
+        filed_concept: us-gaap:Revenues
+      - store: segment_payloads
+        member_key: meals_beverages
+        figure: segment_revenue
+        fiscal_year: 2024
+        period_end: "2024-07-28"
+        value: 5258000000
+        unit: USD
+        accession: "0000016732-25-000112"
+        axis: us-gaap:StatementBusinessSegmentsAxis
+        member_as_filed: cpb:MealsBeveragesMember
+        filed_concept: us-gaap:Revenues

@@ -5869,6 +5869,14 @@ golden_harness_cannot_reach_dimensioned_member_facts:
     per-era alias coverage would need an earlier CPB instance fixture that does
     not yet exist in the repo; whether FY2022/FY2023 instances are small enough
     to commit alongside the current 302 KB one is unmeasured.
+  update_2026_12_03: >
+    Story 13.6a closed the harness half. The golden file covers both pipelines in separate
+    lists (decision D-q): `dimensioned:` is read only by tests/test_golden_dimensioned.py,
+    so the company-facts entries are untouched. Each figure is checked against the instance
+    with the standard library's XML parser, then against the committed row and the filed
+    fact it cites. `instances` is a list, so an entry can span eras. STILL OPEN for 13.6b
+    (decision D-s): the per-era aliases, which need a second CPB instance, and a way to
+    express an `insufficient_data` figure.
 
 
 story_13_4c_brand_carrying_value_materialized:
