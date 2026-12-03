@@ -188,3 +188,35 @@ claude-opus-5-5
   `pipeline_commits_payloads_before_the_kind` must fail
   `test_a_kind_write_failure_rolls_back_its_filed_payloads` by assertion. The
   existing single-transaction production code is correct and remains unchanged.
+- **F3, should-fix — absence-branch status coverage (fixed).** Removing
+  `status = 'insufficient_data' AND` from the migration CHECK still passed
+  `make test-one T=tests/test_segment_kinds.py` (exit 0, 20 passed). The existing
+  unknown-status case carried a kind, so it only guarded the other branch. Added
+  the literal `unknown` / NULL kind / `not_reviewed` tuple for both model and
+  Alembic schemas. Re-running the same mutation fails
+  `test_the_table_refuses_a_kind_with_a_reason_or_neither[alembic]` with
+  `DID NOT RAISE` (make exit 2); restored. The original CHECK is correct; only
+  the test coverage changed.
+- **Additional loader controls:** duplicate keys at the root and nested levels,
+  single/double quoting, escaped keys, aliases, and ambiguous merge mappings.
+  The loader rejects decoded duplicates. Merge tags are unsupported and fail
+  closed; no shape tested silently overwrote an answer. A bad spec fails at
+  module import before the nightly command fetches or writes anything, which is
+  the correct outcome for a broken shared configuration.
+- **Other criteria verified:** the runtime `SEGMENT_AXES` comes from executed
+  segment-member declarations, so every payload-producing filer is checked.
+  The upsert refreshes each non-key field and retains historical kind versions.
+  The migration/model pair has the same key, status constraint and column types;
+  one head, parent `c4e8b1d93f27`. Render and nightly migration gates precede new
+  code. No figure/scoring/mapping implementation changed.
+- **Evidence limits preserved:** SHOP, CP and OTEX notes match the one-latest-10-K
+  survey recorded in `acquisition_epic_scoped_to_us_gaap_filers`; no older-filing
+  claim was added. D-n, D-o and D-p remain unchanged. The earlier 48-row dev hash
+  and 14-row dev write evidence were not re-executed: this review permits no
+  dev/production writes. No live provider requests were made. AC 7's live-store
+  comparison remains prior evidence, not a fresh verification.
+- **Final checks:** after the last edit, run `make test`, `make lint`, and all
+  three required segment audits. The kind audit now has 19 mandatory mutations;
+  payload and mapping audits retain their 15 and 12. All three findings are
+  should-fix coverage gaps; no blocking production defect was confirmed. The
+  story remains `review` here and in sprint status.

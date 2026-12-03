@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+import yaml
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
 from sqlalchemy import insert, inspect, select, update
@@ -96,6 +97,34 @@ def test_the_loader_rejects(old, new, message) -> None:
 
 def test_the_spec_says_a_shared_kind_is_not_a_licence_to_compare() -> None:
     assert "Two filers with the same kind are still not comparable" in SEGMENT_KINDS.note
+
+
+@pytest.mark.parametrize("text", [
+    VALID + "\nkind_version: other\n",
+    VALID.replace(CPB_LINE, CPB_LINE + "\n  '0000016732': {kind: brand, note: n}"),
+    VALID.replace(CPB_LINE, CPB_LINE + '\n  "00000167\\u00332": {kind: brand, note: n}'),
+    VALID.replace(CPB_LINE, '"0000016732": {kind: product_category, "k\\u0069nd": brand, note: n}'),
+    VALID.replace(CPB_LINE, '"0000016732": {&field kind: product_category, *field : brand, note: n}'),
+    VALID.replace("undeclared: {reason_code: not_reviewed, note: n}",
+                  "undeclared: {reason_code: not_reviewed, note: n, note: overridden}"),
+])
+def test_duplicates_are_rejected_after_yaml_decoding_at_every_mapping_depth(text) -> None:
+    with pytest.raises(ValueError, match="declared twice"):
+        parse_segment_kinds(text, AXES)
+
+
+@pytest.mark.parametrize("filers", [
+    '  "0000016732": {<<: {kind: product_category, note: n}, kind: brand}',
+    '  "0000016732": {<<: [{kind: product_category, note: n}, {kind: brand}]}',
+    '  <<: [{"0000016732": {kind: product_category, note: n}},'
+    ' {"0000016732": {kind: brand, note: n}}]',
+])
+def test_yaml_merges_cannot_silently_override_an_answer(filers) -> None:
+    # Merge keys are currently unsupported; either a YAML rejection or an
+    # explicit duplicate rejection is safe. Accepting the override is not.
+    text = VALID.replace("  " + CPB_LINE, filers)
+    with pytest.raises((ValueError, yaml.YAMLError)):
+        parse_segment_kinds(text, AXES)
 
 
 # --- what is stored (AC 2, 3, 5) ---------------------------------------------
@@ -292,6 +321,7 @@ async def test_the_table_refuses_a_kind_with_a_reason_or_neither(db_session, sch
         ("insufficient_data", None, None),
         ("insufficient_data", "brand", "not_reviewed"),
         ("unknown", "brand", None),
+        ("unknown", None, "not_reviewed"),
     ):
         with pytest.raises(IntegrityError, match="ck_issuer_segment_kinds_status"):
             async with db_session.begin_nested():
