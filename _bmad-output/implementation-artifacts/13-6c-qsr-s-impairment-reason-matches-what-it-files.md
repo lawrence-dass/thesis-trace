@@ -30,7 +30,7 @@ member and a value of 0, every year from 2013 to 2025. Sources: dev `raw_facts`,
 No stored *value* is wrong, because every QSR impairment row is `insufficient_data`. Only the
 level and reason are wrong. Found in 13.6b and logged as decision D-w.
 
-**Decisions (asked 2026-12-03, PENDING Lawrence's confirmation):**
+**Decisions (D-x and D-y: both A, confirmed by Lawrence 2026-12-03):**
 
 - **D-x: QSR's level and reason.**
   - **A (recommended):** level `filer_only`, the same as ZTS. In v2, the reason
@@ -77,7 +77,7 @@ level and reason are wrong. Found in 13.6b and logged as decision D-w.
 
 ## Tasks / Subtasks
 
-- [ ] **0. D-x and D-y confirmed** by Lawrence and recorded above with the date.
+- [x] **0. D-x and D-y confirmed** by Lawrence and recorded above with the date.
 - [ ] **1. Spec v2** (AC 1, 2): copy v1 to `brand_impairment_v2.yaml`, set `formula_version`,
       give QSR `level: filer_only` with a live-verified `note` (tag, years, value 0, no member)
       and a plain `rationale`, and make `impairment_reported_only_at_filer_level`'s text
@@ -156,7 +156,7 @@ level and reason are wrong. Found in 13.6b and logged as decision D-w.
 - Showing the reason on a page: 13.7b. Reading QSR's brand from `dimensions` in provenance: 13.7a.
 - Trim-script hardening (13.6b F4/F5): `instance_fixture_trim_loses_qname_bindings_and_nil_facts`.
 - Whether ZTS's or CPB's notes could be reworded: not touched. Their stored outputs must not move (AC 3).
-- Cleaning v1 rows out of dev or production (unless D-y = B).
+- Cleaning v1 rows out of dev or production (D-y = A: they stay).
 
 ## Review focus
 
