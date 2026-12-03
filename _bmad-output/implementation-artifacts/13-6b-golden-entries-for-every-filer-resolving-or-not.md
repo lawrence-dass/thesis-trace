@@ -4,7 +4,7 @@ baseline_commit: ede9ff2
 
 # Story 13.6b: Golden entries for every filer, resolving or not
 
-Status: ready-for-dev (blocked on decisions D-t, D-u and D-v)
+Status: in-progress
 
 GitHub issue: #186 (milestone M1: Data ready, due 2026-12-18). The PR body says `Closes #186`.
 
@@ -23,7 +23,14 @@ only. No production code, mapping, migration, API or page change.
 Out of scope: AAPL, MSFT, NVDA, KO (`not_reviewed`, D-p); BCE, SU, CCJ (out of scope, IFRS); following
 a figure to its raw row (13.6a's F5); the production parser's handling of unknown context content.
 
-**Decisions (PROPOSED, not yet confirmed by Lawrence):**
+**Open decision D-w (found 2026-12-03 while reading the QSR filing):** `brand_impairment_v1` declares
+QSR `none` because it "tags no impairment concept in any of four filings". That is wrong. QSR files
+`us-gaap:GoodwillAndIntangibleAssetImpairment`, undimensioned, value 0, for every year 2013-2025 (dev
+`raw_facts`; for FY2023-2025 also `qsr_instance.xml`, f-544 to f-546). No stored value is wrong; the
+reason and level are. No API or page reads `brand_figures` yet. AC 3's "verified reason" rule means
+this story must not pin it. Its QSR impairment entry waits for Lawrence's answer.
+
+**Decisions (D-t, D-u and D-v: all A, confirmed by Lawrence 2026-12-03):**
 
 - **D-t: the two missing filings.** Recommended: fetch both from www.sec.gov in one request, then trim
   them as the existing fixtures were: CPB (CIK 0000016732) FY2023 10-K 0000016732-23-000109, and OTEX
@@ -43,7 +50,8 @@ a figure to its raw row (13.6a's F5); the production parser's handling of unknow
    The company-facts fixture must carry the instance's accession.
 2. **Resolving filers.** Each value is a literal read from the filing by hand:
    - CPB: the brand rename (Kettle, FY2023 `cpb:TrademarkssKettleMember`, FY2024 and FY2025
-     `cpb:TrademarksKettleBrandMember`); the 10%-or-less disclosure across its rename (FY2023, FY2024);
+     `cpb:TrademarksKettleBrandMember`); the 10%-or-less disclosure across its rename (FY2023, FY2025;
+     FY2024's 1,293M is in neither saved filing);
      Snyder's FY2025 impairment; one brand-year whose impairment is `insufficient_data`.
    - QSR: one named brand's carrying value in two years, and its impairment absence (level `none`).
    - ZTS: the "Brands" aggregate in two years, and its impairment absence (level `filer_only`).
@@ -58,8 +66,10 @@ a figure to its raw row (13.6a's F5); the production parser's handling of unknow
 
 ## Tasks / Subtasks
 
-- [ ] **0. Decisions D-t, D-u and D-v confirmed** and recorded above with the date.
-- [ ] **1. Fixtures** (D-t), trimmed, with what was removed recorded.
+- [x] **0. Decisions D-t, D-u and D-v confirmed** and recorded above with the date.
+- [x] **1. Fixtures** (D-t), fetched 2026-12-03 and trimmed by `scripts/trim_instance_fixture.py`:
+      CPB FY2023 958 of 1,816 numeric facts, OTEX FY2025 1,047 of 1,953. The full OTEX document holds no
+      indefinite-lived class member and one segment member, `otex:ReportableSegmentMember`.
 - [ ] **2. Format and harness** (AC 1, 3, 4).
 - [ ] **3. Entries** (AC 2, 3), each with its hand-read source in a comment.
 - [ ] **4. Corruption tests and mutations** (AC 5), added to `verify_dimensioned_golden_guards.py`.
@@ -71,16 +81,15 @@ a figure to its raw row (13.6a's F5); the production parser's handling of unknow
 
 - Saved instances and the filing each should belong to, by the period ends they hold: CPB
   0000016732-25-000112, QSR 0001618756-26-000017, ZTS 0001555280-26-000011, SHOP 0001594805-26-000007.
-  CP's `cp_instance.xml` holds only 2023 and 2024 dates in its commonest periods: confirm its filing
-  before using it. Use the 10-K, never the 10-K/A (`acquisition_epic_scoped_to_us_gaap_filers`).
+  CP's names schema `cp-20251231.xsd` with a cover date of 2026-02-25, matching the original FY2025
+  10-K 0000016875-26-000008 (the 10-K/A was filed 2026-04-23), so no CP fetch was needed. Use the 10-K, never the 10-K/A (`acquisition_epic_scoped_to_us_gaap_filers`).
 - All of those accessions are in their company-facts fixtures. CPB's fixture has 10-Ks for FY2023-2025
   only, which is why the older filing is FY2023 and not FY2022.
 - Candidate values, from the dev store at `concepts_v21` (read 2026-12-03; NOT yet read from a filing,
   so not expectations): Kettle 318M in FY2023, FY2024 and FY2025; 10%-or-less 434M FY2023 and 1,293M
   FY2024; ZTS Brands 66M FY2024 and 67M FY2025. Kettle's value never changes, so only the member name
   tells its years apart; the 10%-or-less figure changes value AND name.
-- The dev store has no `brand_figures` rows at `concepts_v21`, only v19 and v20: `make brands` has not
-  been run there since the mapping moved. Tests do not depend on it. 13.7b's browser check will.
+- `make brands` was run on dev on 2026-12-03 (approved): 178 rows at `concepts_v21`, which had none.
 
 ## Review focus
 
