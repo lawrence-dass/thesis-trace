@@ -215,6 +215,16 @@ CASES = {
     "missing_figure_context_ignored": (
         HARNESS, "    brand = (figure[\"axis\"], context[figure[\"axis\"]])",
         "    brand = (figure[\"axis\"], figure[\"member_as_filed\"])", "test_qsrs_missing_impairment_reads_the_brand_from_its_context"),
+    "missing_figure_identity_ignored": (
+        HARNESS, "        assert identity_source.dimensions == _context(figure), (",
+        "        assert True, (", "test_a_missing_brand_cannot_borrow_another_brands_context"),
+    "golden_qsr_impairment_cites_another_brand": (
+        GOLDEN, "        context:\n          us-gaap:StatementBusinessSegmentsAxis: qsr:TimHortonsMember\n"
+        "          us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis: us-gaap:TradeNamesMember\n"
+        "        filed_concept: us-gaap:GoodwillAndIntangibleAssetImpairment\n      - store",
+        "        context:\n          us-gaap:StatementBusinessSegmentsAxis: qsr:BurgerKingMember\n"
+        "          us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis: us-gaap:TradeNamesMember\n"
+        "        filed_concept: us-gaap:GoodwillAndIntangibleAssetImpairment\n      - store", MATCH),
     "per_brand_checks_only_the_figure_axis": (
         HARNESS, "    per_brand = [f for f in impairments if set(context) & set(dict(f.members))]",
         "    per_brand = [f for f in impairments if figure[\"axis\"] in dict(f.members)]",

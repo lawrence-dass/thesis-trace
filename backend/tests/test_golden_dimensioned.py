@@ -32,6 +32,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import BrandFigure, CanonicalMemberFact, Filing, IssuerSegmentKind, RawFact, SegmentPayload
+from brands.store import FORMULA_VERSION as CARRYING_VERSION
 from canonicalization.mappings import MAPPING_VERSION
 from tests.conftest import requires_db
 
@@ -320,6 +321,26 @@ async def assert_stored(session: AsyncSession, cik: str, figure: dict) -> None:
         got = (row.status, row.reason, row.level, row.source_axis, row.value, row.unit,
                row.source_member_fact_id)
         assert got == want, f"{label}: (stored, golden) differ on {(got, want)}"
+        # A missing charge has no source fact. Its brand must still be the brand
+        # whose carrying-value evidence the filing check names, not a different
+        # brand with the same missing-data reason.
+        identities = (await session.execute(
+            select(CanonicalMemberFact).join(
+                BrandFigure, BrandFigure.source_member_fact_id == CanonicalMemberFact.id,
+            ).where(
+                BrandFigure.issuer_cik == cik,
+                BrandFigure.brand_key == figure["member_key"],
+                BrandFigure.figure == "carrying_value",
+                BrandFigure.fiscal_year == figure["fiscal_year"],
+                BrandFigure.mapping_version == MAPPING_VERSION,
+                BrandFigure.formula_version == CARRYING_VERSION,
+            )
+        )).scalars().all()
+        assert len(identities) == 1, f"{label}: expected one filed carrying identity, found {len(identities)}"
+        (identity_source,) = identities
+        assert identity_source.dimensions == _context(figure), (
+            f"{label}: identity context differs: {identity_source.dimensions}, {_context(figure)}"
+        )
         return
     assert row.status == "ok", f"{label}: {row.status} ({row.reason})"
     source = await session.get(CanonicalMemberFact, row.source_member_fact_id)
@@ -753,6 +774,22 @@ def test_qsrs_missing_impairment_reads_the_brand_from_its_context(tmp_path) -> N
         entry["instances"][0]["fixture"] = str(path)
         with pytest.raises(AssertionError, match=message):
             assert_filed(entry, cik, honest)
+
+
+@requires_db
+async def test_a_missing_brand_cannot_borrow_another_brands_context(db_session) -> None:
+    entry = _entry("QSR")
+    cik = await run_entry(db_session, entry)
+    for year in (2025, 2024):
+        figure = _figure(entry, "tim_hortons", "impairment", year)
+        assert_filed(entry, cik, figure)
+        await assert_stored(db_session, cik, figure)
+        corrupt = {**figure, "context": {**figure["context"], SEGMENT_AXIS: "qsr:BurgerKingMember"}}
+        # Burger King is really in the filing: the bridge to the stored brand,
+        # rather than a misspelled or nonexistent context, must reject it.
+        assert_filed(entry, cik, corrupt)
+        with pytest.raises(AssertionError, match="identity context differs"):
+            await assert_stored(db_session, cik, corrupt)
 
 
 @pytest.mark.parametrize("ticker, cik, member", [
