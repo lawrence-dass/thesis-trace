@@ -67,11 +67,17 @@ CASES = {
     # The harness itself: each check is needed.
     "stored_comparison_off": (HARNESS, "    assert not wrong, f", "    assert True, f", BITES),
     "filing_comparison_off": (
-        HARNESS, '    assert found == {(Decimal(figure["value"]), figure["unit"])}, (',
+        HARNESS, '    assert found == {(_amount(figure["value"]), figure["unit"])}, (',
         "    assert True, (", BITES),
     "unrecognized_context_content_ignored": (
         HARNESS, "        if any(_has_other_context_content(c) for c in containers):",
         "        if False:", "test_independent_reader_rejects_context_qualifiers"),
+    "golden_decimals_loaded_as_float": (
+        HARNESS, "yaml.load(GOLDEN_FILE.read_text(), Loader=_GoldenLoader)",
+        "yaml.safe_load(GOLDEN_FILE.read_text())", "test_golden_decimal_lexemes_are_preserved"),
+    "golden_amount_uses_binary_float": (
+        HARNESS, "    return Decimal(str(value))", "    return Decimal(float(value))",
+        "test_golden_decimal_lexemes_are_preserved"),
     "missing_row_accepted": (
         HARNESS, "    assert len(rows) == 1, f", "    if not rows:\n        return\n    assert True, f", BITES),
     "empty_list_accepted": (

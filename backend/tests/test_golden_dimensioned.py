@@ -71,7 +71,22 @@ def validate(entries) -> list[dict]:
 
 
 def load_entries() -> list[dict]:
-    return validate(yaml.safe_load(GOLDEN_FILE.read_text()).get("dimensioned"))
+    return validate(yaml.load(GOLDEN_FILE.read_text(), Loader=_GoldenLoader).get("dimensioned"))
+
+
+class _GoldenLoader(yaml.SafeLoader):
+    """Keep written decimal digits; the scalar harness keeps its own loader."""
+
+
+def _decimal_scalar(loader, node) -> Decimal:
+    return Decimal(loader.construct_scalar(node).replace("_", ""))
+
+
+_GoldenLoader.add_constructor("tag:yaml.org,2002:float", _decimal_scalar)
+
+
+def _amount(value) -> Decimal:
+    return Decimal(str(value))
 
 
 # --- check 1: the filing, read without ingestion/ ----------------------------
@@ -134,7 +149,7 @@ def _has_other_context_content(container: ElementTree.Element) -> bool:
 def assert_filed(entry: dict, cik: str, figure: dict) -> None:
     (instance,) = [i for i in entry["instances"] if i["accession"] == figure["accession"]]
     found = filed_values(FIXTURES / instance["fixture"], cik, figure)
-    assert found == {(Decimal(figure["value"]), figure["unit"])}, (
+    assert found == {(_amount(figure["value"]), figure["unit"])}, (
         f"{entry['ticker']} {figure['member_key']} FY{figure['fiscal_year']}: "
         f"the filing says {found or 'nothing'}"
     )
@@ -164,11 +179,11 @@ async def assert_stored(session: AsyncSession, cik: str, figure: dict) -> None:
     assert source is not None, f"{label}: cites no filed fact"
 
     want = {
-        "value": Decimal(figure["value"]),
+        "value": _amount(figure["value"]),
         "unit": figure["unit"],
         "period_end": figure["period_end"],
         "axis": figure["axis"],
-        "source value": Decimal(figure["value"]),
+        "source value": _amount(figure["value"]),
         "accession": figure["accession"],
         "member_as_filed": figure["member_as_filed"],
         "source dimensions": {figure["axis"]: figure["member_as_filed"]},
@@ -215,6 +230,47 @@ async def run_entry(db_session: AsyncSession, entry: dict) -> str:
 
 
 # --- the tests ---------------------------------------------------------------
+
+
+def _fractional_entry(tmp_path, monkeypatch, literal):
+    original = (FIXTURES / "cpb_instance.xml").read_text()
+    xml = tmp_path / "fraction.xml"
+    xml.write_text(original.replace(">470000000<", f">{literal}<"))
+    text = GOLDEN_FILE.read_text()
+    assert text.count("value: 470000000\n") == 1
+    text = text.replace("value: 470000000\n", f"value: {literal}\n")
+    text = text.replace("fixture: cpb_instance.xml,", f"fixture: {json.dumps(str(xml))},")
+    golden = tmp_path / "golden.yaml"
+    golden.write_text(text)
+    monkeypatch.setitem(globals(), "GOLDEN_FILE", golden)
+    entries = [e for e in load_entries() if e["ticker"] == "CPB"]
+    assert len(entries) == 1
+    figures = [f for f in entries[0]["figures"] if (
+        f["store"], f["member_key"], f["figure"], f["fiscal_year"]
+    ) == ("brand_figures", "snyders_of_hanover", "carrying_value", 2025)]
+    assert len(figures) == 1
+    return entries[0], figures[0]
+
+
+@pytest.mark.parametrize("literal, expected", [
+    ("0.1", Decimal("0.1")),
+    ("470000000.12", Decimal("470000000.12")),
+    ("1234567890123456.123456", Decimal("1234567890123456.123456")),
+])
+def test_golden_decimal_lexemes_are_preserved(tmp_path, monkeypatch, literal, expected) -> None:
+    entry, figure = _fractional_entry(tmp_path, monkeypatch, literal)
+    assert figure["value"] == expected
+    assert_filed(entry, "0000016732", figure)
+
+
+@requires_db
+async def test_fractional_golden_value_matches_filing_and_store(db_session, tmp_path, monkeypatch) -> None:
+    entry, figure = _fractional_entry(tmp_path, monkeypatch, "0.1")
+    assert figure["value"] == Decimal("0.1")
+    cik = await run_entry(db_session, entry)
+    assert_filed(entry, cik, figure)
+    async with AsyncSession(bind=db_session.bind) as committed:
+        await assert_stored(committed, cik, figure)
 
 
 @pytest.mark.parametrize("location, extension", [

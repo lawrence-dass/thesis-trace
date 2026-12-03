@@ -94,6 +94,16 @@ Out of scope: entries for every filer and the `insufficient_data` entries (13.6b
   No production parser or fixture was changed; production hardening beyond this
   independent guard is outside this story's frozen scope.
 
+- **F2, should-fix — fractional expectations acquired binary float digits (fixed).**
+  A synthetic saved-XML copy and YAML numeric literal both contained
+  `470000000.12`; the original comparison instead expected
+  `470000000.12000000476837158203125` and failed the filing assertion (make exit
+  2, `test_fractional_yaml_value_matches_its_filed_decimal`). The dimensioned
+  loader now preserves decimal scalar text, and comparisons normalize without
+  rounding. Controls cover 0.1, a fractional monetary amount and a 22-digit
+  literal; a synthetic 0.1 entry also traverses the real test-DB pipeline.
+  The scalar golden loader, entries and production code are unchanged.
+
 ## Review focus
 
 Claims to check, not facts:
