@@ -30,6 +30,7 @@ from sqlalchemy import (
     Index,
     Numeric,
     String,
+    Text,
     UniqueConstraint,
     func,
     text,
@@ -649,6 +650,37 @@ class SegmentPayload(Base):
         ForeignKey("filings.accession_number")
     )
     member_as_filed: Mapped[str | None] = mapped_column(String(256))
+    computed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class IssuerSegmentKind(Base):
+    """What one filer's "segment" means, or why that is not known (Story 13.5c).
+
+    Keyed per issuer, not per payload: most filers have no segment payloads, and
+    theirs is the answer a reader most needs stated. Written from
+    `segments/specs/segment_kinds_v1.yaml`; changes no figure.
+    """
+
+    __tablename__ = "issuer_segment_kinds"
+    __table_args__ = (
+        UniqueConstraint("issuer_cik", "kind_version", name="uq_issuer_segment_kinds_key"),
+        # Mirrored from the migration because the test schema is built by create_all.
+        CheckConstraint(
+            "(status = 'ok' AND kind IS NOT NULL AND reason_code IS NULL) OR "
+            "(status = 'insufficient_data' AND kind IS NULL AND reason_code IS NOT NULL)",
+            name="ck_issuer_segment_kinds_status",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _uuid_pk()
+    issuer_cik: Mapped[str] = mapped_column(ForeignKey("issuers.cik"))
+    kind_version: Mapped[str] = mapped_column(String(32))
+    status: Mapped[str] = mapped_column(String(24))
+    kind: Mapped[str | None] = mapped_column(String(32))
+    reason_code: Mapped[str | None] = mapped_column(String(32))
+    note: Mapped[str] = mapped_column(Text)
     computed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

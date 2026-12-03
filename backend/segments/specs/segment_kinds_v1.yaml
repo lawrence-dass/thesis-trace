@@ -1,0 +1,71 @@
+# What each filer's "segment" means (Story 13.5c).
+#
+# Separate from the us-gaap mapping spec on purpose (decision D-n): a kind changes
+# no figure, so it must not force a new MAPPING_VERSION and a rescore. Frozen like
+# every spec once any database stamps its version: to change a row, copy this file
+# to segment_kinds_v2.yaml and point segments/kinds.py at it.
+
+kind_version: segment_kinds_v1
+
+note: >-
+  A segment is defined by the filer. Two filers with the same kind are still not
+  comparable: each draws its own segment boundaries. Segment figures are compared
+  within one filer only.
+
+filers:
+
+  "0000016732":  # CPB
+    kind: product_category
+    note: >-
+      Meals & Beverages and Snacks. Corporate and unallocated items on the same axis
+      are not segments.
+
+  "0001555280":  # ZTS
+    kind: geography
+    note: >-
+      United States and International. The same axis also carries All Other and
+      Manufacturing/Research/Corporate, which are not geographies.
+
+  "0001618756":  # QSR
+    kind: brand
+    note: >-
+      Burger King, Tim Hortons, Popeyes and Firehouse Subs. Two other segments on the
+      same axis are not brands: International and Restaurant Holdings.
+
+  "0001594805":  # SHOP
+    reason_code: no_segment_axis
+    note: >-
+      The latest 10-K surveyed on 2026-09-08 carries no segment axis. Earlier filings
+      were not surveyed.
+
+  "0000016875":  # CP
+    reason_code: no_segment_axis
+    note: >-
+      The latest 10-K surveyed on 2026-09-08 carries no segment axis. Earlier filings
+      were not surveyed.
+
+  "0001002638":  # OTEX
+    reason_code: single_generic_member
+    note: >-
+      The latest 10-K surveyed on 2026-09-08 carries one generic segment member,
+      otex:ReportableSegmentMember, which names no product, region or brand. Earlier
+      filings were not surveyed.
+
+  "0001009001":  # CCJ
+    reason_code: out_of_scope_ifrs
+    note: IFRS filer. Segment data is read from US-GAAP 10-K filings only.
+
+  "0000718940":  # BCE
+    reason_code: out_of_scope_ifrs
+    note: IFRS filer. Segment data is read from US-GAAP 10-K filings only.
+
+  "0000311337":  # SU
+    reason_code: out_of_scope_ifrs
+    note: IFRS filer. Segment data is read from US-GAAP 10-K filings only.
+
+# Every issuer not listed above, AAPL, MSFT, NVDA and KO included (decision D-p).
+undeclared:
+  reason_code: not_reviewed
+  note: >-
+    Nobody has reviewed what this filer's segments mean. This does not say the filer
+    reports no segments.

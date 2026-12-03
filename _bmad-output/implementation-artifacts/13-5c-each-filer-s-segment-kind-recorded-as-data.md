@@ -20,7 +20,7 @@ so that a product category is never silently compared against a brand.
 One small versioned spec, one migration, one materializer wired beside the 13.5b stage. No mapping
 change, no API, no page, no new segment figures.
 
-**PROPOSED decisions. Not yet confirmed by Lawrence; do not start task 1 until they are.**
+**Decisions (Lawrence, 2026-12-03, all as recommended):**
 
 - **D-n: where the kind lives.** Its own spec, `backend/segments/specs/segment_kinds_v1.yaml`, and its
   own table, `issuer_segment_kinds`, keyed (issuer_cik, kind_version). Not a field in the us-gaap
@@ -60,7 +60,7 @@ change, no API, no page, no new segment figures.
 
 ## Tasks / Subtasks
 
-- [ ] **0. Decisions D-n, D-o and D-p confirmed** and recorded above with the date.
+- [x] **0. Decisions D-n, D-o and D-p confirmed** and recorded above with the date.
 - [ ] **1. Spec and loader** (AC 2, 3, 4, 6): `backend/segments/specs/segment_kinds_v1.yaml`,
       `backend/segments/kinds.py`.
 - [ ] **2. Migration and model** (AC 1): parent `c4e8b1d93f27`, one head.
@@ -144,6 +144,6 @@ change, no API, no page, no new segment figures.
 
 ### Change Log
 
-- 2026-12-03: story file created. D-n, D-o and D-p proposed, not yet confirmed.
+- 2026-12-03: story file created. D-n, D-o and D-p proposed, then confirmed the same day.
 
 ### File List
