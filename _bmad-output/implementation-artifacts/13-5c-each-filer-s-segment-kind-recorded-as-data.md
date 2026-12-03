@@ -211,10 +211,16 @@ claude-opus-5-5
   code. No figure/scoring/mapping implementation changed.
 - **Evidence limits preserved:** SHOP, CP and OTEX notes match the one-latest-10-K
   survey recorded in `acquisition_epic_scoped_to_us_gaap_filers`; no older-filing
-  claim was added. D-n, D-o and D-p remain unchanged. The earlier 48-row dev hash
-  and 14-row dev write evidence were not re-executed: this review permits no
-  dev/production writes. No live provider requests were made. AC 7's live-store
-  comparison remains prior evidence, not a fresh verification.
+  claim was added. D-n, D-o and D-p remain unchanged. The dev materialization and
+  second-run write experiment were not repeated: this review permits no
+  dev/production writes. Read-only SELECTs independently confirmed 14 issuers,
+  14 current kind rows for 14 distinct issuers, and 48 CPB payloads under each of
+  `concepts_v20` and `concepts_v21`. Both payload sets hash to
+  `4825fe4cdfb7071dc241befb63189f67` over issuer/axis/member/concept/year, value,
+  unit, status, reason, accession, member as filed and period end (excluding
+  version, row/source IDs and computation time). The stored figures and their
+  filing provenance agree; a new before/after materializer run remains unverified.
+  No live provider requests were made.
 - **Final checks:** after the last edit, run `make test`, `make lint`, and all
   three required segment audits. The kind audit now has 19 mandatory mutations;
   payload and mapping audits retain their 15 and 12. All three findings are
