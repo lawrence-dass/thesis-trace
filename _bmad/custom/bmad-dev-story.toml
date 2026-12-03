@@ -1,5 +1,5 @@
 # Team override for bmad-dev-story. Operative copy of CLAUDE.md's Story workflow rules
-# 1, 3-5 and the live-data Definition of Done; CLAUDE.md keeps the incident rationale.
+# 1, 3-6 and the live-data Definition of Done; CLAUDE.md keeps the incident rationale.
 # The base skill says "execute continuously" and its HALT list does not include a split
 # trigger or a blocking decision — the first fact below closes that gap.
 
@@ -14,4 +14,4 @@ persistent_facts = [
   "PRE-REVIEW CHECKS (CLAUDE.md Story workflow rule 5) — before setting status `review` or writing a Codex prompt: (1) re-run the FULL backend and frontend suites after the last edit; (2) search for the changed BEHAVIOUR, not the old name (e.g. grep `toFixed`, `.round(`, `Decimal(` after removing a formatter); (3) every expected value in a new test is a literal, never rebuilt with the code under test; (4) mutate each line the story exists to change, confirm a test fails, restore it; (5) record suite counts and the mutation table in the PR body. A second Codex round only when round 1 finds something BLOCKING; should-fix findings are fixed, re-checked, and merged without another round.",
 ]
 
-on_complete = "Do not merge. Commit, push and open a PR, then stop and hand Lawrence a Codex review prompt (story file path, ACs, PR/diff range, and the specific risks worth probing). Finish with a plain-language recap of what was done and how to review it, and recommend the next task."
+on_complete = "Do not merge. Commit, push and open a PR, then stop and hand Lawrence the one-line Codex prompt: 'Review Story <N> on branch <branch>, following docs/CODE_REVIEW.md.' Before opening the PR, add a 'Review focus' section to the story file, about five lines: the riskiest parts and what could not be verified. When Codex reports back, check its commits one by one and say 'safe to merge' or what is wrong (CLAUDE.md Story workflow rule 6). Finish with a plain-language recap of what was done and how to review it, and recommend the next task."

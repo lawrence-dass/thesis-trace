@@ -192,6 +192,18 @@ that reslint stories are BOUNDED and ThesisTrace's were not.
    and nit findings are fixed on the branch, re-verified by these checks, and merged
    without another round.
 
+6. **Every Codex review follows `docs/CODE_REVIEW.md`.** Adopted 2026-12-03; the long
+   per-story prompt is retired.
+   - The story file ends with a **"Review focus"** section, about five lines: the riskiest
+     parts and what could not be verified. Do not repeat the guide or the criteria there.
+   - The prompt is one line, handed over in the same turn the PR opens:
+     `Review Story <N> on branch <branch>, following docs/CODE_REVIEW.md.`
+   - **Check Codex's commits before Lawrence merges**, one by one, and say "safe to merge"
+     or what is wrong. Codex's fixes are otherwise the least-reviewed code in the PR: #101
+     changed correct wording to match a wrong comment, and #159's new test would have
+     broken on the next migration.
+   - After three reviews, ask whether the guide is helping and cut what is not.
+
 ## Definition of Done — live-data stories (read before calling one finished)
 
 **Applies to any story that touches SEC EDGAR / Tiingo / Bank-of-Canada ingestion,
