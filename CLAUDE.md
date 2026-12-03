@@ -61,6 +61,23 @@ grep -n "pattern" bigdoc.md                    # locate a section before reading
 - Canonical contract: `_bmad-output/specs/spec-thesistrace/SPEC.md` (+ its adopted companions: the architecture spine, the PRD, and `foundational-decisions.md`).
 - Deterministic/LLM boundary is inviolable: all scores/numbers are computed deterministically; the LLM only explains and cites, never originates a figure.
 
+## v1.0 release plan (read before proposing any work)
+
+Adopted 2026-12-03, after Lawrence asked why finishing kept being prolonged. Nothing defined
+"finished", so every finding and idea became another story. Dates and progress live in
+**GitHub Milestones** (issues #184-#194): **M1 Data ready, Dec 18 · M2 Page ready, Jan 8 ·
+M3 v1.0 released, Jan 15.**
+
+1. **One story in progress at a time.**
+2. **The list is frozen.** Only a wrong figure, a security problem or a broken page can join
+   it. Everything else goes to the backlog, and is not proposed as the next task.
+3. **If a date is at risk, cut scope first** (13.7b can ship as a plain table). Never cut a
+   correctness check.
+4. **If a date is missed, stop and ask Lawrence what to drop** before doing more work.
+5. **Ten-minute check every Friday:** what merged, what's next, does the date still hold.
+6. **One job per place.** GitHub holds dates and progress, story files hold the criteria,
+   `sprint-status.yaml` stays the BMad record. Each story's PR body says `Closes #N`.
+
 ## Running things — use `make`, not a command chain
 
 `make` with no target lists everything. **Use the target, not the underlying command**,
