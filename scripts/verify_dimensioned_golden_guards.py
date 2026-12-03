@@ -150,7 +150,10 @@ CASES = {
         HARNESS, '    assert on[SEGMENT_AXIS] == set(absent["segment_members"]), (', "    assert True, (", NAMED),
     "stored_count_off": (
         HARNESS, '    assert stored == absent["dimensioned_facts"], (', "    assert True, (",
-        "test_an_absence_fails_when_nothing_was_stored"),
+        "test_an_absence_rejects_duplicate_stored_facts"),
+    "stored_identity_off": (
+        HARNESS, "    assert found == expected, (", "    assert True, (",
+        "test_an_absence_rejects_substituted_stored_facts"),
     "gained_row_accepted": (HARNESS, "        assert not rows, f", "        assert True, f", GAINED),
     "only_brand_rows_checked": (
         HARNESS, "    for table in (BrandFigure, SegmentPayload):", "    for table in (BrandFigure,):", GAINED),

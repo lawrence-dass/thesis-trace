@@ -30,7 +30,7 @@ import yaml
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import BrandFigure, CanonicalMemberFact, IssuerSegmentKind, RawFact, SegmentPayload
+from app.models import BrandFigure, CanonicalMemberFact, Filing, IssuerSegmentKind, RawFact, SegmentPayload
 from canonicalization.mappings import MAPPING_VERSION
 from tests.conftest import requires_db
 
@@ -347,14 +347,39 @@ async def assert_filer_absence_stored(session: AsyncSession, cik: str, entry: di
     absent, (instance,) = entry["absent"], entry["instances"]
     facts = (
         await session.execute(
-            select(RawFact.dimensions).where(
+            select(RawFact).join(Filing).where(
                 RawFact.accession_number == instance["accession"], RawFact.source == "inline_xbrl",
+                Filing.issuer_cik == cik,
             )
         )
     ).scalars().all()
-    stored = sum(1 for dimensions in facts if dimensions)
+    facts = [f for f in facts if f.dimensions]
+    stored = len(facts)
     assert stored == absent["dimensioned_facts"], (
         f"{entry['ticker']}: stored {stored} of {absent['dimensioned_facts']} dimensioned facts"
+    )
+    # Equal counts do not prove these are the filing's facts. Compare the semantic
+    # contents with the separate XML reader, without ingestion's parser or hash.
+    expected = {
+        f for f in read_filing(FIXTURES / instance["fixture"])
+        if f.members and f.value is not None
+    }
+    found = {
+        Filed(
+            concept=f"{f.taxonomy}:{f.concept}",
+            value=_amount(f.value) if f.value is not None else None,
+            unit=f.unit,
+            start=f.period_start.isoformat() if f.period_start else None,
+            end=f.period_end.isoformat() if f.period_end else "",
+            cik=cik,
+            members=tuple(sorted(f.dimensions.items())),
+            readable=True,
+        )
+        for f in facts
+    }
+    assert found == expected, (
+        f"{entry['ticker']}: stored {stored} of {absent['dimensioned_facts']} dimensioned facts; "
+        f"facts differ: missing {expected - found}, unexpected {found - expected}"
     )
     for table in (BrandFigure, SegmentPayload):
         rows = (await session.execute(select(table).where(table.issuer_cik == cik))).scalars().all()
@@ -767,6 +792,60 @@ async def test_an_absence_fails_when_nothing_was_stored(db_session, ticker) -> N
     entry = _entry(ticker)
     cik = await run_entry(db_session, {**entry, "instances": []})
     with pytest.raises(AssertionError, match="stored 0 of"):
+        await assert_filer_absence_stored(db_session, cik, entry)
+
+
+@requires_db
+@pytest.mark.parametrize("ticker, count", [("OTEX", 96), ("SHOP", 36), ("CP", 52)])
+async def test_an_absence_rejects_substituted_stored_facts(db_session, ticker, count) -> None:
+    entry = _entry(ticker)
+    cik = await run_entry(db_session, entry)
+    assert_filer_absence_filed(entry, cik)
+    await assert_filer_absence_stored(db_session, cik, entry)
+    rows = (await db_session.execute(select(RawFact).where(
+        RawFact.accession_number == entry["instances"][0]["accession"],
+        RawFact.source == "inline_xbrl",
+    ))).scalars().all()
+    rows = [row for row in rows if row.dimensions]
+    assert len(rows) == count
+    row = rows[0]
+    for field, wrong in {
+        "taxonomy": "review", "concept": "NotTheFiledConcept", "unit": "JPY",
+        "value": Decimal("-999999999999"), "period_start": date(1900, 1, 1),
+        "period_end": date(1900, 1, 1), "dimensions": {"review:Axis": "review:Member"},
+    }.items():
+        original = getattr(row, field)
+        assert original != wrong
+        setattr(row, field, wrong)
+        await db_session.flush()
+        try:
+            with pytest.raises(AssertionError, match="facts differ"):
+                await assert_filer_absence_stored(db_session, cik, entry)
+        finally:
+            setattr(row, field, original)
+            await db_session.flush()
+    await assert_filer_absence_stored(db_session, cik, entry)
+
+
+@requires_db
+async def test_an_absence_rejects_duplicate_stored_facts(db_session) -> None:
+    entry = _entry("OTEX")
+    cik = await run_entry(db_session, entry)
+    await assert_filer_absence_stored(db_session, cik, entry)
+    rows = (await db_session.execute(select(RawFact).where(
+        RawFact.accession_number == entry["instances"][0]["accession"],
+        RawFact.source == "inline_xbrl",
+    ))).scalars().all()
+    rows = [row for row in rows if row.dimensions]
+    assert len(rows) == 96
+    row = rows[0]
+    # A second row with identical semantic contents must not collapse in a set.
+    duplicate = {column.name: getattr(row, column.name) for column in RawFact.__table__.columns
+                 if column.name not in {"id", "fetched_at", "content_hash"}}
+    assert row.content_hash != "f" * 64
+    db_session.add(RawFact(**duplicate, content_hash="f" * 64))
+    await db_session.flush()
+    with pytest.raises(AssertionError, match="stored 97 of 96"):
         await assert_filer_absence_stored(db_session, cik, entry)
 
 
