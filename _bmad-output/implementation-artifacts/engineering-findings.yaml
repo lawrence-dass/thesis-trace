@@ -6996,3 +6996,25 @@ story_13_6c_qsr_impairment_is_filer_level:
     historical-v2 test's dependence on the latest default. See the story review.
     Shared reason text meets D-x; its note reference is maintainer prose, so 13.7b
     should use the filer rationale when choosing reader-facing wording.
+
+story_13_7a_every_member_figure_cites_its_fact:
+  status: done
+  found: 2026-12-03
+  found_by: >
+    Story 13.7a's live-data DoD: a read-only sweep of the dev store through the new
+    citation builder (api/member_provenance.py). No EDGAR fetch: the filings behind
+    these values are already verified by 13.6b/13.6c's golden entries, which now also
+    check the built citation against their hand-read literals.
+  question: >
+    Does every stored per-brand and per-segment value resolve to (accession,
+    xbrl_concept, member, period), with every link of row -> canonical_member_facts ->
+    raw_facts agreeing?
+  finding: >
+    YES, all 143 `ok` rows at concepts_v21 under the current formula versions
+    (brand_carrying_value_v1, brand_impairment_v2, brand_ten_percent_disclosure_v1):
+    carrying value 86, impairment 5, 10%-or-less disclosure 4, segment 48. None is
+    withheld. The cited member differs from the fact's member_as_filed for exactly
+    QSR's 30 carrying values (brand on the segment axis, trade-names class as filed),
+    the rows a member_as_filed citation would have mislabelled. No segment row differs.
+  not_rendered: >
+    Nothing reads these citations until 13.7b's section; 13.8a renders them.

@@ -30,6 +30,27 @@ class _ScoreDisplay(BaseModel):
         return self
 
 
+class MemberCitation(BaseModel):
+    """The filed fact behind a per-brand or per-segment figure (Story 13.7a, AD-19).
+
+    `member` is the member on the figure's OWN axis, read from the fact's verbatim
+    dimensions. It is not always the fact's `member_as_filed`: QSR files a brand as a
+    segment member beside the trade-names class member, and citing the class member
+    would name "trade names" for every QSR brand.
+    """
+
+    xbrl_concept: str  # taxonomy-qualified, as filed: "us-gaap:IndefiniteLived..."
+    axis: str
+    member: str
+    dimensions: dict[str, str]  # the fact's whole context, verbatim
+
+    @model_validator(mode="after")
+    def _member_is_on_its_axis(self):
+        if self.dimensions.get(self.axis) != self.member:
+            raise ValueError(f"member {self.member!r} is not the fact's member on {self.axis!r}")
+        return self
+
+
 class Provenance(BaseModel):
     accession_number: str
     canonical_concept: str
@@ -41,6 +62,30 @@ class Provenance(BaseModel):
     # "assets_minus_equity"). Consumers must not present a derived figure as
     # though a line item in the filing states it (FR-8, AD-19).
     derivation: str | None = None
+    # Set only on a figure that came from a dimensioned fact (Story 13.7a). None on
+    # every scalar figure, so existing consumers see one extra null key and nothing else.
+    member: MemberCitation | None = None
+
+
+class MemberFigureOut(BaseModel):
+    """A per-brand or per-segment value, or why there is none (Story 13.7a).
+
+    A value with no member-level citation is not a fact (AD-19, NFR-4). The validator
+    makes that unconstructible, rather than a convention each caller must remember.
+    """
+
+    value: float | None
+    unit: str | None = None
+    reason: str | None = None
+    provenance: Provenance | None = None
+
+    @model_validator(mode="after")
+    def _a_value_is_cited(self):
+        if self.value is not None and (self.provenance is None or self.provenance.member is None):
+            raise ValueError("a member figure's value must carry a member-level provenance")
+        if self.value is None and self.reason is None:
+            raise ValueError("a member figure without a value must say why")
+        return self
 
 
 class MarketSource(BaseModel):

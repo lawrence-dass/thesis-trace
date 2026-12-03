@@ -4,7 +4,7 @@ baseline_commit: e994bfc
 
 # Story 13.7a: Provenance carries the member
 
-Status: ready-for-dev
+Status: review
 
 GitHub issue: #187 (milestone M1: Data ready, due 2026-12-18). The PR body says `Closes #187`.
 
@@ -73,36 +73,36 @@ names" for every QSR brand.
 
 ## Tasks / Subtasks
 
-- [ ] **1. Schema** (AC 1, 4): `MemberCitation`, `Provenance.member`, `MemberFigureOut` and its
+- [x] **1. Schema** (AC 1, 4): `MemberCitation`, `Provenance.member`, `MemberFigureOut` and its
       validator, in `backend/api/schemas.py`.
-- [ ] **2. Builders** (AC 2, 3, 4): `brand_figure_citation(session, row)` and
+- [x] **2. Builders** (AC 2, 3, 4): `brand_figure_citation(session, row)` and
       `segment_payload_citation(session, row)`, plus `member_figure_out(session, row)`, in a new
       `backend/api/member_provenance.py`. Each builder is one query per row (fine at this
       size; batching is 13.7b's concern if it ever matters).
-- [ ] **3. Unit tests** (AC 2, 3, 4): seeded rows with literal expectations, including QSR's
+- [x] **3. Unit tests** (AC 2, 3, 4): seeded rows with literal expectations, including QSR's
       two-axis shape, one test per `None` path (row count asserted first), and validator tests.
-- [ ] **4. Golden check** (AC 5): in `test_golden_dimensioned.py`, after `assert_stored`, the
+- [x] **4. Golden check** (AC 5): in `test_golden_dimensioned.py`, after `assert_stored`, the
       built citation equals the entry's literals for every figure with a value. A missing
       figure (`reason`) must build to no citation.
-- [ ] **5. Additive proof** (AC 1): one existing endpoint test (company overview) asserts that
+- [x] **5. Additive proof** (AC 1): one existing endpoint test (company overview) asserts that
       each provenance dict's keys are the old keys plus `member`, with `member` null.
-- [ ] **6. Mutation audit** (AC 6): new `scripts/verify_member_provenance_guards.py`, with the
+- [x] **6. Mutation audit** (AC 6): new `scripts/verify_member_provenance_guards.py`, with the
       same contract as the existing guard scripts.
-- [ ] **7. Live-data DoD** (the figure is not yet rendered, so the rules apply partly):
-  - [ ] 7.1 `engineering-findings.yaml`: re-read `golden_harness_cannot_reach_dimensioned_member_facts`
+- [x] **7. Live-data DoD** (the figure is not yet rendered, so the rules apply partly):
+  - [x] 7.1 `engineering-findings.yaml`: re-read `golden_harness_cannot_reach_dimensioned_member_facts`
         (QSR's member lives in `dimensions`) before coding. No new EDGAR fetch: values and
         filings are already verified by 13.6b's golden entries.
-  - [ ] 7.2 Dev sweep, with a script that fails if it reads 0 rows: every `ok` row at
+  - [x] 7.2 Dev sweep, with a script that fails if it reads 0 rows: every `ok` row at
         `concepts_v21` under the current formula versions resolves (expected 86 carrying, 5
         impairment, 4 disclosure, 48 segment = 143; re-derive, don't assume). Every resolved
         `member` is on its row's axis. Count how many QSR rows have a member different from
         `member_as_filed` (expected: all of them).
-  - [ ] 7.3 Render: **not applicable**, since no page reads these until 13.7b. Record that.
-  - [ ] 7.4 Record the sweep in `engineering-findings.yaml`, and triage anything found.
-- [ ] **8. Records:** sprint-status 13.6c `done # merged #199, 2026-12-03`, 13.7a `review` and the
+  - [x] 7.3 Render: **not applicable**, since no page reads these until 13.7b. Record that.
+  - [x] 7.4 Record the sweep in `engineering-findings.yaml`, and triage anything found.
+- [x] **8. Records:** sprint-status 13.6c `done # merged #199, 2026-12-03`, 13.7a `review` and the
       glance counts; CLAUDE.md story rule 6 records that the guide was kept after three reviews
       (Lawrence, 2026-12-03); "Review focus".
-- [ ] **9. Pre-review checks** after the last edit: `make test`, `make lint`, the frontend suite
+- [x] **9. Pre-review checks** after the last edit: `make test`, `make lint`, the frontend suite
       (the API shape gains a key), and the new audit. Results go in the PR body.
 
 ## Dev Notes
@@ -131,6 +131,24 @@ names" for every QSR brand.
   epic. Not proposed (frozen list).
 - A raw-fact backlink inside the golden fixtures (13.6a F5): still deferred.
 
+## Implementation notes (2026-12-03)
+
+- Dev, before coding: on all 143 `ok` rows every link agreed (issuer, period, value; raw
+  accession, period, value and dimensions; a segment row's own copies). So the builder checks
+  all of them, and withholds nothing today.
+- Dev sweep (task 7.2): 143 rows, so carrying 86, impairment 5, disclosure 4 and segment 48, all
+  resolve. The cited member differs from `member_as_filed` for exactly QSR's 30 carrying values.
+- `MemberCitation` has its own validator (member must be `dimensions[axis]`), so the QSR trap is
+  blocked by the model as well as by the builder.
+- Audit: three equivalent mutants are recorded in the script header, not tested. Each one
+  never yields a wrong citation (it returns `None` or raises `KeyError`).
+
 ## Review focus
 
-(Filled in at the end of the story.)
+- `api/member_provenance.py::_chain`: is any agreement check too strict for a correct future
+  row? A false `None` withholds a real figure. Today 143 of 143 pass on dev.
+- `MemberFigureOut.value` is a float, following `_f` and the other API figures (AD-15 stops at
+  the presentation boundary). 13.7b formats it.
+- The `None` guards on missing source and raw ids are equivalent mutants today, because of
+  SQLAlchemy's `get(None)` behaviour (script header). Check that keeping them is the right call.
+- Not verified: anything rendered. No endpoint uses this until 13.7b.

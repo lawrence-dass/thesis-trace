@@ -34,6 +34,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models import BrandFigure, CanonicalMemberFact, Filing, IssuerSegmentKind, RawFact, SegmentPayload
 from brands.impairment import FORMULA_VERSION as IMPAIRMENT_VERSION
 from brands.store import DISCLOSURE_FORMULA_VERSION as DISCLOSURE_VERSION
+from api.member_provenance import member_figure_out
 from brands.store import FORMULA_VERSION as CARRYING_VERSION
 from canonicalization.mappings import MAPPING_VERSION
 from tests.conftest import requires_db
@@ -328,6 +329,11 @@ async def assert_stored(session: AsyncSession, cik: str, figure: dict) -> None:
         got = (row.status, row.reason, row.level, row.source_axis, row.value, row.unit,
                row.source_member_fact_id)
         assert got == want, f"{label}: (stored, golden) differ on {(got, want)}"
+        # No value, so nothing to cite: the API shows the reason, never a citation.
+        out = await member_figure_out(session, row)
+        assert (out.value, out.reason, out.provenance) == (None, figure["reason"], None), (
+            f"{label}: a missing figure is served as {out}"
+        )
         # A missing charge has no source fact. Its brand must still be the brand
         # whose carrying-value evidence the filing check names, not a different
         # brand with the same missing-data reason.
@@ -378,6 +384,38 @@ async def assert_stored(session: AsyncSession, cik: str, figure: dict) -> None:
         got |= {"row accession": row.accession_number, "row member": row.member_as_filed}
     wrong = {k: (got[k], want[k]) for k in want if got[k] != want[k]}
     assert not wrong, f"{label}: (stored, golden) differ on {wrong}"
+    await assert_cited(session, row, figure, label)
+
+
+async def assert_cited(session: AsyncSession, row, figure: dict, label: str) -> None:
+    """Story 13.7a: what the API would cite equals the entry's hand-read literals.
+
+    The member is the one the entry's context gives on the figure's axis: for QSR the
+    brand (qsr:TimHortonsMember), not `member_as_filed` (the trade-names class).
+    """
+    out = await member_figure_out(session, row)
+    assert out.provenance is not None, f"{label}: the API could not cite it ({out.reason})"
+    p, context = out.provenance, _context(figure)
+    want = {
+        "value": float(_amount(figure["value"])),
+        "accession": figure["accession"],
+        "period_end": figure["period_end"],
+        "xbrl_concept": figure["filed_concept"],
+        "axis": figure["axis"],
+        "member": context[figure["axis"]],
+        "dimensions": context,
+    }
+    got = {
+        "value": out.value,
+        "accession": p.accession_number,
+        "period_end": p.period_end,
+        "xbrl_concept": p.member.xbrl_concept,
+        "axis": p.member.axis,
+        "member": p.member.member,
+        "dimensions": p.member.dimensions,
+    }
+    mismatched = {k: (got[k], want[k]) for k in want if got[k] != want[k]}
+    assert not mismatched, f"{label}: (cited, golden) differ on {mismatched}"
 
 
 async def assert_filer_absence_stored(session: AsyncSession, cik: str, entry: dict) -> None:
