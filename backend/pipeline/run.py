@@ -19,6 +19,7 @@ from sqlalchemy import select
 from app.models import Filing, RawFact
 from brands.impairment import materialize_brand_impairments
 from brands.store import DISCLOSURE_FORMULA_VERSION, materialize_brand_carrying_values
+from segments.kinds import materialize_segment_kind
 from segments.store import materialize_segment_payloads
 from canonicalization.canonicalize import canonicalize_issuer
 from canonicalization.mappings import MAPPING_VERSION, seed_concept_mappings
@@ -200,6 +201,8 @@ async def run_issuer(
     # Per-segment payloads (Story 13.5b): the filed segment rows canonicalization
     # just wrote, keyed per segment. A filer with no declared segments writes nothing.
     segments = await materialize_segment_payloads(session, parsed.cik)
+    # What this filer's "segment" means (Story 13.5c). EVERY issuer gets a row.
+    segment_kind = await materialize_segment_kind(session, parsed.cik)
 
     await session.commit()
     return {
@@ -213,6 +216,7 @@ async def run_issuer(
         "brand_impairments": brand_impairments,
         "brand_disclosures": brand_disclosures,
         "segments": segments,
+        "segment_kind": segment_kind,
     }
 
 
