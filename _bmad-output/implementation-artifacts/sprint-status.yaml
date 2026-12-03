@@ -6,7 +6,7 @@
 # this file — they were split out on 2026-08-20, when this file had reached
 # 1,279 lines of which only ~115 were status.
 #
-# STATUS AT A GLANCE (74 of 79 stories done, 9 of 13 epics complete)
+# STATUS AT A GLANCE (75 of 79 stories done, 9 of 13 epics complete)
 #
 #   Epic 1  done         10/10        Foundation & First Evidence (Walking Skeleton)
 #   Epic 2  done         6/6          Complete the Four Lenses
@@ -20,7 +20,7 @@
 #   Epic 10 done         7/7          Report-Style Company Page
 #   Epic 11 done         9/9          UI Redesign — Instrument Panel
 #   Epic 12 done         5/5          US Universe Expansion — Campbell's & Zoetis
-#   Epic 13 in-progress  13/18 Acquisition Performance — Brand Intangibles & Impairment
+#   Epic 13 in-progress  14/18 Acquisition Performance — Brand Intangibles & Impairment
 #
 # Epic 13 (added 2026-09-08) is the NEXT epic to build, and the first one D9's
 # gate actually selected: the 2026-09-01 CPB decision packet named "I could not
@@ -225,8 +225,8 @@ development_status:
   13-5c-each-filer-s-segment-kind-recorded-as-data: done  # merged #195, 2026-12-03
   13-6a-the-golden-harness-can-express-a-dimensioned-fact: done  # merged #196, 2026-12-03
   13-6b-golden-entries-for-every-filer-resolving-or-not: done  # merged #198, 2026-12-03
-  13-6c-qsr-s-impairment-reason-matches-what-it-files: review  # added 2026-12-03 (D-w), #197
-  13-7a-provenance-carries-the-member: backlog
+  13-6c-qsr-s-impairment-reason-matches-what-it-files: done  # merged #199, 2026-12-03 (D-w), #197
+  13-7a-provenance-carries-the-member: ready-for-dev
   13-7b-the-acquisition-performance-section: backlog
   13-8a-every-filer-rendered-chosen-by-code-path: backlog
   13-8b-every-data-quality-row-this-epic-raised-dispositioned: backlog

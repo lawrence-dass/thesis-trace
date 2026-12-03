@@ -202,7 +202,9 @@ that reslint stories are BOUNDED and ThesisTrace's were not.
      or what is wrong. Codex's fixes are otherwise the least-reviewed code in the PR: #101
      changed correct wording to match a wrong comment, and #159's new test would have
      broken on the next migration.
-   - After three reviews, ask whether the guide is helping and cut what is not.
+   - After three reviews, ask whether the guide is helping and cut what is not. **Asked
+     2026-12-03 after 13.6a, 13.6b and 13.6c: kept as is** (Lawrence). Each round found
+     real, reproduced gaps with small, checkable fixes.
 
 ## Definition of Done — live-data stories (read before calling one finished)
 
