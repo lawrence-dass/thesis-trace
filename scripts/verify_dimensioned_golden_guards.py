@@ -190,6 +190,13 @@ CASES = {
         'fiscal_year: 2025\n        period_end: "2025-12-31"\n'
         "        reason: filer_tags_no_impairment\n        level: filer_only\n"
         '        accession: "0001618756', MATCH),
+    "golden_qsr_level_none": (
+        GOLDEN, 'fiscal_year: 2025\n        period_end: "2025-12-31"\n'
+        "        reason: impairment_reported_only_at_filer_level\n        level: filer_only\n"
+        '        accession: "0001618756',
+        'fiscal_year: 2025\n        period_end: "2025-12-31"\n'
+        "        reason: impairment_reported_only_at_filer_level\n        level: none\n"
+        '        accession: "0001618756', MATCH),
     "golden_qsr_level_brand": (
         GOLDEN, "        level: filer_only\n        accession: \"0001618756-26-000017\"\n"
         "        axis: us-gaap:StatementBusinessSegmentsAxis\n        member_as_filed: us-gaap:TradeNamesMember\n"
@@ -231,6 +238,11 @@ CASES = {
     "per_brand_checks_only_the_figure_axis": (
         HARNESS, "    per_brand = [f for f in impairments if set(context) & set(dict(f.members))]",
         "    per_brand = [f for f in impairments if figure[\"axis\"] in dict(f.members)]",
+        "test_qsrs_missing_impairment_reads_the_brand_from_its_context"),
+    "class_axis_checks_only_the_named_concept": (
+        HARNESS, "    per_brand = [f for f in impairments if set(context) & set(dict(f.members))]",
+        '    per_brand = [f for f in impairments if figure["axis"] in dict(f.members) or '
+        '(f.concept == figure["filed_concept"] and set(context) & set(dict(f.members)))]',
         "test_qsrs_missing_impairment_reads_the_brand_from_its_context"),
     "filer_entry_dropped": (GOLDEN, "  - ticker: SHOP\n    fixture: shop_real_company_facts.json\n    instances:",
         "  - ticker: SHOPX\n    fixture: shop_real_company_facts.json\n    instances:",

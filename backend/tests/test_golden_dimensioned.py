@@ -771,10 +771,15 @@ def test_qsrs_missing_impairment_reads_the_brand_from_its_context(tmp_path) -> N
     class_only = block.replace(
         f'dimension="{SEGMENT_AXIS}">qsr:TimHortonsMember', f'dimension="{BRAND_AXIS}">us-gaap:TradeNamesMember'
     )
+    other = '<us-gaap:GainLossOnSalesOfAssetsAndAssetImpairmentCharges contextRef="c-1" '
+    assert text.count(other) == 1
+    # Keep the named company-wide concept intact. A DIFFERENT impairment-named
+    # fact on the class axis must be caught by per_brand, not by the later check
+    # that the named reported concept is company-wide.
+    class_fact = text.replace(block, class_only).replace(other, other.replace('"c-1"', '"c-58"'))
     for name, variant, message in (
         ("brand_charge.xml", moved, "the filing charges it"),
-        # Not on the brand's own axis, but on its class axis: still a per-brand charge.
-        ("class_charge.xml", moved.replace(block, class_only), "the filing does charge brands"),
+        ("class_charge.xml", class_fact, "the filing does charge brands"),
     ):
         path = tmp_path / name
         path.write_text(variant)
