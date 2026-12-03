@@ -220,3 +220,11 @@ this review. Status remains `review` here and in `sprint-status.yaml`.
   `make py F=scripts/verify_segment_mapping_guards.py`. The payload audit now includes
   15 mandatory mutations; the mapping audit includes 12. The three existing brand
   audits were also re-run against the merged code.
+
+### After the review (2026-12-03)
+
+- The new full-chain test required `c4e8b1d93f27` to be the head, so the next story's
+  migration would have broken it. It now requires a single head, whichever it is, and
+  replays up to this story's migration. Probed with a temporary migration file, since
+  deleted: a child of `c4e8b1d93f27` passes; a second child of `e7b2c4a91f05` fails on the
+  head count.

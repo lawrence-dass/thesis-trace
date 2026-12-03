@@ -79,9 +79,10 @@ async def test_fresh_upgrade_and_production_parent_only_add_the_segment_store(db
     """Replay the entire graph in an empty schema on the guarded test database."""
     root = Path(__file__).resolve().parents[2]
     scripts = ScriptDirectory.from_config(Config(str(root / "alembic.ini")))
-    assert scripts.get_heads() == ["c4e8b1d93f27"]
-    revisions = list(reversed(list(scripts.walk_revisions())))
-    assert revisions[-2].revision == "e7b2c4a91f05"
+    # One head, whichever it is: a later migration must not break this test.
+    assert len(scripts.get_heads()) == 1
+    revisions = list(reversed(list(scripts.walk_revisions(head="c4e8b1d93f27"))))
+    assert [r.revision for r in revisions[-2:]] == ["e7b2c4a91f05", "c4e8b1d93f27"]
     connection = await db_session.connection()
 
     def schema_signature(sync_connection):
