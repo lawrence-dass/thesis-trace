@@ -820,14 +820,16 @@ companies:
 # One instance is one filing, so it holds one era's member names. `instances` is a
 # list so an entry can span a brand rename (13.6b).
 #
-# Every value below was read by hand from cpb_instance.xml. The test finds it there
-# again with the standard library's XML parser, not ingestion/, before it looks at
-# what the pipeline stored. Context ids are cited for a human reader.
+# Every value below was read by hand from the instance its accession names. The test
+# finds it there again with the standard library's XML parser, not ingestion/, before it
+# looks at what the pipeline stored. Context ids are cited for a human reader.
 dimensioned:
   - ticker: CPB
     fixture: cpb_company_facts.json
     instances:
       - {fixture: cpb_instance.xml, accession: "0000016732-25-000112", fiscal_year: 2025}
+      # The era before CPB renamed its brand members (13.6b).
+      - {fixture: cpb_fy2023_instance.xml, accession: "0000016732-23-000109", fiscal_year: 2023}
     figures:
       # Snyder's of Hanover, not Rao's: Rao's is 1,470M in both years, which would
       # hide a year mix-up. Contexts c-73 and c-216.
@@ -877,3 +879,196 @@ dimensioned:
         axis: us-gaap:StatementBusinessSegmentsAxis
         member_as_filed: cpb:MealsBeveragesMember
         filed_concept: us-gaap:Revenues
+      # --- 13.6b ---
+      # Kettle under both of its names. FY2023 is filed with CPB's double-s typo. The
+      # value never changes, so only the member and the accession tell the years apart.
+      # Contexts c-16 (FY2023 filing), c-218 and c-75 (FY2025 filing).
+      - store: brand_figures
+        member_key: kettle
+        figure: carrying_value
+        fiscal_year: 2023
+        period_end: "2023-07-30"
+        value: 318000000
+        unit: USD
+        accession: "0000016732-23-000109"
+        axis: us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis
+        member_as_filed: cpb:TrademarkssKettleMember
+        filed_concept: us-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill
+      - store: brand_figures
+        member_key: kettle
+        figure: carrying_value
+        fiscal_year: 2024
+        period_end: "2024-07-28"
+        value: 318000000
+        unit: USD
+        accession: "0000016732-25-000112"
+        axis: us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis
+        member_as_filed: cpb:TrademarksKettleBrandMember
+        filed_concept: us-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill
+      - store: brand_figures
+        member_key: kettle
+        figure: carrying_value
+        fiscal_year: 2025
+        period_end: "2025-08-03"
+        value: 318000000
+        unit: USD
+        accession: "0000016732-25-000112"
+        axis: us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis
+        member_as_filed: cpb:TrademarksKettleBrandMember
+        filed_concept: us-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill
+      # The 10%-or-less disclosure, whose member was renamed and whose value moved.
+      # FY2024 (1,293M) is in neither saved filing. Contexts c-21 (FY2023 filing), c-80.
+      - store: brand_figures
+        member_key: within_ten_percent_coverage
+        figure: ten_percent_or_less_disclosure
+        fiscal_year: 2023
+        period_end: "2023-07-30"
+        value: 434000000
+        unit: USD
+        accession: "0000016732-23-000109"
+        axis: us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis
+        member_as_filed: cpb:TradeNamesCarryingValueWith10OrLessExcessFairValueCoverageMember
+        filed_concept: us-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill
+      - store: brand_figures
+        member_key: within_ten_percent_coverage
+        figure: ten_percent_or_less_disclosure
+        fiscal_year: 2025
+        period_end: "2025-08-03"
+        value: 2587000000
+        unit: USD
+        accession: "0000016732-25-000112"
+        axis: us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis
+        member_as_filed: cpb:TradeNamesCarryingValueWithTenPercentOrLessExcessFairValueCoverageMember
+        filed_concept: us-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill
+      # A charge against a named brand: 620M less 150M is the 470M above. Context c-70.
+      - store: brand_figures
+        member_key: snyders_of_hanover
+        figure: impairment
+        fiscal_year: 2025
+        period_end: "2025-08-03"
+        value: 150000000
+        unit: USD
+        accession: "0000016732-25-000112"
+        axis: us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis
+        member_as_filed: cpb:TrademarksSnydersOfHanoverMember
+        filed_concept: us-gaap:ImpairmentOfIntangibleAssetsIndefinitelivedExcludingGoodwill
+      # Kettle was not charged in the same year, and that is not a zero.
+      - store: brand_figures
+        member_key: kettle
+        figure: impairment
+        fiscal_year: 2025
+        period_end: "2025-08-03"
+        reason: no_impairment_disclosed_for_brand
+        level: brand
+        accession: "0000016732-25-000112"
+        axis: us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis
+        member_as_filed: cpb:TrademarksKettleBrandMember
+        filed_concept: us-gaap:ImpairmentOfIntangibleAssetsIndefinitelivedExcludingGoodwill
+
+  # QSR's brands are segments. Its fact names the brand on the segment axis and "trade
+  # names" on the class axis, so `context` gives both; the stored `member_as_filed` is
+  # the class member. No impairment entry: QSR's stored reason is wrong and Story 13.6c
+  # fixes it (D-w). Contexts c-359 and c-360.
+  - ticker: QSR
+    fixture: qsr_company_facts.json
+    instances:
+      - {fixture: qsr_instance.xml, accession: "0001618756-26-000017", fiscal_year: 2025}
+    figures:
+      - store: brand_figures
+        member_key: tim_hortons
+        figure: carrying_value
+        fiscal_year: 2025
+        period_end: "2025-12-31"
+        value: 6224000000
+        unit: USD
+        accession: "0001618756-26-000017"
+        axis: us-gaap:StatementBusinessSegmentsAxis
+        member_as_filed: us-gaap:TradeNamesMember
+        context:
+          us-gaap:StatementBusinessSegmentsAxis: qsr:TimHortonsMember
+          us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis: us-gaap:TradeNamesMember
+        filed_concept: us-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill
+      - store: brand_figures
+        member_key: tim_hortons
+        figure: carrying_value
+        fiscal_year: 2024
+        period_end: "2024-12-31"
+        value: 5972000000
+        unit: USD
+        accession: "0001618756-26-000017"
+        axis: us-gaap:StatementBusinessSegmentsAxis
+        member_as_filed: us-gaap:TradeNamesMember
+        context:
+          us-gaap:StatementBusinessSegmentsAxis: qsr:TimHortonsMember
+          us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis: us-gaap:TradeNamesMember
+        filed_concept: us-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill
+
+  # ZTS reports one "Brands" total. Its impairment is company-wide only: 5M in FY2025
+  # (context c-1, no member), never against Brands. Contexts c-367 and c-368.
+  - ticker: ZTS
+    fixture: zts_company_facts.json
+    instances:
+      - {fixture: zts_instance.xml, accession: "0001555280-26-000011", fiscal_year: 2025}
+    figures:
+      - store: brand_figures
+        member_key: brands
+        figure: carrying_value
+        fiscal_year: 2025
+        period_end: "2025-12-31"
+        value: 67000000
+        unit: USD
+        accession: "0001555280-26-000011"
+        axis: us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis
+        member_as_filed: zts:BrandsMember
+        filed_concept: us-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill
+      - store: brand_figures
+        member_key: brands
+        figure: carrying_value
+        fiscal_year: 2024
+        period_end: "2024-12-31"
+        value: 66000000
+        unit: USD
+        accession: "0001555280-26-000011"
+        axis: us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis
+        member_as_filed: zts:BrandsMember
+        filed_concept: us-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill
+      - store: brand_figures
+        member_key: brands
+        figure: impairment
+        fiscal_year: 2025
+        period_end: "2025-12-31"
+        reason: impairment_reported_only_at_filer_level
+        level: filer_only
+        accession: "0001555280-26-000011"
+        axis: us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis
+        member_as_filed: zts:BrandsMember
+        filed_concept: us-gaap:ImpairmentOfIntangibleAssetsExcludingGoodwill
+
+  # Filers that resolve nothing, in any year. `dimensioned_facts` is how many distinct
+  # facts with a member the saved instance holds (counted over the raw text, 2026-12-03).
+  # All of them must be stored before "no rows" means anything. The trim keeps every
+  # fact on the brand class and segment axes, so their absence here is the filing's.
+  - ticker: OTEX
+    fixture: otex_company_facts.json
+    instances:
+      - {fixture: otex_instance.xml, accession: "0001002638-25-000053", fiscal_year: 2025}
+    absent:
+      segment_kind_reason: single_generic_member
+      segment_members: ["otex:ReportableSegmentMember"]
+      dimensioned_facts: 96
+  - ticker: SHOP
+    fixture: shop_real_company_facts.json
+    instances:
+      - {fixture: shop_instance.xml, accession: "0001594805-26-000007", fiscal_year: 2025}
+    absent:
+      segment_kind_reason: no_segment_axis
+      segment_members: []
+      dimensioned_facts: 36
+  - ticker: CP
+    fixture: cp_company_facts.json
+    instances:
+      - {fixture: cp_instance.xml, accession: "0000016875-26-000008", fiscal_year: 2025}
+    absent:
+      segment_kind_reason: no_segment_axis
+      segment_members: []
+      dimensioned_facts: 52

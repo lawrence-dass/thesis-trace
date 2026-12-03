@@ -4,7 +4,7 @@ baseline_commit: ede9ff2
 
 # Story 13.6b: Golden entries for every filer, resolving or not
 
-Status: in-progress
+Status: review
 
 GitHub issue: #186 (milestone M1: Data ready, due 2026-12-18). The PR body says `Closes #186`.
 
@@ -71,11 +71,11 @@ this story must not pin it.
 - [x] **1. Fixtures** (D-t), fetched 2026-12-03 and trimmed by `scripts/trim_instance_fixture.py`:
       CPB FY2023 958 of 1,816 numeric facts, OTEX FY2025 1,047 of 1,953. The full OTEX document holds no
       indefinite-lived class member and one segment member, `otex:ReportableSegmentMember`.
-- [ ] **2. Format and harness** (AC 1, 3, 4).
-- [ ] **3. Entries** (AC 2, 3), each with its hand-read source in a comment.
-- [ ] **4. Corruption tests and mutations** (AC 5), added to `verify_dimensioned_golden_guards.py`.
-- [ ] **5. Records:** `golden_harness_cannot_reach_dimensioned_member_facts`, tracker, "Review focus".
-- [ ] **6. Pre-review checks** after the last edit: full backend and frontend suites, lint, audit,
+- [x] **2. Format and harness** (AC 1, 3, 4).
+- [x] **3. Entries** (AC 2, 3), each with its hand-read source in a comment.
+- [x] **4. Corruption tests and mutations** (AC 5), added to `verify_dimensioned_golden_guards.py`.
+- [x] **5. Records:** `golden_harness_cannot_reach_dimensioned_member_facts`, tracker, "Review focus".
+- [x] **6. Pre-review checks** after the last edit: full backend and frontend suites, lint, audit,
       results in the PR body.
 
 ## Dev Notes
@@ -95,7 +95,8 @@ this story must not pin it.
 - Design for task 2, so 13.6a's entries stay as written: an optional `context` map per figure, defaulting
   to `{axis: member_as_filed}`, compared whole in both `filed_values` and `assert_stored`. QSR needs it:
   its row's `source_axis` is the segment axis, beside `us-gaap:TradeNamesMember` on the class axis.
-  Check on dev which of the two its source fact's `member_as_filed` holds (not yet read).
+  Read on dev 2026-12-03: its source fact's `member_as_filed` is `us-gaap:TradeNamesMember`, the class
+  member. The brand is only in `dimensions`; 13.7a must read it there (recorded in the finding).
 - Read by hand from the instances on 2026-12-03 (period end, context): Kettle 318M, 2023-07-30 c-16
   (23-000109), 2024-07-28 c-218 and 2025-08-03 c-75 (25-000112); 10%-or-less 434M, 2023-07-30 c-21 and
   2,587M, 2025-08-03 c-80; Snyder's impairment 150M, FY2025 c-70; QSR Tim Hortons 6,224M, 2025-12-31 c-359
@@ -104,4 +105,12 @@ this story must not pin it.
 
 ## Review focus
 
-To be written when the work is done.
+- `read_filing` replaced 13.6a's reader. Check that it did not loosen `filed_values`, and that the
+  absence checks FAIL on a context they cannot read instead of skipping it.
+- Can an absence still pass on nothing? `assert_no_charge_filed` finds charges by "impair" in the
+  concept name; a charge under another name would be missed.
+- Not verified: that each saved instance really is the filing its accession names. The XML does not
+  carry its accession; the match is by period end and, for CP, the cover date (Dev Notes).
+- Not verified: SHOP, CP, ZTS and QSR's fixtures were trimmed on 2026-09-10 and their full documents
+  were not re-read. The documented trim keeps every fact on the brand class and segment axes.
+- QSR's impairment is deliberately not pinned (D-w, 13.6c).

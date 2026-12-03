@@ -5888,6 +5888,21 @@ golden_harness_cannot_reach_dimensioned_member_facts:
     live backlink was observed. Full raw provenance auditing is outside 13.6a's
     criteria and was reported, not implemented; the broader earlier wording has
     been narrowed. This is a coverage limit, not evidence of a wrong current figure.
+  closed_by_13_6b_2026_12_03: >
+    Story 13.6b closed the two items 13.6a left open. The per-era aliases: CPB's FY2023 10-K
+    (0000016732-23-000109) is a second instance, and unmapping either first-era member
+    (TrademarkssKettleMember, the With10OrLess disclosure) now fails the suite. Missing
+    figures: an entry can pin an insufficient_data impairment with its reason and level, and a
+    filer that resolves nothing (OTEX, SHOP, CP). Every absence first proves the filing names
+    the brand and reports the concept, or that all its dimensioned facts were stored.
+    Adding a second CPB instance changed none of 13.6a's figures.
+  qsr_citation_names_the_class_not_the_brand: >
+    Read on dev 2026-12-03: for QSR, the source fact's member_as_filed is
+    us-gaap:TradeNamesMember while brand_figures.source_axis is the segment axis. The two
+    columns describe different dimensions of one fact; the brand member
+    (qsr:TimHortonsMember) is only in `dimensions`. No figure is wrong. Story 13.7a
+    (provenance carries the member) must read `dimensions`, or QSR's citation will not name
+    the brand.
 
 inline_parser_ignores_unknown_context_content:
   status: open

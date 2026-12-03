@@ -224,7 +224,7 @@ development_status:
   13-5b-segment-figures-materialized-into-their-own-store: done  # merged #159, 2026-12-03
   13-5c-each-filer-s-segment-kind-recorded-as-data: done  # merged #195, 2026-12-03
   13-6a-the-golden-harness-can-express-a-dimensioned-fact: done  # merged #196, 2026-12-03
-  13-6b-golden-entries-for-every-filer-resolving-or-not: in-progress
+  13-6b-golden-entries-for-every-filer-resolving-or-not: review
   13-6c-qsr-s-impairment-reason-matches-what-it-files: backlog  # added 2026-12-03 (D-w), #197
   13-7a-provenance-carries-the-member: backlog
   13-7b-the-acquisition-performance-section: backlog
