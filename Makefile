@@ -18,7 +18,7 @@ WEB_PORT ?= 3001
 
 .DEFAULT_GOAL := help
 .PHONY: help test test-one lint api web web-lint web-test web-build web-types \
-        migrate migration db-up db-down psql pipeline brands reverse-dcf rescore py fmt \
+        migrate migration db-up db-down psql pipeline brands segments reverse-dcf rescore py fmt \
         prod-check prod-url prod-migrate prod-rescore prod-github-secret
 
 help:  ## List targets
@@ -57,6 +57,9 @@ pipeline:  ## Full batch pipeline (LIVE EDGAR fetches — name every CIK first)
 
 brands:  ## Materialize per-brand figures from stored facts (no network fetch)
 	@cd backend && $(LOADENV) && uv run python -m brands
+
+segments:  ## Materialize per-segment payloads from stored facts (no network fetch)
+	@cd backend && $(LOADENV) && uv run python -m segments
 
 reverse-dcf:  ## Materialize every issuer's reverse DCF from stored facts (no network fetch)
 	@cd backend && $(LOADENV) && uv run python -m valuation

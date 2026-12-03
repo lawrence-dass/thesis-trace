@@ -131,6 +131,7 @@ CURATED_SECTIONS = (
     "story_13_4d_impairment_level_materialized",
     "story_13_4e_ten_percent_disclosure_materialized",
     "story_13_5a_cpb_segment_concepts_mapped",
+    "story_13_5b_segment_payloads_materialized",
     "ops_2_latest_filing_pivot_followed_storage_time",
     "changes_since_pivot_include_backfill_rescoring",
     "ops_4_famous_filer_trial",
