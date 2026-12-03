@@ -98,4 +98,9 @@ describe("axisState", () => {
     expect(s.tone).toBe("neutral");
     expect(s.label).toBe("0.01");
   });
+
+  it("labels a bandless value with the API's display_value, not a local rounding", () => {
+    const s = axisState(verdict({ model: "sloan", aggregate_value: 0.012345, display_value: "0.01", band_label: null }));
+    expect(s.label).toBe("0.01");
+  });
 });

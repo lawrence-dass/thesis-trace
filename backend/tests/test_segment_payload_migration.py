@@ -9,7 +9,7 @@ from tests.test_brand_figure_migration import _load
 from tests.test_brand_figures import _cpb
 from tests.test_segment_payloads import REVENUE, _payloads, _seg
 
-MIGRATION = ("c4e8b1d93f27_add_segment_payloads.py", "a9d3e7f25c18")
+MIGRATION = ("c4e8b1d93f27_add_segment_payloads.py", "e7b2c4a91f05")
 
 
 @requires_db

@@ -9,12 +9,20 @@ future field would actually be added.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from decimal import Decimal, localcontext
+from pathlib import Path
 
 from api.schemas import CompanyOverviewOut, ReverseDcfOut, SensitivityCellOut
 from explanation.methodology import get_methodology
-from valuation.overview import DCF_CONCEPTS, historical_revenue_cagr
+from valuation.overview import (
+    DCF_CONCEPTS,
+    growth_multiple,
+    historical_revenue_cagr,
+    recent_revenue_cagr,
+    revenue_comparison,
+)
 
 
 @dataclass
@@ -54,6 +62,85 @@ def test_fewer_than_three_years_is_not_a_trend() -> None:
     dress one year's move up as a trend the implied rate could be judged against."""
     assert historical_revenue_cagr(_years(**{"2024": "100", "2025": "150"})) == (None, None, None)
     assert historical_revenue_cagr({}) == (None, None, None)
+
+
+# --- the recent window and the 5-year multiples (Ops 9, reverse_dcf_v2) ----------
+
+
+def _compounding(first: int, last: int, rate: str = "0.10") -> dict[int, dict[str, _Fact]]:
+    value, step = Decimal(100), Decimal(1) + Decimal(rate)
+    out = {}
+    for year in range(first, last + 1):
+        out[year] = {"revenue": _Fact(value)}
+        value *= step
+    return out
+
+
+def test_the_recent_window_runs_fy_minus_five_to_fy() -> None:
+    history = _compounding(2009, 2026)
+    cagr, first, last = recent_revenue_cagr(history, 2026)
+    assert (first, last) == (2021, 2026)
+    assert abs(cagr - Decimal("0.10")) < Decimal("1e-12")
+    # The long-run figure over the same data starts where the history starts.
+    assert historical_revenue_cagr(history)[1:] == (2009, 2026)
+
+
+def test_the_recent_window_ends_at_the_dcf_year_not_the_latest_filed_year() -> None:
+    """BCE's card is FY2023 by a recorded comparability decision, while its revenue
+    runs to FY2025. A recent figure ending in FY2025 would compare the FY2023 price
+    against growth reported after it."""
+    cagr, first, last = recent_revenue_cagr(_compounding(2016, 2025), 2023)
+    assert (first, last) == (2018, 2023)
+
+
+def test_a_short_history_starts_the_window_at_its_first_filed_year() -> None:
+    cagr, first, last = recent_revenue_cagr(_compounding(2023, 2026), 2026)
+    assert (first, last) == (2023, 2026)
+    assert abs(cagr - Decimal("0.10")) < Decimal("1e-12")
+
+
+def test_fewer_than_three_filed_years_inside_the_window_is_not_a_trend() -> None:
+    """2020 is outside FY2021-FY2026, so only two points remain."""
+    history = _years(**{"2020": "50", "2025": "100", "2026": "150"})
+    assert recent_revenue_cagr(history, 2026) == (None, None, None)
+
+
+def test_the_multiple_compounds_over_the_declared_years() -> None:
+    assert growth_multiple(Decimal("0.10")) == Decimal("1.61051")
+    # Shrinking: the multiple is below one, never clamped to it (AC 12).
+    assert growth_multiple(Decimal("-0.10")) == Decimal("0.59049")
+    assert growth_multiple(Decimal(0)) == Decimal(1)
+    assert growth_multiple(None) is None
+    assert growth_multiple(Decimal("-1")) is None
+
+
+def test_the_comparison_figures_come_from_the_stored_rates() -> None:
+    """AAPL FY2026's own figures (dev store): the card's x3.4 / x2.0 must be the
+    multiples of the same rates the sentence quotes."""
+    from types import SimpleNamespace
+
+    base = SimpleNamespace(fiscal_year=2026, implied_growth=Decimal("0.276413992"))
+    grid = SimpleNamespace(low=Decimal("0.0838766247"), high=Decimal("0.4086853415"))
+    comparison = revenue_comparison(base, grid, _compounding(2021, 2026), Decimal("0.1524658447"))
+    assert round(comparison.implied_multiple, 2) == Decimal("3.39")
+    assert round(comparison.range_low_multiple, 2) == Decimal("1.50")
+    assert round(comparison.range_high_multiple, 2) == Decimal("5.55")
+    assert round(comparison.historical_multiple, 2) == Decimal("2.03")
+    assert comparison.recent_multiple == growth_multiple(comparison.recent_revenue_cagr)
+    assert (comparison.recent_from_fiscal_year, comparison.recent_to_fiscal_year) == (2021, 2026)
+
+
+def test_no_grid_and_no_implied_rate_leave_their_multiples_empty() -> None:
+    """SU's shape: the base is insufficient and there is no grid, but the track
+    record still exists and is still shown (AC 13)."""
+    from types import SimpleNamespace
+
+    base = SimpleNamespace(fiscal_year=2026, implied_growth=None)
+    comparison = revenue_comparison(base, None, _compounding(2017, 2026), Decimal("0.10"))
+    assert comparison.implied_multiple is None
+    assert comparison.range_low_multiple is comparison.range_high_multiple is None
+    assert comparison.historical_multiple is not None
+    assert comparison.recent_multiple is not None
 
 
 def test_a_non_positive_starting_revenue_yields_no_cagr() -> None:
@@ -168,7 +255,7 @@ def test_the_authored_rule_publishes_its_default_and_origin() -> None:
     """The reverse DCF is not academic, but its assumptions are still public."""
     methodology = get_methodology("reverse_dcf")
     assert methodology is not None
-    assert methodology["formula_version"] == "reverse_dcf_v1"
+    assert methodology["formula_version"] == "reverse_dcf_v2"
     assert methodology["assumptions"]["discount_rate"]["default"] == "0.10"
     assert methodology["assumptions"]["discount_rate"]["default_origin"] == "convention_not_computed"
 
@@ -178,6 +265,31 @@ def test_public_methodology_does_not_leak_maintainer_notes() -> None:
     assert "note" not in str(methodology)
     assert "Story 6.3" not in str(methodology)
     assert "AD-" not in str(methodology)
+
+
+def test_the_comparison_rationale_is_published_without_its_note() -> None:
+    """Ops 9: reverse_dcf_v2's comparison windows reach the methodology API with the
+    public rationale and without the maintainer note (which quotes AAPL's figures)."""
+    comparison = get_methodology("reverse_dcf")["comparison"]
+    assert comparison["multiple_years"] == 5
+    assert comparison["recent_window_years"] == 5
+    assert "answer depends on which period" in " ".join(comparison["rationale"].split())
+    assert "note" not in comparison
+
+
+_METHODOLOGY_FIXTURE = (
+    Path(__file__).resolve().parents[2]
+    / "frontend" / "app" / "methodology" / "[model]" / "reverseDcfMethodology.fixture.json"
+)
+
+
+def test_reverse_dcf_methodology_fixture_matches_the_payload() -> None:
+    """Ops 10: the frontend test renders /methodology/reverse_dcf from this fixture and
+    fails when a published rationale is missing from the page. That proof is only as
+    good as the fixture's match with the real payload. When this fails after a spec
+    edit, re-run `make py F=scripts/write_reverse_dcf_methodology_fixture.py`."""
+    fixture = json.loads(_METHODOLOGY_FIXTURE.read_text())
+    assert fixture == {"state": "ok", **get_methodology("reverse_dcf")}
 
 
 def test_the_dcf_reads_only_concepts_the_single_fact_query_can_widen_to() -> None:
@@ -198,3 +310,24 @@ def test_the_dcf_reads_only_concepts_the_single_fact_query_can_widen_to() -> Non
         "revenue",
         "total_assets",
     }
+
+
+def test_every_universe_filer_has_a_readable_display_name() -> None:
+    """The price sentence names the company (Ops 9). EDGAR's stored names are registry
+    forms: "CANADIAN PACIFIC KANSAS CITY  LTD/CN" rendered live as "For CANADIAN
+    PACIFIC KANSAS CITY  LTD/CN's C$90.58B market value". The universe holds the
+    readable form; this pins that every filer with a CIK has one."""
+    from api.repository import _DISPLAY_NAMES
+    from pipeline.universe import PHASE1_UNIVERSE
+
+    with_cik = [e for e in PHASE1_UNIVERSE if e.cik]
+    # 13: NKE was trialled and not added (universe.py); an issuer outside the
+    # universe falls back to its stored name, which for NKE is "NIKE, Inc.".
+    assert len(with_cik) >= 13
+    assert set(_DISPLAY_NAMES) == {e.cik for e in with_cik}
+    assert _DISPLAY_NAMES["0000016875"] == "Canadian Pacific Kansas City Limited"
+    for name in _DISPLAY_NAMES.values():
+        assert "  " not in name and "/" not in name, name
+        assert not name.isupper() or len(name) <= 5, name  # "BCE Inc." is fine; "COCA COLA CO" is not
+
+    assert "display_name" in CompanyOverviewOut.model_fields

@@ -5,7 +5,29 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, model_validator
+
+
+class _ScoreDisplay(BaseModel):
+    """A score with its exact value and its one display string (Ops 11).
+
+    The validator holds AC 1's invariant at construction: a value never ships
+    without the string every headline prints, and a string never ships without a
+    value. It does NOT fill a missing string in, because the only value available
+    here is a float, and formatting from a float is the defect Ops 11 removed.
+    """
+
+    aggregate_value: float | None
+    display_value: str | None = None
+
+    @model_validator(mode="after")
+    def _display_matches_value(self):
+        if (self.aggregate_value is None) != (self.display_value is None):
+            raise ValueError(
+                "display_value must be set exactly when aggregate_value is: build it with "
+                "explanation.score_format.format_score from the stored Decimal"
+            )
+        return self
 
 
 class Provenance(BaseModel):
@@ -21,12 +43,39 @@ class Provenance(BaseModel):
     derivation: str | None = None
 
 
+class MarketSource(BaseModel):
+    """A non-filing input a component used: the FYE market close, or the FX rate that
+    converted it (Ops 17, AD-19). Kept apart from Provenance, which requires an
+    accession number; a price has none and must never be dressed as a filing."""
+
+    kind: Literal["market_price", "fx_rate"]
+    source: str  # "tiingo" | "bank_of_canada", as stored
+    date: str  # ISO date of the close or the rate
+    value_display: str  # e.g. "106.20 USD", "1 USD = 1.3532 CAD"
+
+
 class SignalOut(BaseModel):
     signal_key: str
     status: str  # pass | fail | insufficient_data
     value: float | None
     band_label: str | None
     provenance: list[Provenance]
+    market_sources: list[MarketSource] = []
+    # A computed component's arithmetic, as display strings built server-side from the
+    # stored Decimals and the spec's published weight (Ops 13). All three or none:
+    # None for condition models and for a component that could not be computed.
+    input_display: str | None = None
+    weight_display: str | None = None
+    contribution_display: str | None = None
+
+    @model_validator(mode="after")
+    def _arithmetic_is_whole(self):
+        present = [x is not None for x in (self.input_display, self.weight_display, self.contribution_display)]
+        if any(present) and not all(present):
+            raise ValueError(
+                "input_display, weight_display and contribution_display are set together or not at all"
+            )
+        return self
 
 
 class TrajectoryOut(BaseModel):
@@ -47,15 +96,23 @@ class TrajectoryOut(BaseModel):
     spec_version: str
 
 
-class LensScoreOut(BaseModel):
+class LensScoreOut(_ScoreDisplay):
     model: str
     category: str  # quality_health | integrity
     fiscal_year: int
     formula_version: str
-    aggregate_value: float | None
+    #: aggregate_value / display_value come from _ScoreDisplay. display_value is the
+    #: score as every headline AND the explanation sentence print it: format_score() on
+    #: the stored Decimal with the spec's own band edges. The ONE display formatter.
     band_label: str | None
     applicability: str
     signals: list[SignalOut]
+    # Whether the signals are tests met-or-not ("condition": Piotroski, Sloan) or parts
+    # of a formula ("component": Altman, Beneish), from the run's own spec (Ops 12/13).
+    # The default is the neutral reading: not knowing must never claim a test was met.
+    signal_kind: Literal["condition", "component"] = "component"
+    # The spec's published constant term (Beneish's -4.84), else None (Ops 13).
+    constant_display: str | None = None
     # Why the caveat applies, when applicability is computed_with_caveat.
     caveat_reason: str | None = None
     # Direction of travel vs the immediately preceding fiscal year (Story 5.5).
@@ -124,13 +181,13 @@ class DataQualityOut(BaseModel):
     detail: dict | None
 
 
-class VerdictItem(BaseModel):
+class VerdictItem(_ScoreDisplay):
     """One model's own published, cited classification — never blended (AD-12)."""
 
     model: str
     category: str
     fiscal_year: int
-    aggregate_value: float | None
+    #: display_value is copied from the lens score it summarises (Ops 11).
     band_label: str | None
     applicability: str
     # Which of the model's own sub-signals are insufficient_data for this
@@ -188,7 +245,7 @@ class SensitivityCellOut(BaseModel):
 
 
 class ReverseDcfOut(BaseModel):
-    """What growth today's price implies (Epic 6).
+    """What growth the fiscal-year-end price implies (Epic 6).
 
     Deliberately carries NO fair value, target price or upside, and the grid carries
     no midpoint. Running the model backwards exists precisely to avoid producing a
@@ -220,6 +277,19 @@ class ReverseDcfOut(BaseModel):
     historical_revenue_cagr: float | None
     historical_from_fiscal_year: int | None
     historical_to_fiscal_year: int | None
+    #: The price card's comparison figures (Ops 9, reverse_dcf_v2). Each multiple is
+    #: (1+rate)^5, computed and STORED on the write path; this schema only carries
+    #: them. NULL exactly when the rate it is the multiple of is NULL.
+    implied_multiple: float | None = None
+    range_low_multiple: float | None = None
+    range_high_multiple: float | None = None
+    historical_multiple: float | None = None
+    #: Revenue growth over FY-5 to FY. The from-year is later when FY-5 is not filed,
+    #: and the card names the real span rather than calling it five years.
+    recent_revenue_cagr: float | None = None
+    recent_multiple: float | None = None
+    recent_from_fiscal_year: int | None = None
+    recent_to_fiscal_year: int | None = None
     #: Annotations that never alter the figure (capital intensity, interest
     #: classification). Text comes from the spec, not inferred downstream.
     caveats: list[str] = []
@@ -324,7 +394,12 @@ class ReportFooterOut(BaseModel):
 class CompanyOverviewOut(BaseModel):
     cik: str
     ticker: str
+    #: EDGAR's conformed registry name as stored ("CANADIAN PACIFIC KANSAS CITY  LTD/CN").
     name: str
+    #: The name as a reader says it, from the universe ("Canadian Pacific Kansas City
+    #: Limited"); falls back to `name` for an issuer outside it. Used inside prose,
+    #: where a registry name reads as shouting (Ops 9's price sentence).
+    display_name: str | None = None
     lenses_live: list[str]
     lenses_pending: list[str]
     verdict: list[VerdictItem]
@@ -415,6 +490,10 @@ class RunChangeOut(BaseModel):
     current_accession_number: str
     prior_aggregate: float | None
     current_aggregate: float | None
+    #: Each side's score as headlines print it (Ops 11), from its own stored Decimal
+    #: and its own spec version's bands. The exact values above stay for inspection.
+    prior_display: str | None = None
+    current_display: str | None = None
     prior_band_label: str | None
     current_band_label: str | None
     prior_applicability: str | None

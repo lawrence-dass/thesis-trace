@@ -14,6 +14,9 @@ by fiscal year.
 
 from __future__ import annotations
 
+from decimal import Decimal
+
+from explanation.score_format import format_score
 from api.schemas import (
     CompanyOverviewOut,
     DataSourceOut,
@@ -40,6 +43,7 @@ def _lens(fiscal_year: int, aggregate_value: float, band_label: str) -> LensScor
         fiscal_year=fiscal_year,
         formula_version="piotroski_v1",
         aggregate_value=aggregate_value,
+        display_value=format_score("piotroski", Decimal(str(aggregate_value))),
         band_label=band_label,
         applicability="computed",
         signals=[],
@@ -77,12 +81,15 @@ def test_a_later_years_explanation_never_describes_an_earlier_years_figures() ->
     by_year = {lens.fiscal_year: lens for lens in build_explanations(overview)}
 
     assert "FY2025" in by_year[2025].text
-    assert "6.0" in by_year[2025].text
+    # Piotroski is a whole-number count in the sentence, as on the headline (Ops 6b).
+    assert " is 6 — " in by_year[2025].text
     assert "Middle" in by_year[2025].text
     assert "FY2015" not in by_year[2025].text
+    assert " is 0 " not in by_year[2025].text
     assert "Weak" not in by_year[2025].text
 
     assert "FY2015" in by_year[2015].text
-    assert "0.0" in by_year[2015].text
+    assert " is 0 — " in by_year[2015].text
+    assert " is 6 " not in by_year[2015].text
     assert "Weak" in by_year[2015].text
     assert "FY2025" not in by_year[2015].text

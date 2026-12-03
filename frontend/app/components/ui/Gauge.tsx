@@ -65,11 +65,15 @@ export function domainPct(model: string, value: number): number {
 export function Gauge({
   model,
   value,
+  shown,
   bandLabel,
   bands,
 }: {
   model: string;
+  /** Exact value: positions the marker. */
   value: number;
+  /** The score as the headline prints it (Ops 11): the API's display_value. */
+  shown: string;
   bandLabel: string | null;
   bands: BandClass[];
 }) {
@@ -86,7 +90,7 @@ export function Gauge({
 
   const valuePct = domainPct(model, value);
   const markerTone = bandTone(bandLabel);
-  const gaugeDescription = `${bandLabel ?? value} (${value} on this model's own scale)`;
+  const gaugeDescription = `${bandLabel ?? shown} (${shown} on this model's own scale)`;
 
   return (
     <div className="pt-1" role="img" aria-label={gaugeDescription} title={gaugeDescription}>

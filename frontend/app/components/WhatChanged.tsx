@@ -21,6 +21,12 @@ import { Card } from "./ui/Card";
 import { CitationChip } from "./ui/CitationChip";
 import { AlertIcon } from "./ui/icons";
 import { issueLabel } from "./issueLabels";
+import { CONCEPT_LABEL, SignalName } from "./SignalBreakdown";
+import { exactScore, scoreText } from "./ui/scoreFormat";
+
+function exactOrDash(value: number | null): string {
+  return value === null ? "—" : exactScore(value);
+}
 
 export type ChangeProvenance = {
   accession_number: string | null;
@@ -72,6 +78,9 @@ export type RunChange = {
   current_accession_number: string;
   prior_aggregate: number | null;
   current_aggregate: number | null;
+  /** Each side's formatted score (Ops 11). Optional only while an older API is deployed. */
+  prior_display?: string | null;
+  current_display?: string | null;
   prior_band_label: string | null;
   current_band_label: string | null;
   signal_changes: SignalChange[];
@@ -153,6 +162,18 @@ function signalRows(r: RunChange): SignalChange[] {
   );
 }
 
+/** A concept's readable name, or its raw key when the map has none (Ops 15). */
+function conceptName(concept: string): string {
+  return CONCEPT_LABEL[concept] ?? concept;
+}
+
+/** A source-figure chip's words (Ops 15, variant B). The row already names the concept,
+ *  so the chip says only which side it is, and names a concept only when its own differs
+ *  from the row's. */
+export function chipLabel(side: "Was" | "Now", chipConcept: string | null | undefined, rowConcept: string): string {
+  return chipConcept && chipConcept !== rowConcept ? `${side} · ${conceptName(chipConcept)}` : side;
+}
+
 /** prior -> current, in mono. Neutral by default: the arrow marks a transition,
  *  never a judgement about whether it is good news. */
 function Transition({ from, to }: { from: string; to: string }) {
@@ -162,6 +183,39 @@ function Transition({ from, to }: { from: string; to: string }) {
       <span aria-hidden className="text-[var(--color-ink-faint)]">&rarr;</span>
       <span className="font-semibold text-[var(--color-ink)]">{to}</span>
     </span>
+  );
+}
+
+/**
+ * A run's score move (Ops 11). Prints the API's own strings, like every other score
+ * headline; num() stays for signal and fact values, which are not scores.
+ *
+ * When both sides round to the SAME string (2.401234 → 2.401235 both read "2.40"),
+ * the rounded pair would say nothing moved, so the exact values are shown instead,
+ * visibly, for touch and keyboard users and not only on hover. Screen readers get
+ * one plain sentence with the exact values; the arrow version is hidden from them
+ * (Codex review of #172, round 2, finding 1).
+ */
+function ScoreTransition({ run }: { run: RunChange }) {
+  const prior = scoreText({ aggregate_value: run.prior_aggregate, display_value: run.prior_display }) ?? "—";
+  const current = scoreText({ aggregate_value: run.current_aggregate, display_value: run.current_display }) ?? "—";
+  const roundsAlike =
+    run.prior_aggregate !== null &&
+    run.current_aggregate !== null &&
+    run.prior_aggregate !== run.current_aggregate &&
+    prior === current;
+  const exactPrior = exactOrDash(run.prior_aggregate);
+  const exactCurrent = exactOrDash(run.current_aggregate);
+  return (
+    <>
+      <span className="sr-only">
+        Score changed from {exactPrior} to {exactCurrent}.
+      </span>
+      <span aria-hidden className="inline-flex flex-wrap items-center gap-2">
+        <span>Score</span>
+        <Transition from={roundsAlike ? exactPrior : prior} to={roundsAlike ? exactCurrent : current} />
+      </span>
+    </>
   );
 }
 
@@ -245,9 +299,12 @@ export function WhatChanged({ changes, cik }: { changes: Changes; cik: string })
 
             {/* A value move that did NOT cross a band: quieter, no badges. */}
             {r.kinds.includes("aggregate_change") ? (
-              <p className="flex flex-wrap items-center gap-2 text-label text-[var(--color-ink-muted)]">
-                <span>Score</span>
-                <Transition from={num(r.prior_aggregate)} to={num(r.current_aggregate)} />
+              <p
+                data-score-line
+                className="flex flex-wrap items-center gap-2 text-label text-[var(--color-ink-muted)]"
+                title={`${exactOrDash(r.prior_aggregate)} → ${exactOrDash(r.current_aggregate)}`}
+              >
+                <ScoreTransition run={r} />
                 {!r.kinds.includes("band_change") ? (
                   <span className="text-caption text-[var(--color-ink-faint)]">
                     (within the same classification)
@@ -268,9 +325,9 @@ export function WhatChanged({ changes, cik }: { changes: Changes; cik: string })
                 {signalRows(r).map((s) => {
                   const isCoverage = s.kind === "coverage_gained" || s.kind === "coverage_lost";
                   return (
-                    <li key={s.signal_key} className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-caption text-[var(--color-ink-faint)]">
-                        {s.signal_key}
+                    <li key={s.signal_key} className="flex flex-wrap items-center gap-2" data-signal-row>
+                      <span className="text-[var(--color-ink)]">
+                        <SignalName signalKey={s.signal_key} />
                       </span>
                       {isCoverage ? (
                         // Rule 2: neutral, non-directional. No arrow, no
@@ -299,9 +356,9 @@ export function WhatChanged({ changes, cik }: { changes: Changes; cik: string })
                 </p>
                 <ul className="space-y-2 text-label">
                   {r.fact_changes.map((f, i) => (
-                    <li key={factChangeKey(f, i)} className="space-y-1">
+                    <li key={factChangeKey(f, i)} className="space-y-1" data-fact-row>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[var(--color-ink-muted)]">{f.canonical_concept}</span>
+                        <span className="text-[var(--color-ink-muted)]">{conceptName(f.canonical_concept)}</span>
                         <Transition from={num(f.prior_value)} to={num(f.current_value)} />
                       </div>
                       {/* AD-19: both endpoints citable, so a reported change is
@@ -311,7 +368,8 @@ export function WhatChanged({ changes, cik }: { changes: Changes; cik: string })
                           <CitationChip
                             cik={cik}
                             accessionNumber={f.prior_provenance.accession_number}
-                            canonicalConcept={`was: ${f.prior_provenance.canonical_concept ?? f.canonical_concept}`}
+                            canonicalConcept={f.prior_provenance.canonical_concept ?? f.canonical_concept}
+                            label={chipLabel("Was", f.prior_provenance.canonical_concept, f.canonical_concept)}
                             fiscalYear={f.prior_provenance.fiscal_year ?? 0}
                             derivation={f.prior_provenance.derivation ?? null}
                           />
@@ -320,7 +378,8 @@ export function WhatChanged({ changes, cik }: { changes: Changes; cik: string })
                           <CitationChip
                             cik={cik}
                             accessionNumber={f.current_provenance.accession_number}
-                            canonicalConcept={`now: ${f.current_provenance.canonical_concept ?? f.canonical_concept}`}
+                            canonicalConcept={f.current_provenance.canonical_concept ?? f.canonical_concept}
+                            label={chipLabel("Now", f.current_provenance.canonical_concept, f.canonical_concept)}
                             fiscalYear={f.current_provenance.fiscal_year ?? 0}
                             derivation={f.current_provenance.derivation ?? null}
                           />

@@ -11,10 +11,15 @@
 ROOT := $(shell pwd)
 LOADENV := set -a && . $(ROOT)/.env && set +a
 DC := thesistrace-pg
+# Overridable so a second worktree can serve beside the first:
+# `make api API_PORT=8011` and `make web WEB_PORT=3011 API_PORT=8011`. Never 8000 (riskpulse).
+API_PORT ?= 8001
+WEB_PORT ?= 3001
 
 .DEFAULT_GOAL := help
 .PHONY: help test test-one lint api web web-lint web-test web-build web-types \
-        migrate migration db-up db-down psql pipeline brands segments py fmt
+        migrate migration db-up db-down psql pipeline brands segments reverse-dcf rescore py fmt \
+        prod-check prod-url prod-migrate prod-rescore prod-github-secret
 
 help:  ## List targets
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -45,7 +50,7 @@ fmt:  ## ruff format
 	@cd backend && uv run ruff format .
 
 api:  ## Backend on :8001 — NOT :8000, which is the riskpulse dev server
-	@cd backend && $(LOADENV) && uv run uvicorn app.main:app --port 8001 --reload
+	@cd backend && $(LOADENV) && uv run uvicorn app.main:app --port $(API_PORT) --reload
 
 pipeline:  ## Full batch pipeline (LIVE EDGAR fetches — name every CIK first)
 	@cd backend && $(LOADENV) && uv run python -m pipeline.run
@@ -55,6 +60,12 @@ brands:  ## Materialize per-brand figures from stored facts (no network fetch)
 
 segments:  ## Materialize per-segment payloads from stored facts (no network fetch)
 	@cd backend && $(LOADENV) && uv run python -m segments
+
+reverse-dcf:  ## Materialize every issuer's reverse DCF from stored facts (no network fetch)
+	@cd backend && $(LOADENV) && uv run python -m valuation
+
+rescore:  ## Re-score every issuer from stored facts (no network fetch); ARGS="<cik> ..." for some
+	@cd backend && $(LOADENV) && uv run python -m scoring.rescore $(ARGS)
 
 py:  ## Run a script with the backend env: make py F=scripts/recanonicalize.py
 	@$(call safe,$(F) $(ARGS))
@@ -91,6 +102,30 @@ endef
 migrate:  ## alembic upgrade head (run from the repo root, as CI does)
 	@$(LOADENV) && uv run --project backend alembic upgrade head
 
+# PRODUCTION (Ops 16). The URL is built from SUPABASE_PROJECT_REF + SUPABASE_DB_PASSWORD in
+# .env, never typed; every line printed is masked. Writes need YES=1. After a manual Render
+# deploy of a PR with a migration: prod-check, then prod-migrate YES=1 (scripts/prod_db.py).
+PROD_DB = $(MAKE) --no-print-directory py F=scripts/prod_db.py
+REQUIRE_YES = if [ "$(YES)" != "1" ]; then echo "$@ writes to PRODUCTION: re-run as make $@ YES=1"; exit 1; fi
+
+prod-check:  ## PRODUCTION, read-only: revision vs repo head, row count (masked)
+	@$(PROD_DB) ARGS=check
+
+prod-url:  ## PRODUCTION DB URL to the clipboard, for Render's DATABASE_URL (never printed)
+	@$(PROD_DB) ARGS=url
+
+prod-migrate:  ## PRODUCTION: alembic upgrade head (YES=1)
+	@$(REQUIRE_YES)
+	@$(PROD_DB) ARGS="migrate --yes"
+
+prod-rescore:  ## PRODUCTION: rescore every issuer from stored facts (YES=1)
+	@$(REQUIRE_YES)
+	@$(PROD_DB) ARGS="rescore --yes"
+
+prod-github-secret:  ## PRODUCTION URL into the nightly pipeline's DATABASE_URL secret (YES=1)
+	@$(REQUIRE_YES)
+	@$(PROD_DB) ARGS="github-secret --yes"
+
 migration:  ## New revision: make migration M="add widgets table"
 	@if [ -z "$(M)" ]; then echo 'usage: make migration M="what it does"'; exit 1; fi
 	@$(LOADENV) && uv run --project backend alembic revision -m "$(M)"
@@ -98,7 +133,7 @@ migration:  ## New revision: make migration M="add widgets table"
 # --- frontend --------------------------------------------------------------
 
 web:  ## Frontend on :3001, pointed at the :8001 backend
-	@cd frontend && NEXT_PUBLIC_API_BASE_URL=http://localhost:8001 npm run dev -- --port 3001
+	@cd frontend && NEXT_PUBLIC_API_BASE_URL=http://localhost:$(API_PORT) npm run dev -- --port $(WEB_PORT)
 
 web-lint:  ## eslint
 	@cd frontend && npm run lint

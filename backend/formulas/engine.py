@@ -40,6 +40,10 @@ class FormulaSpec:
     divide_by_zero_policy: str
     signal_keys: tuple[str, ...]
     raw: dict
+    #: "condition" (each signal is met or not: Piotroski, Sloan) or "component" (each
+    #: is an input to a weighted sum: Altman, Beneish). None for a spec without
+    #: scored signals. The explanation sentence's wording comes from this (Ops 12).
+    signal_kind: str | None = None
 
     def rounding(self) -> str:
         return _ROUNDING_MODES[self.rounding_mode]
@@ -63,6 +67,7 @@ def load_spec(formula_version: str) -> FormulaSpec:
         divide_by_zero_policy=data.get("divide_by_zero_policy", "insufficient_data"),
         signal_keys=signals,
         raw=data,
+        signal_kind=data.get("signal_kind"),
     )
 
 

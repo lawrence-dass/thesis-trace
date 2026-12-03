@@ -7,35 +7,27 @@ import { Badge, applicabilityLabel, applicabilityVariant, bandTone } from "../co
 import { Card } from "../components/ui/Card";
 import { caveatReasonText } from "../components/CaveatReason";
 import type { VerdictItem } from "../components/VerdictGlyph";
+import { isBackdated, newestVerdictYear, verdictYearLabel } from "../components/ui/verdictYear";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+import { apiGet } from "../lib/api";
+import signalLabels from "../lib/signalLabels.json";
+import { exactScore, scoreText } from "../components/ui/scoreFormat";
 
 type Overview = { state: string; ticker?: string; name?: string; verdict?: VerdictItem[] };
 
 // Plain-language names for a model's own sub-signals — used only to explain
 // WHY an aggregate is missing (shown as a hover tooltip in this compact
-// table), never to recompute or reclassify anything (AD-8, AD-16).
-const SIGNAL_LABEL: Record<string, string> = {
-  dsri: "Days Sales in Receivables",
-  gmi: "Gross Margin",
-  aqi: "Asset Quality",
-  sgi: "Sales Growth",
-  depi: "Depreciation Rate",
-  sgai: "SG&A Ratio",
-  tata: "Total Accruals",
-  lvgi: "Leverage",
-  x1_working_capital: "Working Capital",
-  x2_retained_earnings: "Retained Earnings",
-  x3_ebit: "EBIT",
-  x4_market_value_equity: "Market Value of Equity",
-  x5_sales: "Sales Turnover",
-  accruals_ratio: "Accruals",
-};
+// table), never to recompute or reclassify anything (AD-8, AD-16). One map,
+// shared with the company page and checked against the backend (Ops 6b).
+const SIGNAL_LABEL: Record<string, string> = signalLabels;
 
+// The page itself stays dynamic (it reads searchParams), but each overview
+// fetch is served from the same hourly data cache the company pages fill, so a
+// comparison of covered tickers does not wait on the API either. Unlike the
+// ISR pages, nothing here is cached as a page, so degrading per column is safe.
 async function getOverview(ticker: string): Promise<Overview> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/companies/${ticker}/overview`, { cache: "no-store" });
-    return (await res.json()) as Overview;
+    return await apiGet<Overview>(`/api/companies/${ticker}/overview`);
   } catch {
     return { state: "unreachable", ticker };
   }
@@ -62,10 +54,20 @@ function VerdictValue({ verdict }: { verdict: VerdictItem }): ReactNode {
   }
   if (verdict.aggregate_value === null) return <Badge variant="pending">Insufficient data</Badge>;
   if (verdict.band_label) return <Badge variant={bandTone(verdict.band_label)} icon={false}>{verdict.band_label}</Badge>;
-  return <span className="font-mono tabular-nums text-[var(--color-ink-muted)]">{verdict.aggregate_value}</span>;
+  return (
+    <span className="font-mono tabular-nums text-[var(--color-ink-muted)]" title={exactScore(verdict.aggregate_value)}>
+      {scoreText(verdict)}
+    </span>
+  );
 }
 
-export function VerdictCell({ verdict }: { verdict: VerdictItem | undefined }): ReactNode {
+export function VerdictCell({
+  verdict,
+  newestYear = null,
+}: {
+  verdict: VerdictItem | undefined;
+  newestYear?: number | null;
+}): ReactNode {
   if (!verdict) return <span className="text-[var(--color-ink-faint)]">—</span>;
 
   const caveated = verdict.applicability === "computed_with_caveat";
@@ -75,6 +77,15 @@ export function VerdictCell({ verdict }: { verdict: VerdictItem | undefined }): 
         <VerdictValue verdict={verdict} />
         {caveated ? <Badge variant="caveat">Caveat</Badge> : null}
       </div>
+      <p
+        className={`text-xs ${
+          isBackdated(verdict.fiscal_year, newestYear)
+            ? "font-semibold text-[var(--color-ink-muted)]"
+            : "text-[var(--color-ink-faint)]"
+        }`}
+      >
+        {verdictYearLabel(verdict.fiscal_year, newestYear)}
+      </p>
       {verdict.aggregate_value === null && verdict.missing_signals.length > 0 ? (
         <p className="text-xs leading-snug text-[var(--color-ink-faint)]">
           Missing: {verdict.missing_signals.map((k) => SIGNAL_LABEL[k] ?? k).join(", ")}
@@ -147,7 +158,7 @@ export default async function ComparePage({ searchParams }: { searchParams: Prom
                   </td>
                   {verdicts.map((v, i) => (
                     <td key={i} className="border-b border-[var(--color-border)] p-4">
-                      <VerdictCell verdict={v} />
+                      <VerdictCell verdict={v} newestYear={newestVerdictYear(overviews[i].verdict ?? [])} />
                     </td>
                   ))}
                 </tr>

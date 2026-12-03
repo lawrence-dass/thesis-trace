@@ -158,6 +158,16 @@ def _break_the_solver(monkeypatch) -> None:
 
     for module in ("valuation.reverse_dcf", "valuation.overview", "valuation.sensitivity"):
         monkeypatch.setattr(f"{module}.compute", _explode, raising=False)
+    # Ops 9: the card's multiples and recent window are write-path figures too. A
+    # read that raised a rate to a power would be computation on the read path.
+    for helper in (
+        "growth_multiple", "recent_revenue_cagr", "revenue_comparison", "historical_revenue_cagr",
+    ):
+        monkeypatch.setattr(f"valuation.overview.{helper}", _explode)
+        # Also where the read path lives, in case a future edit imports one there:
+        # `from x import f` binds its own reference that the line above misses.
+        for module in ("api.repository", "valuation.store"):
+            monkeypatch.setattr(f"{module}.{helper}", _explode, raising=False)
 
 
 # --- 0. the guard above must actually bite ------------------------------------
@@ -234,6 +244,13 @@ async def test_the_overview_renders_the_reverse_dcf_without_solving(
     # The comparison the implied rate exists to be judged against.
     assert dcf.historical_revenue_cagr is not None
     assert (dcf.historical_from_fiscal_year, dcf.historical_to_fiscal_year) == (2023, 2025)
+    # Ops 9's figures arrive with every helper that could compute them broken.
+    assert dcf.implied_multiple is not None and dcf.implied_multiple > 1
+    assert dcf.range_low_multiple <= dcf.implied_multiple <= dcf.range_high_multiple
+    assert dcf.historical_multiple is not None
+    # Only three filed years, so the recent window starts at the first of them.
+    assert (dcf.recent_from_fiscal_year, dcf.recent_to_fiscal_year) == (2023, 2025)
+    assert dcf.recent_revenue_cagr == dcf.historical_revenue_cagr
 
 
 @requires_db
@@ -349,7 +366,7 @@ async def test_the_stored_row_round_trips_to_the_computed_result(db_session) -> 
         db_session, issuer_cik=CIK, is_capital_intensive=False, facts=list(facts)
     )
     assert computed is not None
-    base, grid, (cagr, cagr_from, cagr_to) = computed
+    base, grid, (cagr, cagr_from, cagr_to), comparison = computed
 
     await materialize_reverse_dcf(db_session, CIK, is_capital_intensive=False)
     await db_session.commit()
@@ -357,7 +374,21 @@ async def test_the_stored_row_round_trips_to_the_computed_result(db_session) -> 
 
     loaded = await load_reverse_dcf(db_session, CIK)
     assert loaded is not None
-    stored_base, stored_grid, (stored_cagr, stored_from, stored_to) = loaded
+    stored_base, stored_grid, (stored_cagr, stored_from, stored_to), stored_comparison = loaded
+
+    # Ops 9: every comparison figure survives the round trip under the column's own
+    # quantization contract, and none was silently left NULL.
+    for name in (
+        "implied_multiple", "range_low_multiple", "range_high_multiple",
+        "historical_multiple", "recent_revenue_cagr", "recent_multiple",
+    ):
+        computed_value = getattr(comparison, name)
+        assert computed_value is not None, name
+        assert getattr(stored_comparison, name) == _stored_rate(computed_value), name
+    assert (stored_comparison.recent_from_fiscal_year, stored_comparison.recent_to_fiscal_year) == (
+        comparison.recent_from_fiscal_year,
+        comparison.recent_to_fiscal_year,
+    )
 
     assert stored_base.fiscal_year == base.fiscal_year
     assert stored_base.implied_growth == _stored_rate(base.implied_growth)
@@ -487,8 +518,11 @@ async def test_a_row_from_another_spec_version_is_not_served(db_session) -> None
     it under the new spec's name."""
     await _seed(db_session)
     await materialize_reverse_dcf(db_session, CIK, is_capital_intensive=False)
+    # reverse_dcf_v1 specifically: after Ops 9 deploys, every production row is a
+    # v1 row until the pipeline re-materializes it, and those rows say "today's price".
+    assert SPEC_VERSION == "reverse_dcf_v2"
     await db_session.execute(
-        ReverseDcfRun.__table__.update().values(spec_version="reverse_dcf_v0")
+        ReverseDcfRun.__table__.update().values(spec_version="reverse_dcf_v1")
     )
     await db_session.commit()
 

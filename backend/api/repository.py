@@ -18,12 +18,14 @@ from app.models import (
     CanonicalFact,
     DataQualityIssue,
     Filing,
+    FxRate,
     IssueStatus,
     Issuer,
     MarketPrice,
     ScoreInput,
     ScoreResult,
     ScoreRun,
+    SignalStatus,
 )
 from api.schemas import (
     ChangeProvenance,
@@ -38,6 +40,7 @@ from api.schemas import (
     FundamentalsFigureOut,
     FundamentalsOut,
     LensScoreOut,
+    MarketSource,
     MaturityBucketOut,
     MaturityProfileOut,
     NearTermDebtShareOut,
@@ -60,11 +63,17 @@ from debt.profile import PROFILE_CONCEPTS, profile_for_facts
 from fundamentals.engine import FUNDAMENTALS_CONCEPTS, FundamentalsFigure, fundamentals_for_facts
 from raw_store.market_prices import resolve_fye_price
 from report_footer.engine import FormulaVersion, build_report_footer
+from pipeline.universe import PHASE1_UNIVERSE
 from valuation.overview import DCF_CONCEPTS
 from valuation.store import load_reverse_dcf
 from diff.engine import diff_company_since, latest_filing_pivot
+from explanation.score_format import band_edges, format_component, format_published_constant, format_score
+from formulas.engine import load_spec
 from trajectory.engine import trajectories_for_scores
 from rewards_risks.engine import rewards_risks_for_overview
+
+#: cik -> the readable name the universe declares for it (Ops 9's price sentence).
+_DISPLAY_NAMES: dict[str, str] = {e.cik: e.name for e in PHASE1_UNIVERSE if e.cik}
 
 _DERIVATION_OPERANDS = {rule.rule: rule.operands for rule in DERIVATION_RULES}
 _DERIVATION_OPERATIONS = {rule.rule: rule.operation for rule in DERIVATION_RULES}
@@ -248,6 +257,62 @@ async def _provenance_for_runs(
     return grouped
 
 
+def _plain_decimal(d: Decimal) -> str:
+    """A stored NUMERIC as written, trailing zeros dropped, at least two places:
+    106.200000 -> "106.20", 1.35320000 -> "1.3532". No rounding: the chip shows the
+    figure the scorer multiplied, not a re-formatted approximation of it.
+
+    Through str(): an object still in the session's identity map can hold the float
+    it was created with, and Decimal(1.4389) is 1.43890000000000006785..."""
+    whole, _, frac = format(Decimal(str(d)).normalize(), "f").partition(".")
+    return f"{whole}.{frac.ljust(2, '0')}"
+
+
+async def _market_sources_for_runs(
+    session: AsyncSession, run_ids: list
+) -> dict[tuple, list[MarketSource]]:
+    """Every component's non-filing inputs (the FYE close, and the FX rate that
+    converted it), for every run, in ONE query (Ops 17). The runner has stored this
+    link since Altman shipped; the provenance query joins canonical facts, so it
+    never surfaced. A resolved price can remain linked when X4 was excluded or
+    insufficient: only a computed component consumed it. Price first, then FX."""
+    if not run_ids:
+        return {}
+    rows = (
+        await session.execute(
+            select(ScoreInput.score_run_id, ScoreInput.signal_key, MarketPrice, FxRate)
+            .join(ScoreResult, (ScoreResult.score_run_id == ScoreInput.score_run_id)
+                  & (ScoreResult.signal_key == ScoreInput.signal_key))
+            .join(MarketPrice, MarketPrice.id == ScoreInput.market_price_id)
+            .outerjoin(FxRate, FxRate.id == ScoreInput.fx_rate_id)
+            .where(ScoreInput.score_run_id.in_(run_ids), ScoreResult.status != SignalStatus.insufficient_data)
+            .order_by(ScoreInput.score_run_id, ScoreInput.signal_key, MarketPrice.price_date.desc())
+        )
+    ).all()
+    grouped: dict[tuple, list[MarketSource]] = {}
+    for run_id, signal_key, price, fx in rows:
+        out = grouped.setdefault((run_id, signal_key), [])
+        out.append(
+            MarketSource(
+                kind="market_price",
+                source=price.source,
+                date=price.price_date.isoformat(),
+                value_display=f"{_plain_decimal(price.close_price)} USD",
+            )
+        )
+        if fx is not None:
+            base, quote = fx.currency_pair[:3], fx.currency_pair[3:]
+            out.append(
+                MarketSource(
+                    kind="fx_rate",
+                    source=fx.source,
+                    date=fx.rate_date.isoformat(),
+                    value_display=f"1 {base} = {_plain_decimal(fx.rate)} {quote}",
+                )
+            )
+    return grouped
+
+
 async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOverviewOut | None:
     issuer = await get_issuer_by_ticker(session, ticker)
     if issuer is None:
@@ -269,6 +334,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
     run_ids = [run.id for run in runs]
     results_by_run = await _results_for_runs(session, run_ids)
     provenance_by_signal = await _provenance_for_runs(session, run_ids)
+    market_by_signal = await _market_sources_for_runs(session, run_ids)
 
     scores: list[LensScoreOut] = []
     for run in runs:
@@ -280,6 +346,8 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                 value=float(r.value) if r.value is not None else None,
                 band_label=r.band_label,
                 provenance=provenance_by_signal.get((run.id, r.signal_key), []),
+                market_sources=market_by_signal.get((run.id, r.signal_key), []),
+                **component_arithmetic(run.formula_version, r),
             )
             for r in results
         ]
@@ -290,9 +358,14 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                 fiscal_year=run.fiscal_year,
                 formula_version=run.formula_version,
                 aggregate_value=float(run.aggregate_value) if run.aggregate_value is not None else None,
+                # From the stored Decimal, never the float above: a float loses digits
+                # past ~1e10, which is half of what score_display_has_two_formatters found.
+                display_value=score_display(run.model.value, run.aggregate_value, run.formula_version),
                 band_label=next((s.band_label for s in signals if s.band_label), None),
                 applicability=run.applicability.value,
                 signals=signals,
+                signal_kind=signal_kind_for(run.formula_version),
+                constant_display=constant_display_for(run.formula_version),
                 caveat_reason=run.caveat_reason,
             )
         )
@@ -464,7 +537,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
     reverse_dcf = None
     dcf = await load_reverse_dcf(session, issuer.cik)
     if dcf is not None:
-        base, grid, (cagr, cagr_from, cagr_to) = dcf
+        base, grid, (cagr, cagr_from, cagr_to), comparison = dcf
         facts_by_name = {
             fact.canonical_concept: fact
             for fact in debt_facts
@@ -496,7 +569,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                     name="free_cash_flow",
                     value=float(base.free_cash_flow),
                     derived_from=["cash_from_operations", "capex"],
-                    derivation="reverse_dcf_v1.free_cash_flow",
+                    derivation=f"{base.spec_version}.free_cash_flow",
                     operation="subtract",
                     unit=(cash_from_operations_fact or capex_fact).unit
                     if cash_from_operations_fact or capex_fact
@@ -526,7 +599,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                     name="market_cap",
                     value=float(base.market_cap),
                     derived_from=["shares_outstanding", "market_price"],
-                    derivation="reverse_dcf_v1.market_cap",
+                    derivation=f"{base.spec_version}.market_cap",
                     operation="multiply",
                     unit=reporting_currency,
                     observed_on=base.market_price_date.isoformat()
@@ -582,7 +655,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                     name="enterprise_value",
                     value=float(base.enterprise_value),
                     derived_from=["market_cap", "total_debt", "cash_and_equivalents"],
-                    derivation="reverse_dcf_v1.enterprise_value",
+                    derivation=f"{base.spec_version}.enterprise_value",
                     operation="add_then_subtract",
                     unit=reporting_currency,
                 )
@@ -612,6 +685,15 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
             historical_revenue_cagr=float(cagr) if cagr is not None else None,
             historical_from_fiscal_year=cagr_from,
             historical_to_fiscal_year=cagr_to,
+            # Read back as stored (AD-1): a float conversion, never arithmetic.
+            implied_multiple=_f(comparison.implied_multiple),
+            range_low_multiple=_f(comparison.range_low_multiple),
+            range_high_multiple=_f(comparison.range_high_multiple),
+            historical_multiple=_f(comparison.historical_multiple),
+            recent_revenue_cagr=_f(comparison.recent_revenue_cagr),
+            recent_multiple=_f(comparison.recent_multiple),
+            recent_from_fiscal_year=comparison.recent_from_fiscal_year,
+            recent_to_fiscal_year=comparison.recent_to_fiscal_year,
             caveats=list(base.caveats),
             attribution=base.attribution,
             spec_version=base.spec_version,
@@ -677,6 +759,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
             category=s.category,
             fiscal_year=s.fiscal_year,
             aggregate_value=s.aggregate_value,
+            display_value=s.display_value,
             band_label=s.band_label,
             applicability=s.applicability,
             # Only meaningful when the aggregate never resolved for any year
@@ -768,6 +851,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
         cik=issuer.cik,
         ticker=issuer.ticker,
         name=issuer.name,
+        display_name=_DISPLAY_NAMES.get(issuer.cik, issuer.name),
         lenses_live=lenses_live,
         lenses_pending=PENDING_LENSES,
         verdict=verdict,
@@ -789,6 +873,63 @@ def _f(v) -> float | None:
     here, because the response is JSON. Consistent with the rest of this module.
     """
     return float(v) if v is not None else None
+
+
+def _spec_raw(formula_version: str) -> dict | None:
+    try:
+        return load_spec(formula_version).raw
+    except FileNotFoundError:
+        return None
+
+
+def signal_kind_for(formula_version: str) -> str:
+    """The run's own spec decides (Ops 12/13), never the model name. A missing spec
+    or field reads as "component": not knowing must never claim a test was met."""
+    raw = _spec_raw(formula_version)
+    return "condition" if raw is not None and raw.get("signal_kind") == "condition" else "component"
+
+
+def constant_display_for(formula_version: str) -> str | None:
+    raw = _spec_raw(formula_version)
+    if raw is None or raw.get("constant") is None:
+        return None
+    return format_published_constant(raw["constant"])
+
+
+def component_arithmetic(formula_version: str, result) -> dict[str, str | None]:
+    """A stored component's input, weight and contribution as display strings (Ops 13).
+
+    Every figure comes from the row the scorer wrote; the weight is the spec's published
+    coefficient. Nothing is multiplied or divided here (AD-1). A row without both stored
+    values (a condition, an uncomputed component, or a run written before Ops 13) gets
+    no arithmetic at all rather than a partial one.
+    """
+    none = {"input_display": None, "weight_display": None, "contribution_display": None}
+    if result.input_value is None or result.contribution is None:
+        return none
+    raw = _spec_raw(formula_version)
+    weight = ((raw or {}).get("coefficients") or {}).get(result.signal_key)
+    if weight is None:
+        return none
+    return {
+        "input_display": format_component(Decimal(result.input_value)),
+        "weight_display": format_published_constant(weight),
+        "contribution_display": format_component(Decimal(result.contribution)),
+    }
+
+
+def score_display(model: str, stored: Decimal | None, formula_version: str | None) -> str | None:
+    """The ONE place a stored aggregate becomes the string users see (Ops 11).
+
+    Takes the stored Decimal, never the float `_f` produces: past ~1e10 a float has
+    already lost the digit the rounding depends on (10000000000.014999 would print
+    .02 instead of .01). Band edges come from the run's own spec version, so the
+    rounded number never lands on a line the exact value is not on.
+    """
+    if stored is None:
+        return None
+    edges = band_edges(formula_version) if formula_version else []
+    return format_score(model, stored, edges)
 
 
 def _change_provenance(p) -> ChangeProvenance | None:
@@ -868,6 +1009,8 @@ async def get_company_changes(
                 current_accession_number=rd.current_accession_number,
                 prior_aggregate=_f(rd.prior_aggregate),
                 current_aggregate=_f(rd.current_aggregate),
+                prior_display=score_display(rd.model, rd.prior_aggregate, rd.prior_formula_version),
+                current_display=score_display(rd.model, rd.current_aggregate, rd.current_formula_version),
                 prior_band_label=rd.prior_band_label,
                 current_band_label=rd.current_band_label,
                 prior_applicability=rd.prior_applicability,

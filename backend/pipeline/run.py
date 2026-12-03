@@ -60,6 +60,32 @@ async def scoreable_years(session: AsyncSession, issuer_cik: str) -> list[int]:
     return sorted(y for y in years if (y - 1) in years)
 
 
+async def score_issuer(session: AsyncSession, issuer_cik: str) -> tuple[list[int], dict[str, list[int]]]:
+    """Score every scoreable year for all four models, from what the store holds.
+
+    The ONE scoring loop: the nightly pipeline calls it after ingesting, and
+    `make rescore` calls it with no ingestion at all (Ops 13), so the two cannot
+    disagree about which years or models get scored. Altman runs only for a year
+    with a primary filing and a stored fiscal-year-end close (AD-11/AD-14).
+    """
+    all_filings = (await session.execute(select(Filing).where(Filing.issuer_cik == issuer_cik))).scalars().all()
+    filings = _primary_filing_per_year(all_filings)
+    years = await scoreable_years(session, issuer_cik)
+    scored: dict[str, list[int]] = {"piotroski": [], "sloan": [], "beneish": [], "altman": []}
+    for year in years:
+        await score_piotroski(session, issuer_cik, year)
+        scored["piotroski"].append(year)
+        await score_sloan(session, issuer_cik, year)
+        scored["sloan"].append(year)
+        await score_beneish(session, issuer_cik, year)
+        scored["beneish"].append(year)
+        filing = filings.get(year)
+        if filing is not None and await get_fye_close(session, issuer_cik, filing.fiscal_year_end):
+            await score_altman(session, issuer_cik, year)
+            scored["altman"].append(year)
+    return years, scored
+
+
 async def run_issuer(
     session: AsyncSession,
     payload: dict,
@@ -149,19 +175,7 @@ async def run_issuer(
                     rate=rate,
                 )
 
-    years = await scoreable_years(session, parsed.cik)
-    scored = {"piotroski": [], "sloan": [], "beneish": [], "altman": []}
-    for year in years:
-        await score_piotroski(session, parsed.cik, year)
-        scored["piotroski"].append(year)
-        await score_sloan(session, parsed.cik, year)
-        scored["sloan"].append(year)
-        await score_beneish(session, parsed.cik, year)
-        scored["beneish"].append(year)
-        filing = filings.get(year)
-        if filing is not None and await get_fye_close(session, parsed.cik, filing.fiscal_year_end):
-            await score_altman(session, parsed.cik, year)
-            scored["altman"].append(year)
+    years, scored = await score_issuer(session, parsed.cik)
 
     # Reverse DCF (AD-1). Runs AFTER scoring because it reads the same canonical
     # facts and the market/FX rows persisted above — and because it belongs on the
@@ -389,8 +403,12 @@ async def _fx_rates_for(payload: dict, reporting_currency: str | None) -> dict[i
     return fx_rates
 
 
-async def main() -> None:  # pragma: no cover — live path, gated
+async def main(entries=None) -> None:  # pragma: no cover — live path, gated
     """Live universe run for the Render Cron Job. Requires network + EDGAR_CONTACT.
+
+    `entries` defaults to the whole PHASE1_UNIVERSE. A trial passes candidates
+    that are not in the universe yet (`scripts/trial_filers.py`), so the filers
+    already in it are not re-fetched.
 
     Gated: performs live SEC EDGAR fetches. Only entries with a confirmed CIK run;
     others are reported as skipped so coverage gaps are explicit. Tiingo (AD-11)
@@ -406,7 +424,8 @@ async def main() -> None:  # pragma: no cover — live path, gated
     if sessionmaker is None:
         raise RuntimeError("DATABASE_URL is not configured.")
 
-    for entry in PHASE1_UNIVERSE:
+    failed: list[str] = []
+    for entry in PHASE1_UNIVERSE if entries is None else entries:
         if entry.cik is None:
             print(f"SKIP {entry.ticker}: CIK not yet confirmed against EDGAR")
             continue
@@ -450,6 +469,7 @@ async def main() -> None:  # pragma: no cover — live path, gated
             # entry is isolated so one filer's bad data is visible without starving the
             # rest of the nightly run.
             print(f"FAIL {entry.ticker}: {exc}")
+            failed.append(entry.ticker)
             continue
         v = summary["validation"]
         flagged = (
@@ -482,6 +502,12 @@ async def main() -> None:  # pragma: no cover — live path, gated
             f"OK {entry.ticker}: scored {summary['scored_years']} "
             f"(altman: {summary['scored']['altman']}){flagged}{branded}{impaired}{segmented}"
         )
+
+    # Every filer still ran (one failure never starves the rest), but the run as a
+    # whole must not report success: the scheduled GitHub Actions run is the only
+    # place anyone sees this output, and a zero exit would mark it green.
+    if failed:
+        raise SystemExit(f"Pipeline finished with failures: {', '.join(failed)}")
 
 
 if __name__ == "__main__":  # pragma: no cover

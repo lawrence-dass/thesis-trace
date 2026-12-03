@@ -1,4 +1,4 @@
-"""Reverse DCF — what growth today's price implies (Story 6.3).
+"""Reverse DCF — what growth the fiscal-year-end price implies (Story 6.3).
 
 Runs a discounted cash flow BACKWARDS. Instead of assuming a growth rate and
 producing a value, it takes the market's own enterprise value as given and solves
@@ -36,7 +36,7 @@ from pathlib import Path
 
 import yaml
 
-SPEC_PATH = Path(__file__).resolve().parent.parent / "formulas" / "specs" / "reverse_dcf_v1.yaml"
+SPEC_PATH = Path(__file__).resolve().parent.parent / "formulas" / "specs" / "reverse_dcf_v2.yaml"
 
 
 class ReverseDcfSpecError(Exception):
@@ -56,9 +56,20 @@ def load_spec() -> dict:
             f"{SPEC_PATH.name} is not a thesistrace_presentation_rule; refusing to load it "
             "as one. Academic model specs must not be applied as presentation rules."
         )
-    for required in ("assumptions", "solver", "output", "attribution", "spec_version", "authorship"):
+    for required in (
+        "assumptions", "solver", "output", "attribution", "spec_version", "authorship", "comparison",
+    ):
         if required not in data:
             raise ReverseDcfSpecError(f"Reverse DCF spec missing {required!r}")
+
+    comparison = data["comparison"]
+    for key in ("multiple_years", "recent_window_years", "minimum_filed_years"):
+        if not isinstance(comparison.get(key), int) or comparison[key] < 1:
+            raise ReverseDcfSpecError(f"comparison.{key} must be a positive integer")
+    if not comparison.get("rationale"):
+        raise ReverseDcfSpecError(
+            "comparison needs a `rationale` — it is published verbatim on /methodology"
+        )
 
     # Shape checks, not just presence — a malformed spec must fail at load rather
     # than on whichever filer-year happens to exercise the missing field.
@@ -96,6 +107,11 @@ MAX_ITERATIONS: int = int(_SPEC["solver"]["max_iterations"])
 DECIMAL_PRECISION = 50
 ATTRIBUTION: str = _SPEC["attribution"].strip()
 SPEC_VERSION: str = _SPEC["spec_version"]
+#: The card's comparison figures (Ops 9). Read by `valuation/overview.py` on the
+#: write path; the read path only returns what was stored.
+MULTIPLE_YEARS: int = _SPEC["comparison"]["multiple_years"]
+RECENT_WINDOW_YEARS: int = _SPEC["comparison"]["recent_window_years"]
+MINIMUM_FILED_YEARS: int = _SPEC["comparison"]["minimum_filed_years"]
 
 #: caveat id -> published rationale. Stored as DATA on the result rather than
 #: inferred downstream from a shared enum — the recurring bug class where

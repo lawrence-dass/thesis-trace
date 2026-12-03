@@ -66,11 +66,22 @@ def compute_altman(
     components: list[SignalOutcome] = []
     weighted: dict[str, Decimal | None] = {}
 
-    def component(key: str, numerator, denominator) -> None:
+    def component(key: str, numerator, denominator, read: tuple[str, ...]) -> None:
+        # `read`: every canonical concept (year t) the component consumed, so the
+        # runner can link each fact (AD-19, Ops 17). X4's price is linked separately.
         try:
-            ratio = divide(numerator, denominator, spec)
+            ratio = divide(numerator, denominator, spec)  # already rounded to ratio_places
             weighted[key] = round_ratio(ratio * _coeff(spec, key), spec)
-            components.append(SignalOutcome(key, SignalStatus.pass_, value=float(weighted[key])))
+            components.append(
+                SignalOutcome(
+                    key,
+                    SignalStatus.pass_,
+                    value=float(weighted[key]),
+                    inputs=tuple((c, y) for c in read),
+                    input_value=ratio,
+                    contribution=weighted[key],
+                )
+            )
         except InsufficientData:
             weighted[key] = None
             components.append(SignalOutcome(key, SignalStatus.insufficient_data))
@@ -78,13 +89,13 @@ def compute_altman(
     # X1 working capital / TA
     try:
         wc = to_decimal(facts.get("current_assets", y)) - to_decimal(facts.get("current_liabilities", y))
-        component("x1_working_capital", wc, ta)
+        component("x1_working_capital", wc, ta, ("current_assets", "current_liabilities", "total_assets"))
     except InsufficientData:
         weighted["x1_working_capital"] = None
         components.append(SignalOutcome("x1_working_capital", SignalStatus.insufficient_data))
 
-    component("x2_retained_earnings", facts.get("retained_earnings", y), ta)
-    component("x3_ebit", facts.get("ebit", y), ta)
+    component("x2_retained_earnings", facts.get("retained_earnings", y), ta, ("retained_earnings", "total_assets"))
+    component("x3_ebit", facts.get("ebit", y), ta, ("ebit", "total_assets"))
 
     # X4 market value of equity / total liabilities
     try:
@@ -92,12 +103,15 @@ def compute_altman(
         if market_close is None:
             raise InsufficientData("no market price")
         mve = market_close * shares
-        component("x4_market_value_equity", mve, facts.get("total_liabilities", y))
+        component(
+            "x4_market_value_equity", mve, facts.get("total_liabilities", y),
+            ("shares_outstanding", "total_liabilities"),
+        )
     except InsufficientData:
         weighted["x4_market_value_equity"] = None
         components.append(SignalOutcome("x4_market_value_equity", SignalStatus.insufficient_data))
 
-    component("x5_sales", facts.get("revenue", y), ta)
+    component("x5_sales", facts.get("revenue", y), ta, ("revenue", "total_assets"))
 
     if any(v is None for v in weighted.values()):
         applic = Applicability.computed_with_caveat if is_capital_intensive else Applicability.computed

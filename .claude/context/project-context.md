@@ -268,3 +268,63 @@
 - **A finding's own scope is a claim, and it needs the same count as any other.** `story_13_3_member_exclusions_are_not_axis_scoped` named three inert exclusions (QSR's); one query against the dev store's Inline-XBRL `raw_facts` showed seven of nine, across all three filers. Nobody had counted — the finding was written from the example that surfaced it. Before scoping a story from a finding, re-derive its numbers from the data. [Source: `engineering-findings.yaml#story_13_3_member_exclusions_are_not_axis_scoped`]
 - **An empty result from a wrong call reads exactly like "no issues".** The 13.4b DoD check hit `/companies/…` without the `/api` prefix, got a 404, and the script printed "0 data-quality items" for all three filers. Caught only because a clean zero looked suspicious. Assert the field EXISTS before reading its emptiness, and pair every expected zero with a positive control (SHOP's 18 open issues). Same family as the 2026-10-07 vacuous-test lesson, one level up: there the fixture was empty, here the request never reached the data.
 - **Measure on the full data before writing a conclusion into a rule.** The first permission-prompt analysis truncated each command to 150 characters and concluded chain length "did not matter" (50% vs 53%); on full commands it is 92% vs 49%. The wrong version was already in a draft of `CLAUDE.md`. A quick script is fine for finding a pattern; the number that becomes a rule comes from the re-runnable tool (`make permissions-audit`), not the scratch pass.
+
+## Learnings — 2026-12-01 (Ops 10-12, the pre-review checks)
+
+- **A lesson written as prose recurred; build it into the script.** The 2026-10-08 entry above
+  ("an empty result from a wrong call reads exactly like 'no issues'") happened again. Ops 12's
+  sweep read `lenses` where the API returns `explanations` and printed "component sentences
+  claiming 'met': 0" over 0 explanations. Reading the entry had not prevented it. What would
+  have prevented it is a guard in the script itself. **Every verification script exits nonzero
+  when it reads none of the rows it exists to check.** `scripts/check_explanation_wording.py`
+  is the pattern: it fails unless it read at least one Altman or Beneish explanation. Read
+  fields by key (`body["explanations"]`), never with `.get(…, [])`, so a wrong name raises
+  instead of returning an empty list.
+
+## Learnings — 2026-12-01 (Ops 13-14, breakdown rows show the arithmetic)
+
+- **A check that fails by crashing hasn't caught anything.** Ops 13's sweep "caught" probe P7
+  only by raising on `Decimal(None)`, and Codex round 2 found the same thing with
+  `Decimal("WRONG")`: a nonzero exit with no verdict. A probe counts as caught only when the
+  check prints a named FAIL line for it. The fix that closed both was to stop parsing what the
+  system under test returns: `scripts/check_component_arithmetic.py` derives the exact expected
+  display string itself and compares strings, so a malformed value is reported, not raised.
+  Same family as the entry above, one level further: there an empty read passed, here a crash
+  looked like a catch. [Source: PR #177, Codex rounds 1-2]
+- **An acceptance criterion can be the bug.** Ops 14's AC 4 said to print a legacy row's stored
+  `value` under "Adds". The code followed it exactly, and Codex flagged it as blocking: `value`
+  is Altman's weighted term but Beneish's raw index, so every Beneish row would have shown a
+  wrong contribution until the production rescore. The AC was written against dev, where only
+  8 rows were affected, not production, where every row was. **Check your own ACs against what
+  the data means per model, and against production's state at deploy time, not just dev's.**
+  [Source: PR #178, Codex round 1, F1]
+
+## Learnings — 2026-12-01 (the production outage; Ops 16)
+
+- **Production's shape.** Frontend: Vercel, deploys on every merge. Backend: Render, free plan,
+  created in the dashboard (NOT from `render.yaml`, so a `render.yaml` change does nothing
+  until the dashboard matches it). Database: Supabase, session pooler, port 5432. The nightly
+  pipeline is GitHub Actions (`pipeline.yml`, 10:23 UTC) with its OWN `DATABASE_URL` secret.
+  The production URL therefore lives in three places: Render, that secret, and `.env`'s parts.
+- **Deploy order for a PR with a migration: backend first, schema before code.** Since Ops 16
+  Render's start command runs `alembic upgrade head` before uvicorn (pre-deploy is paid-only),
+  so a deploy migrates itself; `make prod-check` confirms "up to date". Before Ops 16, #177
+  went live without its columns and every company page 500'd while `/health` stayed 200.
+  A frontend that reads new API fields merges only after its backend is live: Vercel shipped
+  #178 hours ahead of #177's API, and Piotroski rendered as an all-dash formula table.
+- **Touch the production DB only through `make prod-*`** (`scripts/prod_db.py`). It builds the
+  URL from `SUPABASE_PROJECT_REF` + `SUPABASE_DB_PASSWORD`, escapes the password, validates the
+  ref, and masks every printed line. `.env`'s `DATABASE_URL` is dev (localhost): a bare
+  `alembic`, or any `!` command in a Claude session, reaches dev, silently. A hand-built URL
+  put the password in the project-ref slot and took production fully down; tracebacks pasted
+  into chat exposed credentials; three resets. After a reset: `make prod-url` into Render, and
+  `make prod-github-secret YES=1` for the pipeline. **Never ask Lawrence to hand-edit a DSN, or
+  to paste output that may contain one.** [Source: `deploy_order_not_enforced`; Ops 16]
+- **After changing Render's Start Command, use "Manual Deploy → Deploy latest commit", not
+  "Save, rebuild, and deploy".** The rebuild redeploys the commit already live: Ops 16's new
+  command ran against the pre-#180 alembic.ini and failed (`Path doesn't exist:
+  db/migrations`). Render kept the old version serving, so migrate-on-start failed safe, as
+  designed. [Source: Ops 16, AC 8]
+- **Two errors from the same 500 page meant different things.** `ProgrammingError` = connected,
+  schema behind. asyncpg `InternalServerError` "tenant/user not found" = never logged in. Read
+  the error type before choosing a fix.

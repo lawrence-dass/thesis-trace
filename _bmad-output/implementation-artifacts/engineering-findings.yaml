@@ -6091,3 +6091,743 @@ story_13_5b_segment_payloads_materialized:
     SEGMENT_MEMBERS and the rules on that axis, so QSR's segment-axis BRANDS never
     become payloads. Decisions D-k (no formula spec — nothing is computed), D-l (a
     qualified row vetoes its segment-year), D-m (an unfiled year writes no row).
+  reverified_2026_12_03: >
+    Under concepts_v21, after merging main: the same 48 payloads, 48/48 matching their
+    source rows, run twice on the dev store inside a rolled-back transaction. Dev's
+    stored payloads are still the concepts_v20 set until `make segments` or a pipeline run.
+
+ops_2_latest_filing_pivot_followed_storage_time:
+  status: done
+  found: 2026-11-24
+  found_by: >
+    Reviewing the live SHOP report for the portfolio README: "What changed" read
+    "Compared against Aug 15, 2026 (before filing 0001594805-17-000007)", a 2017
+    10-K presented as the latest filing.
+  cause: >
+    diff.engine.latest_filing_pivot ordered filings by created_at alone, i.e. by
+    when a row was STORED. Story 13.2's Inline XBRL ingestion stored rows for
+    years-old filings, so a backfilled filing became "the latest". The provenance
+    footer, which orders by filing_date, already disagreed with it.
+  live_scope_before_fix: >
+    Production, 2026-11-24 — 7 of 9 filers pivoted on an old filing: CP 2013,
+    ZTS 2015, SHOP 2017, QSR 2021, CCJ 2022, SU 2022, BCE 2025 (latest is 2026).
+    CPB and OTEX were already correct.
+  fix: >
+    Order by filing_date desc, then created_at desc. The pivot instant stays that
+    filing's created_at. Regression test
+    test_a_backfilled_old_filing_does_not_become_the_latest fails on the old order.
+  verified: >
+    Local API on the dev store, all 9 filers: every pivot is the filer's 2025-26
+    filing. Rendered: SHOP, ZTS, CP now say "No earlier record to compare against
+    yet" (their full history was first loaded in one batch, so no state predates
+    the latest filing); OTEX compares against its FY2026 10-K.
+
+changes_since_pivot_include_backfill_rescoring:
+  status: open
+  found: 2026-11-24
+  found_by: Rendering OTEX's "What changed" while verifying ops_2.
+  question: >
+    OTEX's latest 10-K landed on 2026-08-15, the same day a backfill re-scored
+    its history, so the section lists FY2006-2009 "new fiscal year scored" and
+    "classification changed" rows that the filing did not cause. The diff counts
+    every run change since the pivot, whatever caused it.
+  disposition: >
+    Deferred, not blocking ops_2: the figures shown are real stored changes, and
+    ops_2's acceptance criteria concern which filing is the pivot. A fix would
+    need to attribute each run change to a filing (e.g. limit the diff to runs
+    whose accession_number is the pivot filing's), which is a design decision
+    for its own story.
+
+ops_4_famous_filer_trial:
+  status: verified
+  verified: 2026-11-24
+  method: >
+    CIKs confirmed against www.sec.gov/files/company_tickers.json (all five
+    MATCH). Full live pipeline run on the DEV store via scripts/trial_filers.py
+    (company facts, Inline XBRL for every original 10-K, Tiingo EOD). Judged from
+    GET /api/companies/{t}/overview, the payload the page renders, not from tables.
+  clean_criterion: >
+    Latest scoreable fiscal year resolves Piotroski, Altman, Beneish and Sloan
+    (none insufficient_data) AND the reverse DCF. AMENDED after review (Lawrence,
+    2026-11-24): data-quality issues touching the latest year must be explained;
+    historical ones must be inventoried exactly (filing, both values), with the
+    cause where verified and "cause not established" otherwise. The first
+    version said "every open issue explained" and the first write-up claimed it
+    while having verified the cause for only some.
+  results:
+    AAPL: "FY2026 (FYE Sep). F=9 Strong; Z=12.70 Safe; M=-2.52 no flag; Sloan -0.034 low. rDCF implied 27.6% vs hist CAGR 15.2%. SHIPPED."
+    MSFT: "FY2026 (FYE Jun). F=6; Z=7.04 Safe; M=-2.64; Sloan -0.071. rDCF 31.1% vs 9.9%. Trial-clean, then WITHHELD after review: SGAI built on G&A alone (sga_fallback_omits_selling_and_marketing)."
+    NVDA: "FY2026 (FYE Jan). F=4; Z=59.94 Safe; M=-1.15 FLAGGED; Sloan 0.109 high. rDCF 34.7% vs 24.6%. SHIPPED."
+    KO: "FY2025. F=7; Z=4.56 Safe; M=-2.35; Sloan 0.056. rDCF 43.3% vs 1.5%. SHIPPED."
+    NKE: "FY2026. Altman X3 (EBIT) insufficient_data in every year, so Z is null. NOT SHIPPED."
+  data_quality_issues_inventory:
+    # Every open issue on a shipped filer, by the FACT's fiscal year (the first
+    # write-up keyed some by the filing's year). None touches a latest year.
+    # Values in USD millions. AD-3 left each needs_review; no wrong figure shows,
+    # because an ambiguous concept-year resolves insufficient_data.
+    AAPL:
+      count: 17 ambiguous_selection, FY2007 (6) and FY2008 (11)
+      cause: >
+        VERIFIED: a restatement. The original FY2009 10-K (2009-10-27) carries
+        FY2008 revenue 32,479; the 10-K/A of 2010-01-25 (0001193125-10-012091)
+        carries 37,491, and the FY2010 10-K repeats it. Pairs: revenue 24,006 v
+        24,578 (FY07) and 32,479 v 37,491 (FY08); cogs 15,852 v 16,426 and
+        21,334 v 24,294; net income 3,495 v 3,496 and 4,834 v 6,119; plus
+        gross profit, ebit, equity, retained earnings, current assets and
+        liabilities, total assets and liabilities in FY2008.
+    NVDA:
+      count: 12 ambiguous_selection, all FY2014 (FYE 2014-01-26)
+      cause: >
+        11 of 12 VERIFIED as one value at two precisions: each pair agrees once
+        rounded to millions (cash 1,151.6 v 1,152; CFO 835.1 v 835; cogs
+        1,862.4 v 1,862; depreciation 239.1 v 239; ebit 496.2 v 496; gross
+        profit 2,267.8 v 2,268; interest 10.4 v 10; net income 440 v 440;
+        revenue 4,130.2 v 4,130; sga 435.7 v 436; shares 568 v 568). First live
+        instance of ad3_decimals_tiebreak_has_never_had_data. The 12th is NOT:
+        stockholders' equity 4,456.4 (10-Ks of 2014-03-13 and 2015-03-12) v
+        4,455.0 (comparatives in the 10-Ks of 2016-03-17 and 2017-03-01), a
+        1.4M recast. CAUSE NOT ESTABLISHED. The first write-up called all 12
+        precision differences after looking at two; the Ops 4 review caught it.
+    KO:
+      count: 3 ambiguous_selection
+      cause: >
+        CAUSE NOT ESTABLISHED for all three. FY2010 profit_before_tax 14,207 v
+        14,243. FY2017 revenue 35,410 (10-K of 2019-02-21) v 36,212 (10-K of
+        2020-02-24); FY2017 cogs 13,255 v 13,721, same two filings. The same
+        later filing moving both lines points to a recast, not yet read.
+  judgement_calls:
+    nvda_beneish_flag: >
+      Shown as computed, never suppressed. NOT explained by growth alone, as the
+      first write-up said: recomputed from the displayed indices M = -1.152, and
+      with SGI set to 1 it is still -1.736, above the -1.78 cut-off. Above-
+      neutral contributions: SGI +0.584, TATA +0.393, AQI +0.209. Neither
+      manipulation nor a data error is established; asset quality and accruals
+      are part of the reading. (Arithmetic from the Ops 4 review, re-derived.)
+    ko_reverse_dcf: >
+      CFO 12.63 / 11.02 / 11.60 / 6.81 / 7.41B for FY2021-25. Two different
+      events, verified from KO's own stored facts: FY2024 carries a $6.0B IRS
+      deposit (TotalDepositForThe2007Through2009TaxYears), and the fairlife
+      contingent liability was still $6.126B at 2024-12-31, paid in FY2025. The
+      first write-up blamed fairlife for both years. FCF0 = 5.296B against a
+      334.5B EV implies 43% growth: honest about unusual years, because the
+      model solves from ONE year's FCF.
+  nke_deferred: >
+    Nike has no OperatingIncomeLoss and never tags gross interest expense, only
+    InterestIncomeExpenseNonoperatingNet (expense NET of interest income, 18y).
+    ebit_pbt_plus_interest therefore cannot resolve, and adding back a NET
+    figure would be a different EBIT from every other filer's. Its pre-tax
+    income also switches tag in FY2021 (...MinorityInterestAndIncomeLossFrom
+    EquityMethodInvestments 2008-21 -> ...ExtraordinaryItemsNoncontrollingInterest
+    2020-26), so profit_before_tax resolves only FY2020-26 today. Both need a
+    new mapping version: split trigger, so a follow-up story, not this one.
+  checked_not_a_finding: >
+    NKE's Altman verdict reads applicability "computed" with aggregate_value
+    null. Not a defect: missing_signals carries ["x3_ebit"], the same shape SU
+    has served in production (missing x2_retained_earnings) since 2026-08.
+  review: >
+    Codex reviewed PR #163 (2026-11-24): MERGE AFTER FIXES. Every finding was
+    re-verified against the dev store before being acted on. Applied: MSFT
+    withheld; issue inventory and AC3 amended; KO and NVDA explanations
+    corrected; SPEC SM-1 and the golden header no longer claim full
+    hand-verification; the golden universe is bound to PHASE1_UNIVERSE (KO
+    removed from both YAML lists now fails); trial-script ordering tests,
+    mutation-checked. Deferred: the warnings list's missing year/concept
+    (data_quality_warnings_hide_year_and_concept).
+
+sga_fallback_omits_selling_and_marketing:
+  status: resolved
+  resolved: 2026-11-24
+  resolved_by: >
+    Ops 5, concepts_v21 (us-gaap_v20 + derivations_v6). G&A and selling and
+    marketing are operand concepts; sga is the filed total, else their sum
+    (sga_general_plus_selling, kind identity). G&A alone never resolves sga.
+  evidence:
+    identity: >
+      AAPL files the SG&A total and both parts FY2023-26 (disaggregated from its
+      FY2025 10-K); G&A + S&M equals the filed total exactly in all four years.
+      test_sga_derivation.py runs those filed figures through real
+      canonicalization: parts only derive the total; total + parts keeps the
+      filed line; G&A alone derives nothing (with a positive control).
+    recanonicalization: >
+      concepts_v20 vs v21 on the dev store, every issuer: sga changed for CPB
+      (18 years), MSFT (18), OTEX (20), SHOP (10); removed for QSR FY2021-25; the
+      two operand concepts added. NO other concept changed for any filer.
+    scores: >
+      Re-scored from stored facts (scripts/rescore_beneish.py): 36 Beneish years
+      moved, the largest by 0.031 (MSFT FY2023). NO band flipped in either
+      direction; OTEX FY2017 and SHOP FY2021 stay flagged. CPB FY2025 -2.704602,
+      SHOP FY2024 -2.011375 and OTEX FY2019 -2.880276 match
+      scripts/verify_sga_golden.py (imports nothing from scoring, and first
+      reproduces the old golden values exactly) to six places. MSFT FY2026
+      -2.638076 / SGAI 0.895175 matches the Ops 4 review's independent figures.
+    bound_correction: >
+      live_impact below argued "correcting SGAI can only RAISE M". Wrong
+      direction: adding S&M raised SGAI and so LOWERED M (SHOP 0.664 -> 0.838).
+      The argument did bound flips INTO the flagged band, not OUT of it, so the
+      re-score above checked both directions rather than trusting it.
+    stale_issues: >
+      Two open sga ambiguities were G&A conflicts raised under the old fallback
+      (MSFT FY2009, SHOP FY2022 - SHOP's is LIVE in production). Dismissed on the
+      dev store by scripts/dismiss_stale_sga_issues.py, a rule (every listed value
+      is a filed G&A figure) rather than ids; NKE's and NVDA's genuine total-SG&A
+      conflicts fail the rule and stay. PRODUCTION NEEDS THE SAME RUN after deploy.
+    golden_precision: >
+      test_golden_dataset.py compared M within 1e-3 while the golden values carry
+      six places, and the corrected SGAI lived only in comments. The Ops 5 review
+      showed the hole: CPB S&M 925M instead of 924M moves SGAI to 0.957178 and M
+      by ~0.0001, passing. FIXED in this story: M is compared exactly at six
+      places for every filer (the five active entries with a computed M, SHOP,
+      OTEX, CCJ, CPB and ZTS, already matched exactly; the other four expect null),
+      and an entry may declare `indices`, which are asserted (SHOP and CPB all
+      eight, OTEX sgai). The 925M mutation now fails.
+  found: 2026-11-24
+  found_by: Codex review of PR #163 (MSFT); the scope below re-derived from the dev store.
+  finding: >
+    us-gaap_v19.yaml's sga sources are SellingGeneralAndAdministrativeExpense,
+    then GeneralAndAdministrativeExpense. A filer that reports selling and
+    marketing on a SEPARATE line resolves sga from G&A alone, so Beneish's
+    SGAI is computed on part of SG&A. MSFT FY2026: G&A 7.956B, selling and
+    marketing 26.710B; complete SG&A gives SGAI 0.895175 v the 0.935099 the
+    pipeline computes.
+  scope: >
+    Counted, not inferred (2026-11-24, concepts_v20): filers whose sga resolves
+    from GeneralAndAdministrativeExpense AND that file a selling/marketing tag
+    for the same periods: CPB (18 years), OTEX (20), SHOP (10), and MSFT (19,
+    withheld from the universe for this reason). QSR (FY2021-25) and CCJ
+    resolve from G&A or AdministrativeExpense but file no selling line, so they
+    need checking, not assuming either way.
+  live_impact: >
+    A wrong COMPONENT on live pages, not a wrong verdict. SGAI's coefficient is
+    -0.172 and SGAI is a positive ratio, so correcting it raises M by at most
+    0.172 x SGAI. The closest live case, SHOP FY2024 (M -1.981, SGAI 0.664),
+    can move at most +0.114, to -1.867, still below -1.78. Historical years
+    are not bounded here.
+  golden_encodes_it: >
+    CONFIRMED, not a risk: phase1_golden.yaml pins SHOP's SGAI 0.663882 (line
+    88) and CPB's 0.859487 (line 595), the G&A-only values. The hand
+    verification checked the arithmetic, not whether sga was the whole concept,
+    so the "verified" golden data carries the same mistake (the ZTS 12.3
+    pattern). Both entries, and OTEX's if it pins one, must be re-verified, not
+    just updated, when this is fixed.
+  next: >
+    Its own story, next: a versioned sga rule (sum of G&A and selling/marketing
+    where both are filed, as a derivation with a published rationale), re-
+    canonicalize, re-verify the three golden entries, then re-admit MSFT.
+
+data_quality_warnings_hide_year_and_concept:
+  status: resolved
+  resolved: 2026-11-25
+  resolved_by: >
+    Ops 8. `frontend/app/components/ui/dataQuality.ts` reads `detail` and each
+    warning now shows its fiscal year (or period), concept (taxonomy-qualified
+    for ingestion conflicts), member where present, the competing values EXACT
+    from the stored decimal strings, and the resolution text; newest year first.
+    compactAmount was deliberately not reused: it renders AAPL's FY2007 equity
+    conflict (14,531,000,000 vs 14,532,000,000) as 14.53B on both sides and
+    MSFT's par values (0.000006 vs 0.00000625) as "0" vs "0". Rendered on the
+    dev store: AAPL's 17 are all FY2007-FY2008 (the verified 10-K/A
+    restatement), MSFT's 7 ingestion conflicts are par value only.
+    PR review fixes (2026-11-28): multiple Company Facts candidates render
+    separately; the two validation identity checks expose their stored operands.
+    Decimal strings are never parsed into numbers. Existing source-conflict JSON
+    numbers retain their round-trip representation without additional rounding,
+    including tiny values and negative zero. Rendered warning tests cover the
+    actual page component and preserve explicit text boundaries for accessibility.
+  found: 2026-11-24
+  found_by: Codex review of PR #163 (AAPL's page)
+  finding: >
+    The Integrity section renders each open issue as the same line ("Ambiguous
+    source selection (needs_review, raised by canonicalization)"), 17 times on
+    AAPL and 18 on SHOP. The API serves the fact year, concept and both values;
+    the page drops them, so a reader cannot tell 2008 history from a current
+    score. Pre-existing; the demonstration filers made it prominent.
+  disposition: Deferred to its own story (group by year and concept, show the values).
+
+qsr_sga_split_into_ga_and_advertising_fy2021:
+  status: open
+  found: 2026-11-24
+  found_by: Ops 5, checking which filers relied on the retired G&A fallback.
+  finding: >
+    QSR tagged SellingGeneralAndAdministrativeExpense FY2012-20 (1,264M in
+    FY2019 and FY2020), then from its FY2021 10-K reports G&A and advertising as
+    separate lines, recasting 2019-20: G&A 406/407 + advertising 865/870 =
+    1,271/1,277 against the old 1,264 (close, not exact: some reclassification).
+    Through concepts_v20 sga fell back to G&A alone from FY2021, so FY2021's
+    SGAI compared 508M of G&A with FY2020's 1,264M SG&A: a live 0.347906, and
+    every FY2022-25 SGAI was G&A-only. Since concepts_v21 FY2021-25 are
+    insufficient_data (owner's decision, AD-16).
+  also_noted: >
+    The FY2018 jump (416M -> 1,214M) is real accounting, not tagging: QSR began
+    consolidating its advertising funds (advertising 7M -> 793M), so revenue and
+    SG&A both grossed up. A legitimate basis change that SGAI will register.
+  the_trap: >
+    AdvertisingExpense is an INCOME-STATEMENT line for QSR and a NOTE disclosure
+    inside selling and marketing for AAPL and MSFT. A general mapping would
+    double count for them; the fix must be scoped to QSR and verified per year.
+  next: >
+    Its own story: QSR's SG&A = G&A + its advertising line for FY2021+, with the
+    overlap years (2019-20, both presentations filed) as the evidence, and a
+    decision on whether 1,271 v 1,264 is close enough to call it the same concept.
+
+beneish_sga_scope_rnd_question:
+  status: open
+  found: 2026-11-24
+  question: >
+    Beneish (1999) built SGAI from Compustat's SG&A item. Does that item include
+    R&D? If it does, ThesisTrace's sga (G&A + S&M, or the filed SG&A line) is
+    narrower than the model's own input for R&D-heavy filers (MSFT, NVDA, SHOP,
+    OTEX, AAPL). Recalled, NOT verified: this project requires the primary
+    source before encoding a formula claim (project-context 2026-08-01/02).
+  disposition: >
+    Not answered by Ops 5, which fixed what is unambiguous (selling and
+    marketing is the S in SG&A under any definition). Needs a primary-source
+    check of Beneish (1999) and Compustat's item definition, then a decision.
+  scope_today: >
+    What sga_general_plus_selling sums is the filer's OWN selling/marketing and
+    administrative lines, nothing else. Functional lines presented separately
+    (R&D; OTEX's depreciation and amortization of acquired customer intangibles)
+    are NOT operands. Their presence is not evidence of an omitted SG&A
+    component (Ops 5 review); whether any belongs in SGAI is this question.
+  ops_5_review_evidence: >
+    The Ops 5 review read CPB's, SHOP's and MSFT's filed income statements:
+    each presents selling/marketing and administrative as explicit functions,
+    and no further selling/admin line was found that the committed sums omit.
+    AAPL's exact equality proves the arithmetic of the rule, not that every
+    filer's two lines are its whole SG&A; that is a per-filer reading.
+
+ccj_administrative_expense_as_sga:
+  status: open
+  found: 2026-11-24
+  question: >
+    Cameco (ifrs-full) resolves sga from AdministrativeExpense for 10 years and
+    files no selling line. Out of scope for a us-gaap mapping change; whether
+    administration alone is Cameco's whole SG&A, or its selling costs sit in
+    another line, was not checked.
+
+explanation_llm_polish_parked:
+  status: parked
+  found: 2026-11-24
+  what: >
+    The FR-12 "constrained rewrite" (explanation/llm.py polish) was reachable
+    only via a public GET with polish_text=true, at one Claude call per
+    explanation (48 SHOP, 84 OTEX, 78 AAPL; dev store), with LLM_API_KEY set on
+    Render. No page used it. Ops 6a (#165) removed it from the read path.
+  decision: >
+    Lawrence (2026-11-24): fix readability deterministically instead (Ops 6b:
+    scores at the headline's display rule, plain-language signal names). The
+    deterministic text was unreadable for reasons an LLM need not fix.
+  revisit_when: >
+    Only if the Ops 6b text still reads poorly. Then polish on the WRITE path
+    (stored, keyed by hash of text + model + prompt version) and verify that
+    every number, year and signal name survives before storing, falling back
+    to the template. Today AD-7's "originates nothing" rests on the system
+    prompt alone.
+
+explanation_components_read_as_signals_met:
+  status: resolved
+  found: 2026-11-24
+  resolved: 2026-11-30
+  resolved_by: >
+    Ops 12, as `next` proposed. Each scored spec declares `signal_kind` (condition:
+    piotroski_v1, sloan_v1; component: altman_v1, beneish_v1). The template reads it from
+    the run's own formula_version, never from the model name. Component models now say
+    "Components computed: …". A missing spec or field gets the same neutral wording, so
+    an unknown spec can never claim a signal was met. Pinned with literal sentences in
+    test_explanation_signal_kind.py. The ✓ "pass" badge on component rows makes the same
+    claim visually; it moved to breakdown_rows_show_internal_keys.
+  where: explanation/template.py
+  what: >
+    Altman's X1-X5 and Beneish's eight indices are COMPONENTS, not pass/fail
+    conditions, but they carry status "pass" when computed, so the sentence
+    says "Signals met: Leverage, Gross Margin, ...". Ops 6b's plain names make
+    this read as a claim ("met: Leverage") where the key hid it. Pre-dates
+    Ops 6b; only Piotroski and Sloan's signals are genuinely met or not.
+  next: >
+    Its own story: per-model wording (e.g. "Computed from: ..." for component
+    models), declared in data rather than inferred from the model name.
+
+breakdown_rows_show_internal_keys:
+  status: resolved
+  resolved: 2026-12-01
+  resolved_by: >
+    Ops 14 (mockup C, on Ops 13's API). The expanded card renders one of two tables by the
+    spec's signal_kind: conditions (Piotroski, Sloan) as Result / Condition / Sources with
+    Met / Not met / No data and an "N of M met" tally; components (Altman, Beneish) as
+    Input x Weight = Adds with the score as the total and no status badge. Labels come from
+    SIGNAL_LABEL, chips from the new conceptLabels.json, so no raw key is visible.
+    Rendered 2026-12-01 against the dev store: AAPL FY2026 Altman (0.0097 x 1.2 = 0.0117 ...
+    total 12.70) and Beneish (Constant -4.84, total -2.52); CPB FY2024 Piotroski (4 of 9
+    met, statuses equal to the store, chips "Net income · FY2024") and Sloan (-0.045286, no
+    tally); BCE FY2019 Altman (missing X4 dashed, footer "Insufficient data"); SHOP FY2023
+    Altman, a pre-Ops-13 run (dashes and a "breakdown was not stored" caption, never its
+    stored value: Codex round 1 found that would print Beneish's raw index as a
+    contribution); and a 375px viewport (header hidden, every row keeps its column labels,
+    nothing wider than the screen).
+    No dev filer is financial-sector, so the excluded path is covered by render tests only.
+    The Sources column on the arithmetic table is deferred
+    (component_scores_record_no_input_facts); raw keys remain in the What changed panel
+    (what_changed_shows_raw_signal_keys).
+  found: 2026-11-24
+  where: frontend/app/company/[ticker]/page.tsx (expanded per-year card)
+  what: >
+    Under the now-readable sentence, each breakdown row still shows the signal
+    key (cfo_positive) and canonical concept names (net_income FY2026). Rows
+    are Term-linked, so the key opens a definition, but the visible label is
+    still the key. Seen rendering AAPL FY2026 Piotroski in Ops 6b.
+    Added by Ops 12 (2026-11-30): the same rows give each Altman and Beneish
+    component a green ✓ "pass" badge (signalVariant), which is the claim Ops 12
+    removed from the sentence. Component rows need a neutral badge, decided from
+    the spec's signal_kind. This is a UI change, so it needs mockups first.
+  next: >
+    Mockups built 2026-12-01 (.mockups/breakdown-rows/); Lawrence chose C, the
+    input x weight = contribution table. Split in two: Ops 13 stores Altman's
+    ratio (computed today but discarded; only ratio x weight is kept) and
+    Beneish's coefficient x index, adds `make rescore`, and serves signal_kind,
+    the weights and the constant as display strings. Ops 14 renders the tables
+    and closes this finding.
+  ops_13_verification: >
+    2026-12-01, dev store. `make rescore` rescored 862 runs over 14 filers from stored
+    facts. scripts/score_snapshot.py compared all 901 live runs before and after: 0
+    differences in score, band, applicability or caveat (a 1e-6 nudge to one snapshot value
+    was caught, so the zero is real). The changes endpoint for AAPL, CPB and BCE was
+    byte-identical before and after, both with the default pivot and pinned to a
+    pre-rescore instant (state no_change both times). scripts/check_component_arithmetic.py:
+    443 Altman/Beneish runs, 2310 components, round(input x weight, 6) == contribution
+    for every one, every run's components (+ constant) within n x 0.5e-6 of its score, and
+    the API's strings equal to the stored values at four places: 0 failures (a 1e-6 nudge
+    to AAPL FY2026 X1 was caught, then restored). 8 Altman runs carry no arithmetic; see
+    live_score_runs_the_pipeline_no_longer_produces.
+
+what_changed_shows_raw_signal_keys:
+  status: resolved
+  found: 2026-12-01
+  resolved: 2026-12-01
+  resolved_by: >
+    Ops 15 (mockup B), widened to the panel's raw concept names (decided 2026-12-01,
+    Lawrence). Signal rows use the model card's SignalName, now exported, so a label is
+    Term-linked the same way in both places. Source-figure rows use conceptLabels.json, and
+    their chips read "Was · FY2009" / "Now · FY2009", naming a concept only when it differs
+    from the row's. Seven render tests from OTEX's real rows; 10 of 10 mutations caught.
+    Browser (OTEX, the only dev filer with changes, 2026-12-01): 21 signal rows and 3
+    source-figure rows, no raw name in the section, at 1280px and 375px (no horizontal
+    overflow; each chip pair on one line).
+  source: Ops 14's behaviour search (CLAUDE.md Story workflow rule 5)
+  where: frontend/app/components/WhatChanged.tsx (signal rows, about line 317)
+  what: >
+    The "What changed" panel's per-signal lines print the raw key (x3_ebit,
+    cfo_positive) in mono, the problem Ops 14 removed from the expanded card. Not a wrong
+    figure, and outside Ops 14's ACs, which cover the card only.
+  next: >
+    A small story: use SIGNAL_LABEL (app/lib/signalLabels.json) there too, with a
+    render test that no raw key is visible, as SignalBreakdown.render.test.tsx does.
+
+fundamentals_and_maturity_chips_show_raw_concepts:
+  status: open
+  found: 2026-12-01
+  source: Ops 15's behaviour search (CLAUDE.md Story workflow rule 5)
+  where: >
+    frontend/app/components/Fundamentals.tsx:268 and MaturityProfile.tsx:110, each a
+    CitationChip with no `label`, so the chip prints its canonical concept raw.
+  what: >
+    The last two raw-concept chips on the company page after Ops 14 and 15. Not a wrong
+    figure. conceptLabels.json covers only the 17 scored-formula inputs (a test pins that),
+    so these cards' concepts (fundamentals, debt maturity buckets) need their own map, or
+    the pinned set widened deliberately. Two more internal names, both out of Ops 15's ACs
+    (PR #179 review, F2): the API's version caveat prints identifiers ("mapping_version
+    concepts_v3 → concepts_v21", seen on OTEX), and What Changed's data-quality rows print
+    "raised by {raised_by}", a pipeline stage (canonicalization | validation | ingestion,
+    models.py:617). No dev filer has a data-quality change, so that row is unrendered and
+    no render test draws it.
+  also_seen: >
+    2026-12-02, Ops 17's phone check (CP, 386px viewport): the maturity table (its "Year 5"
+    and "After year 5" columns, and these chips) is wider than the viewport, so the whole
+    page scrolls sideways by 125px. Measured: hiding every score breakdown leaves the 125px;
+    the tab bar is not the cause. Pre-dates Ops 17.
+  next: >
+    A small story: label both chips, with a render test that no raw concept is visible on
+    either card; and let the maturity table scroll inside its card on a phone. Decide with it whether the caveat's identifiers and the raised_by stage get
+    words too, or a recorded decision to keep them.
+
+component_scores_record_no_input_facts:
+  status: resolved
+  resolved: 2026-12-02
+  resolved_by: >
+    Ops 17 (ops-17-component-scores-cite-their-inputs.md). Altman passes each component's
+    concepts; Beneish records them from the reads each index makes. The runner links them
+    for all four models through one helper. SignalOut.market_sources serves the Tiingo
+    close and Bank of Canada rate the runner always linked. The arithmetic table has its
+    Sources column back (non-link market chips). Dev rescore: 901 runs and 5192 signals
+    unchanged; fact links altman 0 -> 2043, beneish 0 -> 5715. The pre-review behaviour
+    search found What Changed would report every input of a pre-Ops-17 run as new (OTEX
+    default view: 725 rows); fixed in the same story (AC 11). Production rescore is AC 10.
+  found: 2026-12-01
+  source: Ops 14, designing the arithmetic table's Sources column
+  where: scoring/altman.py, scoring/beneish.py (SignalOutcome.inputs never set); scoring/runner.py
+  what: >
+    Piotroski and Sloan record each signal's (concept, year) inputs, which the runner turns
+    into score_inputs rows and the page into source chips. Altman and Beneish never set
+    `inputs`, so the dev store holds 0 fact links for either (Piotroski 3154, Sloan 776);
+    Altman links only its market price, which the overview's provenance query (a join on
+    canonical facts) does not surface. So no Altman or Beneish breakdown row has ever had a
+    source chip, which falls short of AD-19 (provenance travels with every value). Pre-dates
+    Ops 13 and 14.
+  decided: >
+    2026-12-01, Lawrence: deferred. Ops 14 ships the arithmetic table without a Sources
+    column instead of rendering an always-empty one.
+  next: >
+    Its own story: record each component's inputs in both scorers (and decide how a price
+    and FX rate appear as a source), `make rescore`, then add the Sources column back to
+    the arithmetic table.
+
+live_score_runs_the_pipeline_no_longer_produces:
+  status: open
+  found: 2026-12-01
+  source: Ops 13's rescore
+  where: scoring runs (pipeline/run.py score_issuer) vs score_runs
+  what: >
+    39 non-superseded score runs are ones today's scoring loop never writes, so neither
+    the nightly pipeline nor `make rescore` ever replaces them. Each filer's earliest
+    year (e.g. BCE/CCJ/SU FY2015, CP FY2007, OTEX FY2006, QSR FY2011, SHOP FY2014) for
+    all four models, since scoreable_years now needs a prior year; and some Altman
+    years with no primary filing (SHOP FY2023, whose facts exist only as the FY2024
+    10-K's comparative column). They still render with the values an older rule
+    wrote. 8 of them are computed Altman runs with no Ops 13 arithmetic, so Ops 14
+    must render a component with no stored arithmetic without failing.
+  seen_in_production: >
+    2026-12-02, after Ops 17's production rescore: CP's overview serves 19 Altman runs
+    (FY2007-2025) and the rescore wrote 16. FY2009 has two computed components (X1, X2)
+    with no arithmetic and no cited facts; FY2007 and FY2008 are all insufficient_data.
+    Inferred from the missing arithmetic and the counts; run ids were not queried.
+  next: >
+    Its own story: decide per class whether such a run should be superseded (retired)
+    or whether the loop should score it, then do that. Not blocking Ops 13: no score
+    changed, and none of its ACs depends on these runs.
+
+score_display_has_two_formatters:
+  status: resolved
+  resolved: 2026-11-30
+  resolved_by: >
+    Ops 11, as `next` proposed. `LensScoreOut` and `VerdictItem` carry `display_value`,
+    which `api/repository.py` builds with format_score() from the stored Decimal and the
+    spec's band edges; a schema validator refuses a value without its string. The verdict
+    headline, lens rows, Gauge label, compare cell, VerdictGlyph label and the explanation
+    sentence all print it. The TypeScript formatter and its parity test are deleted; the
+    vectors moved to backend/tests/score_format_vectors.json. (a) is gone because no float
+    is formatted (test_a_value_past_1e10_formats_from_its_exact_digits); (b) is gone
+    because no second request supplies the edges. Both are pinned through the real
+    repository by test_display_strings_come_from_the_stored_decimal_and_its_bands
+    (literal strings for a seeded 10000000000.014999 and OTEX's 2.98734, on the overview
+    AND the changes endpoint); formatting the float, or dropping the edges, each fails it.
+    The changes panel (WhatChanged) prints the API's per-side prior_display/current_display
+    rather than toLocaleString. Verified 2026-11-30 against the dev store with
+    `make py F=scripts/check_score_display_values.py`: 901 scores across every filer, no
+    mismatch (a consistency sweep: it rebuilds expectations from the response float, so
+    it does not by itself prove stored-digit fidelity; the test above does). The three boundary-widened displays (OTEX FY2013 Altman 2.987, CCJ FY2018
+    Beneish -1.781, NVDA FY2025 Sloan 0.099) and four no-value verdicts (SU, BCE, CP, NKE)
+    rendered correctly in a browser. If the frontend deploys before the backend, a missing
+    display_value shows the exact value, never a re-rounded one.
+  found: 2026-11-25
+  source: Ops 6b Codex review (findings 2 and 3; deferred, neither reachable on the normal path)
+  what: >
+    A score is formatted twice: scoreFormat.ts (headline) and
+    explanation/score_format.py (sentence). They agree on 476,046 ordinary
+    six-decimal comparisons (Codex) and on the shared vectors file, but not
+    universally. (a) Above ~1e10, TypeScript's toFixed(6) no longer recovers
+    the nominal digits: 10000000000.015 gives .02 in Python and .01 in TS. No
+    score approaches that (Altman's largest live value is ~75). (b) The headline
+    takes band edges from /methodology and falls back to NO bands if that
+    request fails, so OTEX FY2013's headline would print 2.99, the Safe line,
+    beside a Grey badge. That is an Ops 3 degraded-path defect in the headline
+    itself. The sentence reads the spec locally and still prints 2.987.
+  next: >
+    One formatter: the backend puts the formatted score (and the exact value)
+    on each lens/verdict item in the overview, and every frontend caller
+    renders it. That removes (a), (b) and the parity tests together, rather
+    than patching each.
+
+reverse_dcf_attribution_says_todays_price:
+  status: resolved
+  resolved: 2026-11-29
+  resolved_by: >
+    Ops 9. `backend/formulas/specs/reverse_dcf_v2.yaml` names the fiscal-year-end
+    price in its description, solve_target rationale and attribution; v1 is
+    untouched. `test_no_published_string_calls_the_price_todays` walks every
+    user-facing string in the loaded spec, and `test_v2_carries_every_v1_assumption_unchanged`
+    proves the wording change moved no figure (all 14 dev-store filers re-solved to
+    the identical implied growth under v2). Production needs `make reverse-dcf` (or
+    the nightly run) after deploy to re-stamp every row.
+  found: 2026-11-25
+  found_by: Demo-readiness pass over AAPL's live reverse DCF card (Ops 8).
+  finding: >
+    reverse_dcf_v1.yaml's attribution, description and solve_target rationale say
+    "today's price", but the solve uses the close on the fiscal-year-end date
+    (AAPL FY2026: 2026-09-25, two months old; BCE's card is FY2023 by a recorded
+    comparability decision, so its price is from 2023-12-29). The attribution is
+    stored on every reverse_dcf_runs row (valuation/store.py), so editing v1's
+    text in place would leave stored runs disagreeing with their own spec.
+  disposition: >
+    Deferred, not blocking Ops 8: the card now states the price and its date
+    beside the fiscal year, and the frontend's own copy no longer says today's.
+    Fix with reverse_dcf_v2 (wording only, no computation change) so the next
+    pipeline run re-stamps every row.
+
+ops_9_price_card_live_verification:
+  status: verified
+  verified: 2026-11-29
+  scope: >
+    Ops 9 (reverse_dcf_v2 + mockup D). Dev store only; NO live EDGAR fetch was made:
+    the new figures are revenue CAGRs over already-canonicalized `revenue` facts that
+    every filer's long-run CAGR has read since Story 6.5, so per-year coverage was
+    read from the store (re-bucketed fiscal years, as canonicalization stores them)
+    rather than re-fetched.
+  findings: >
+    `make reverse-dcf` materialized all 14 dev-store issuers under v2. Every implied
+    growth equals its v1 value exactly. Every recent window is a full FY-5..FY span,
+    so no live filer exercises the short-window label (AC 14) and none has a negative
+    implied rate (AC 12, OTEX lowest at 0.6%); both are covered by unit tests only.
+    Four ranges cross x1 (OTEX, BCE, CPB, QSR). NVDA's last five years are x12.95 and
+    SHOP's range reaches x13.77, so the card widens its own axis (x15) instead of
+    using mockup D's fixed x6. AAPL: implied 27.64% (x3.39), range 8.39-40.87%
+    (x1.50-x5.55), long-run 15.25% since FY2009 (x2.03), last 5 years 5.53% (x1.31).
+  rendered: >
+    Browser, localhost:3003 against :8003. AAPL desktop dark + light, #sensitivity
+    deep link opens the accordion, grid measured at a simulated 360px body (266px in
+    a 270px box, no page scroll); SU insufficient data (reason, two track-record bars,
+    inputs only); CP CAD ('C$90.58B'); BCE FY2023 (price 2023-12-29, window
+    FY2018-FY2023); NVDA x15 axis; all 14 sentences read by server render. No console
+    errors.
+  found_while_rendering: >
+    Five defects, all fixed in Ops 9 because each was user-visible on this card: the
+    sentence used EDGAR's registry name ('CANADIAN PACIFIC KANSAS CITY  LTD/CN'), now
+    the universe's display_name; 'Campbell's'' possessive; BCE's -0.9%/yr range low
+    printed as x1.0 (now x0.95); the x1 axis label collided with x0 at 741px; the grid
+    was 1px wider than a 360px screen.
+  golden: >
+    CCJ FY2019-FY2024 pinned (recent cagr 0.1097619274, hand-read from the fixture).
+    The trimmed us-gaap fixtures carry 3-4 revenue years, where the recent window IS
+    the whole history; an entry there would restate the long-run figure.
+
+reverse_dcf_methodology_page_does_not_render_rationales:
+  status: resolved
+  resolved: 2026-11-29
+  resolved_by: >
+    Ops 10. `frontend/app/methodology/[model]/ReverseDcfMethodology.tsx` renders every
+    published block (mockup B): the attribution, authorship statement, five assumption
+    rationales, comparison, both caveats and the arithmetic. `reverseDcfMethodology.fixture.json`
+    is the exact payload: `test_reverse_dcf_methodology_fixture_matches_the_payload` pins
+    fixture == payload, and `ReverseDcfMethodology.test.tsx` fails when any published
+    sentence is missing from the page (a further test proves that check can fail).
+    Rendering it found two prose defects the page had never shown, fixed in v1 and v2
+    (parity test): "a future pound" became "a future dollar", and "silently quietly"
+    became "silently". Neither string is stored on runs.
+  found: 2026-11-29
+  found_by: Ops 9, checking that /methodology/reverse_dcf shows the new comparison rationale.
+  finding: >
+    reverse_dcf_v2.yaml (and v1) state that each `rationale` "is rendered verbatim on
+    /methodology". The API publishes them (`explanation/methodology.py` returns
+    assumptions, caveats, solver, comparison with notes stripped), but
+    `frontend/app/methodology/[model]/page.tsx` renders none of the reverse DCF's
+    assumption rationales: the page carries the description and the input list only
+    ('Five years is a common convention' appears 0 times, on this branch and on older
+    code). A conformance-rule instance: the spec's prose claims a rendering nothing
+    performs or tests.
+  disposition: >
+    Deferred, not blocking Ops 9: its AC requires the comparison rationale to be
+    PUBLISHED, which the API now does (`test_the_comparison_rationale_is_published_without_its_note`).
+    A follow-up story should render the assumptions, caveats and comparison sections
+    and add a render test that fails when a published rationale is missing.
+
+reverse_dcf_methodology_omits_grid_and_no_answer_reasons:
+  status: open
+  found: 2026-11-29
+  found_by: Ops 10, comparing reverse_dcf_v2.yaml with the /api/methodology/reverse_dcf payload.
+  finding: >
+    Two blocks of public-facing reasoning in the spec never reach the methodology API,
+    so the page cannot render them: `sensitivity_grid` (its bounds 7-13% and 1.5-3.5%,
+    the `unresolved_cells.rationale`, and the `midpoint_note` explaining why there is
+    no central estimate) and `insufficient_data_when` (the five reasons a year has no
+    answer). As a result the "range shown" row on /methodology names its two axes but
+    not their bounds.
+  disposition: >
+    Deferred by Lawrence's decision 3 in Ops 10 (render only what is published). A
+    follow-up publishes them in `explanation/methodology.py`, stripping the maintainer
+    `note`s, and extends the fixture and the page. midpoint_note is written as a
+    maintainer note; it needs a reader-facing rationale before it is published.
+
+migration_parent_shared_by_ops_9_and_13_5b:
+  status: open
+  found: 2026-11-29
+  found_by: Ops 9, applying its migration to the shared dev database.
+  finding: >
+    Ops 9's `9c993b00d588` and Story 13.5b's `c4e8b1d93f27` (PR #159, open) both
+    revise `a9d3e7f25c18`. The dev database is stamped c4e8b1d93f27 by the 13.5b
+    session, so Ops 9's columns were added there directly with
+    `ALTER TABLE ... ADD COLUMN IF NOT EXISTS` and the stamp left alone.
+  disposition: >
+    Whichever PR merges SECOND re-parents its migration onto the other's
+    (down_revision), or alembic sees two heads. After both merge, the dev database
+    needs `alembic stamp 9c993b00d588` only if 13.5b lands second; if Ops 9 lands
+    second, its upgrade runs ADD COLUMN on columns that already exist on dev, so
+    stamp it instead of upgrading.
+  update_2026_12_01: >
+    Ops 9 merged first, and Ops 13's `e7b2c4a91f05` (score_results.input_value,
+    contribution) now also revises 9c993b00d588. So #159 must NOT simply re-parent
+    onto 9c993b00d588: whichever of #159 and Ops 13 merges second re-parents onto the
+    other's revision. Ops 13's two columns were added to dev the same way (ALTER TABLE
+    ... ADD COLUMN IF NOT EXISTS, stamp left at c4e8b1d93f27). After both merge, dev
+    already holds every column, so `alembic stamp head`, never `upgrade`.
+  update_2026_12_03: >
+    #159 lands last, so c4e8b1d93f27 now revises e7b2c4a91f05 and is the single head. Dev
+    is already stamped c4e8b1d93f27 and holds every object in the chain, so its stamp
+    becomes correct with no command; check it with `alembic current`. Production
+    (e7b2c4a91f05) takes the real upgrade, one new table. Open until #159 merges and both
+    databases are confirmed at c4e8b1d93f27.
+
+deploy_order_not_enforced:
+  status: open
+  found: 2026-12-01
+  source: the production outage of 2026-12-01 (about two hours), after #177-#179 merged
+  what: >
+    Nothing ordered a deploy. (1) #177's backend went live by manual deploy without its
+    migration e7b2c4a91f05: every company page 500'd (ProgrammingError) while /health, which
+    touches no table, stayed 200. (2) Vercel shipped #178's frontend on merge while Render
+    (auto-deploy off) was hours behind, so with no signal_kind Piotroski and Sloan rendered as
+    all-dash formula tables, worse than before Ops 14. (3) Running the migration by hand
+    reached dev (.env's DATABASE_URL is localhost), then hand-built Supabase URLs put the
+    password in the project-ref slot, so Render could not log in at all; tracebacks pasted
+    into chat exposed credentials; three password resets. (4) The nightly pipeline's own
+    DATABASE_URL secret went stale with the resets.
+  resolved_in_part_by: >
+    Ops 16. Render's start command migrates before serving (pre-deploy is paid-only on the
+    free plan; render.com/docs/deploys); auto-deploy on, decided 2026-12-01 by Lawrence;
+    scripts/prod_db.py + make prod-* build the URL from validated parts, mask every line, and
+    set the pipeline secret from stdin; the deploy order is in project-context.md.
+  open: >
+    Two follow-ups, each a small story: (a) a /health that touches a real table (one row of
+    score_results), so a schema-behind deploy fails its health check instead of looking
+    live; (b) a Piotroski/Sloan layout when signal_kind is missing (an API older than the
+    page): keep the Met / Not met table rather than the all-dash formula table.
+
+piotroski_signals_under_cite_their_inputs:
+  status: open
+  found: 2026-12-02
+  source: Ops 17, while making Altman and Beneish cite their inputs
+  where: scoring/piotroski.py (each _bool_signal's hand-written inputs tuple)
+  what: >
+    6 of Piotroski's 9 signals cite fewer facts than they read, so their Sources chips
+    under-state what the condition used (AD-19). Counted per signal, not from the first
+    example: roa_increasing omits total_assets t and t-1; accruals omits total_assets t;
+    leverage_decreasing omits total_assets t and t-1; current_ratio_increasing omits
+    current_assets and current_liabilities t-1; gross_margin_increasing omits gross_profit
+    and revenue t-1; asset_turnover_increasing omits revenue and total_assets t-1. 11
+    missing links per fully computed run. roa_positive, cfo_positive and
+    shares_not_diluted are complete; Sloan is complete. No figure is wrong: the arithmetic
+    reads every fact, only the citation list is short.
+  why_deferred: >
+    Not in Ops 17's ACs, and no wrong figure is visible (CLAUDE.md story rule 3).
+  next: >
+    A small story: record Piotroski's inputs from the reads each signal makes (Ops 17's
+    Beneish pattern, a wrapping getter) rather than hand-written tuples, so the list cannot
+    drift again; literal tests per signal; `make rescore` with
+    scripts/check_rescore_unchanged.py (expect piotroski links 3154 -> about 3154 + 11 per
+    computed run, no score change).

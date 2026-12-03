@@ -19,6 +19,7 @@ from __future__ import annotations
 import enum
 import uuid
 from datetime import date, datetime
+from decimal import Decimal
 
 from sqlalchemy import (
     CheckConstraint,
@@ -371,6 +372,13 @@ class ScoreResult(Base):
     model: Mapped[Model] = mapped_column(Enum(Model, native_enum=False, length=16))
     signal_key: Mapped[str] = mapped_column(String(64))
     value: Mapped[float | None] = mapped_column(Numeric(28, 6))  # NUMERIC (AD-15)
+    # A component model's arithmetic (Ops 13), so a page can show input x weight =
+    # contribution without dividing or multiplying on read. NULL for condition models
+    # and for any component that could not be computed. `value` keeps its own meaning.
+    #   input_value:  Altman's ratio (e.g. WC / TA); Beneish's index (e.g. DSRI)
+    #   contribution: what the component adds to the score (weight x input)
+    input_value: Mapped[Decimal | None] = mapped_column(Numeric(28, 6))
+    contribution: Mapped[Decimal | None] = mapped_column(Numeric(28, 6))
     status: Mapped[SignalStatus] = mapped_column(Enum(SignalStatus, native_enum=False, length=24))
     band_label: Mapped[str | None] = mapped_column(String(48))  # computed backend (AD-8/AD-12)
     threshold_ref: Mapped[str | None] = mapped_column(String(64))
@@ -458,6 +466,19 @@ class ReverseDcfRun(Base):
     historical_revenue_cagr: Mapped[float | None] = mapped_column(Numeric(18, 10))
     historical_from_fiscal_year: Mapped[int | None] = mapped_column()
     historical_to_fiscal_year: Mapped[int | None] = mapped_column()
+
+    # The price card's comparison figures (Ops 9, reverse_dcf_v2 `comparison`).
+    # Multiples are (1+rate)^5, stored so the read path computes nothing (AD-1).
+    # Each is NULL exactly when the rate it is the multiple of is NULL.
+    implied_multiple: Mapped[float | None] = mapped_column(Numeric(18, 10))
+    range_low_multiple: Mapped[float | None] = mapped_column(Numeric(18, 10))
+    range_high_multiple: Mapped[float | None] = mapped_column(Numeric(18, 10))
+    historical_multiple: Mapped[float | None] = mapped_column(Numeric(18, 10))
+    # The recent window, FY-5 to FY; from-year is later when FY-5 is not filed.
+    recent_revenue_cagr: Mapped[float | None] = mapped_column(Numeric(18, 10))
+    recent_multiple: Mapped[float | None] = mapped_column(Numeric(18, 10))
+    recent_from_fiscal_year: Mapped[int | None] = mapped_column()
+    recent_to_fiscal_year: Mapped[int | None] = mapped_column()
 
     computed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()

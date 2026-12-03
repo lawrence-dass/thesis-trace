@@ -8,7 +8,7 @@ per-concept-year key would let two segments collide.
 Derived and fully recomputable, so the downgrade simply drops it.
 
 Revision ID: c4e8b1d93f27
-Revises: a9d3e7f25c18
+Revises: e7b2c4a91f05
 Create Date: 2026-10-10
 """
 from typing import Sequence, Union
@@ -19,7 +19,7 @@ from sqlalchemy.dialects import postgresql
 
 
 revision: str = "c4e8b1d93f27"
-down_revision: Union[str, None] = "a9d3e7f25c18"
+down_revision: Union[str, None] = "e7b2c4a91f05"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 

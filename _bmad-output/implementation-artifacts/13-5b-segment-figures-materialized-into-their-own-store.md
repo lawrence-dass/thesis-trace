@@ -85,7 +85,7 @@ segment-axis members are BRANDS (`segment_brand_members`), never segment payload
   CLI (tests monkeypatch `get_sessionmaker`).
 - Segment axis per filer: `SEGMENT_AXES` / `SEGMENT_MEMBERS` (13.5a review F1). A row is a segment
   row iff `(issuer, axis_as_filed) in SEGMENT_AXES` and its `member_key` is a declared segment.
-- Migration head: `a9d3e7f25c18` (brand_figures level).
+- Migration parent: `e7b2c4a91f05` (Ops 13) since 2026-12-03; `a9d3e7f25c18` when written.
 - Lessons: assert counts first; commit tests before mutating; the harness must rebind names that
   `pipeline/run.py` imports by name; a test whose seeded rows sit on the key the run writes passes
   for the wrong reason (13.4c).
@@ -117,6 +117,12 @@ claude-opus-5-5
 
 - 2026-10-10 — Story file created; D-k..D-m decided as recommended; implemented, verified on the
   dev store, status → review.
+- 2026-12-03 — `main` (d758ea0, 24 commits) merged in; conflicts were additive, except
+  sprint-status, where 13.5b stays `review`. Migration re-parented onto `e7b2c4a91f05`:
+  single head, and dev's existing stamp is now correct. The spec had moved to
+  `concepts_v21`, so AC 6 was re-checked under it on the dev store in a rolled-back
+  transaction: two runs, 48 written, 0 removed, 48/48 match their source rows, 0 rows
+  persisted. Mutation audit 11/11. No application code changed beyond the merge.
 
 ### File List
 

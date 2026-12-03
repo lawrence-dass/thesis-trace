@@ -155,6 +155,26 @@ that reslint stories are BOUNDED and ThesisTrace's were not.
    turned a two-minute call into three days of latency. Ask immediately, batched with any
    other open questions, and say which option you recommend.
 
+5. **Run the pre-review checks before handing over a Codex prompt.** Adopted 2026-11-30.
+   Ops 10 and Ops 11 each needed two or three Codex rounds, and every finding that forced a
+   second round was something the author could have caught alone:
+   - **Re-run the full suite after the LAST edit**, not before it. Ops 10's new finding was
+     missing from `CURATED_SECTIONS` because the suite ran before the edit that added it.
+   - **Search by behaviour, not by name.** After removing a duplicate, grep for what it DID
+     (`toFixed`, `.round(`, `Decimal(`), not what it was called. Ops 11 deleted
+     `formatScore` and missed `WhatChanged` re-formatting scores under another name.
+   - **Expected values are literals.** A test that rebuilds its expectation with the code
+     under test (or the API's own float) can only agree with it.
+   - **Mutate the key lines before claiming coverage.** Break each line the story exists to
+     change, confirm a test fails, restore it. Ops 11's round 2 found two mutations no
+     test caught.
+   - **Put the results in the PR body**: suite counts after the last edit, and each mutation
+     with the test that caught it.
+
+   **A second review round happens only when round 1 finds something blocking.** Should-fix
+   and nit findings are fixed on the branch, re-verified by these checks, and merged
+   without another round.
+
 ## Definition of Done — live-data stories (read before calling one finished)
 
 **Applies to any story that touches SEC EDGAR / Tiingo / Bank-of-Canada ingestion,
@@ -218,3 +238,11 @@ Lawrence runs multiple sessions on this repo (desktop and cloud, sometimes overl
    **This has happened, on 2026-08-15.** Session A committed session B's handover, switched the shared checkout to a new branch and opened PR #76. Session B — still believing it was on its own branch — found five files whose contents were *older* than `HEAD`: committing them would have silently reverted two already-merged PRs (#74's `compactAmount` fix, and #76's own `Badge.test.ts`, which showed as a deletion) inside a commit labelled "session handover". This is the same class of divergence as the 2026-07-29 incident above, reached by a different route.
 
    **Detecting it after the fact:** `git status` is useless here — the five files showed as five ordinary `M` flags. Read the *direction* of `git diff` instead: if the `-` lines carry NEWER content than the `+` lines, the working tree is behind `HEAD` rather than ahead of it, and committing would revert rather than advance. `git reflog` then shows the checkouts and commits the other session made. **Never resolve this with `git add -A`.** Restore the affected paths from `HEAD` individually, then verify the recovery by running the tests rather than by trusting a clean `git status` — a reverted file and a correct file both produce no output.
+
+6. **A handover never gets its own PR** (adopted 2026-12-01, after #175 was a PR holding
+   nothing but the handover). `/session-end` commits the handover to the session's
+   still-open PR, normally the story awaiting Codex review. If everything is merged, it
+   leaves the handover uncommitted in the main checkout, and the next session's first PR
+   carries it. Pushing it straight to `main` is still forbidden: the 2026-08-15 collision
+   above began with a handover commit. The steps are in `.claude/commands/session-end.md`,
+   Step 6b.

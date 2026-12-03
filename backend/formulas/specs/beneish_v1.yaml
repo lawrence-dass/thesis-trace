@@ -3,6 +3,9 @@
 # Financial Analysts Journal.
 model: beneish
 formula_version: beneish_v1
+# The eight indices are weighted inputs to M, not tests a company passes (Ops 12).
+# The explanation sentence reads "Components computed: …", never "Signals met".
+signal_kind: component
 description: >
   M = -4.84 + 0.920*DSRI + 0.528*GMI + 0.404*AQI + 0.892*SGI + 0.115*DEPI
       - 0.172*SGAI + 4.679*TATA - 0.327*LVGI, over years t and t-1.

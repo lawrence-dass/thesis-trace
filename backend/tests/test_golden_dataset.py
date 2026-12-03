@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import warnings
 from datetime import date
+from decimal import ROUND_HALF_EVEN, Decimal
 from pathlib import Path
 
 import yaml
@@ -31,11 +32,25 @@ from sqlalchemy import select
 from tests.conftest import requires_db
 
 GOLDEN = yaml.safe_load((Path(__file__).parent / "golden" / "phase1_golden.yaml").read_text())
+
+
+def _six(x) -> Decimal:
+    """A stored or golden figure at the six places both are written to. Via str so
+    a YAML float compares by its written digits, not its binary approximation."""
+    return Decimal(str(x)).quantize(Decimal("0.000001"), rounding=ROUND_HALF_EVEN)
 FIXTURES_DIR = Path(__file__).parent / "fixtures"
 
 
 def test_universe_fully_partitioned() -> None:
-    """No company silently dropped: active + pending == the declared universe."""
+    """No company silently dropped: active + pending == the declared universe.
+
+    The declared universe must also BE the pipeline's. Comparing the YAML only to
+    itself let a filer drop out of both golden lists while still shipping nightly
+    (found in the Ops 4 review: removing KO from both lists passed).
+    """
+    from pipeline.universe import PHASE1_UNIVERSE
+
+    assert set(GOLDEN["universe"]) == {e.ticker for e in PHASE1_UNIVERSE}
     listed = {c["ticker"] for c in GOLDEN["companies"]}
     assert listed == set(GOLDEN["universe"])
     pending = [c["ticker"] for c in GOLDEN["companies"] if c["status"] == "pending_fixture"]
@@ -172,7 +187,29 @@ async def test_active_companies_match_golden(db_session) -> None:
         if expected["beneish"]["m_score"] is None:
             assert beneish_run.aggregate_value is None, f"{company['ticker']} Beneish expected insufficient_data"
         else:
-            assert abs(float(beneish_run.aggregate_value) - expected["beneish"]["m_score"]) < 1e-3, f"{company['ticker']} Beneish M"
+            # Exact at the six places the golden value is written to and the spec
+            # stores (beneish_v1.yaml ratio_places: 6). It was within 1e-3, which let
+            # a wrong component through: CPB S&M 925M instead of 924M moves SGAI to
+            # 0.957178 but M by only ~0.0001 (Ops 5 review).
+            assert _six(beneish_run.aggregate_value) == _six(expected["beneish"]["m_score"]), (
+                f"{company['ticker']} Beneish M"
+            )
+            # Component expectations, where an entry declares them. Comparing only
+            # the aggregate lets a wrong component hide behind a right-looking total.
+            indices = expected["beneish"].get("indices") or {}
+            if indices:
+                served = {
+                    r.signal_key: r.value
+                    for r in (
+                        await db_session.execute(
+                            select(ScoreResult).where(ScoreResult.score_run_id == beneish_run.id)
+                        )
+                    ).scalars()
+                }
+                for key, value in indices.items():
+                    assert key in served and _six(served[key]) == _six(value), (
+                        f"{company['ticker']} Beneish {key}: {served.get(key)} != {value}"
+                    )
 
         # Near-term debt share (Story 5.6). Not a model — a ThesisTrace presentation
         # rule computed from two canonical facts — so it is checked from the facts
@@ -199,7 +236,8 @@ async def test_active_companies_match_golden(db_session) -> None:
 
 
 def _present_value(fcf0: float, growth: float, discount: float, terminal: float, years: int) -> float:
-    """PV of `years` explicit cash flows plus a perpetuity, per reverse_dcf_v1.
+    """PV of `years` explicit cash flows plus a perpetuity, per reverse_dcf_v1/v2
+    (v2 carries every v1 assumption unchanged; `test_v2_carries_every_v1_assumption_unchanged`).
 
     Free cash flow grows at exactly the revenue growth rate because the spec holds
     the free-cash-flow margin constant (A-4), so one rate drives both.
@@ -320,6 +358,48 @@ async def _assert_reverse_dcf(db_session, cik: str, company: dict) -> None:
         f"{ticker} FY{fiscal_year} implied growth: independent solve gave {implied!r}, "
         f"golden says {expected['implied_growth']!r}"
     )
+
+    if "recent_revenue" in expected:
+        await _assert_recent_revenue(db_session, cik, ticker, fiscal_year, expected["recent_revenue"])
+
+
+async def _assert_recent_revenue(db_session, cik: str, ticker: str, fiscal_year: int, want: dict) -> None:
+    """Ops 9: the price card's recent window, FY-5 to FY (reverse_dcf_v2 `comparison`).
+
+    Three checks, in order of independence: the canonical revenue equals the figures
+    hand-read from the fixture; plain arithmetic on those equals the golden CAGR; and
+    the PRODUCTION function over the same canonical facts agrees. Only the last
+    imports valuation/, and it is what the golden value exists to pin.
+    """
+    from valuation.overview import growth_multiple, recent_revenue_cagr
+
+    rows = (
+        await db_session.execute(
+            select(CanonicalFact).where(
+                CanonicalFact.issuer_cik == cik,
+                CanonicalFact.mapping_version == MAPPING_VERSION,
+                CanonicalFact.superseded.is_(False),
+                CanonicalFact.canonical_concept == "revenue",
+            )
+        )
+    ).scalars().all()
+    by_year = {r.fiscal_year: r for r in rows}
+    # Assert the data exists before anything about it (the vacuous-test lesson).
+    assert len(by_year) >= 6, f"{ticker}: only {sorted(by_year)} revenue years; the window is not a subset"
+
+    first, last = want["from_fiscal_year"], want["to_fiscal_year"]
+    assert last == fiscal_year and first == fiscal_year - 5
+    assert float(by_year[first].value) == want["revenue_from"], f"{ticker} FY{first} revenue"
+    assert float(by_year[last].value) == want["revenue_to"], f"{ticker} FY{last} revenue"
+
+    independent = (want["revenue_to"] / want["revenue_from"]) ** (1 / 5) - 1
+    assert abs(independent - want["cagr"]) < 1e-9, f"{ticker}: golden cagr disagrees with its own operands"
+
+    history = {year: {"revenue": fact} for year, fact in by_year.items() if year <= fiscal_year}
+    cagr, got_from, got_to = recent_revenue_cagr(history, fiscal_year)
+    assert (got_from, got_to) == (first, last), f"{ticker} recent window"
+    assert abs(float(cagr) - want["cagr"]) < 1e-9, f"{ticker} recent cagr: production gave {cagr}"
+    assert abs(float(growth_multiple(cagr)) - want["multiple"]) < 1e-9, f"{ticker} recent multiple"
 
 
 def test_corrupting_a_golden_implied_growth_fails() -> None:

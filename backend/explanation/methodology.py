@@ -51,6 +51,9 @@ def _reverse_dcf_methodology() -> dict:
         key: value for key, value in raw.get("solver", {}).items() if key != "note"
     }
     output = {key: value for key, value in raw.get("output", {}).items() if key != "note"}
+    # Ops 9 (reverse_dcf_v2): the card's comparison windows. The rationale is public;
+    # the note cites AAPL's figures and the spec's internals.
+    comparison = {key: value for key, value in raw.get("comparison", {}).items() if key != "note"}
     caveats = [
         {key: value for key, value in caveat.items() if key != "note"}
         for caveat in raw.get("caveats", [])
@@ -78,6 +81,7 @@ def _reverse_dcf_methodology() -> dict:
         "free_cash_flow": free_cash_flow,
         "caveats": caveats,
         "output": output,
+        "comparison": comparison,
         "authorship": raw.get("authorship", {}),
         "attribution": raw.get("attribution", "").strip(),
     }

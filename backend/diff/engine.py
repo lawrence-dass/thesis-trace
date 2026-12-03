@@ -132,6 +132,10 @@ class RunDiff:
     current_accession_number: str
     prior_aggregate: Decimal | None = None
     current_aggregate: Decimal | None = None
+    #: Each side's own spec version (Ops 11): the read path formats each aggregate
+    #: with that version's band edges, and the two differ across a version change.
+    prior_formula_version: str | None = None
+    current_formula_version: str | None = None
     prior_band_label: str | None = None
     current_band_label: str | None = None
     prior_applicability: str | None = None
@@ -274,6 +278,27 @@ async def _facts_by_run(
     return out
 
 
+def _computed_without_inputs(
+    results: list[ScoreResult], facts: dict[str, tuple[CanonicalFact, str | None]]
+) -> set[str]:
+    """Signals a run COMPUTED yet linked to no input fact: its inputs were never
+    recorded, not absent.
+
+    Altman and Beneish recorded no inputs until Ops 17, so every run they wrote
+    before it looks like this. Compared with a rescored run, each input would
+    otherwise read as appearing from nothing (dev, OTEX: 725 such rows, no figure
+    moved). An insufficient_data signal has no successfully computed input set
+    (it may have read partial inputs before failing). Its coverage gains/losses
+    keep reporting their facts.
+    """
+    with_facts = {key.split("|")[0] for key in facts}
+    return {
+        r.signal_key
+        for r in results
+        if r.status != SignalStatus.insufficient_data and r.signal_key not in with_facts
+    }
+
+
 def _classify_signal(prior: ScoreResult | None, current: ScoreResult | None) -> SignalChange | None:
     """Compare one signal across the two endpoints.
 
@@ -366,12 +391,23 @@ async def latest_filing_pivot(session: AsyncSession, cik: str) -> tuple[datetime
     Deliberately NOT "the immediately superseded run" — the daily cron makes
     that last night, which is almost never what a reader means. See the module
     docstring.
+
+    "Most recent" means most recently FILED, not most recently stored. Ordering
+    on `created_at` alone let a backfill redefine the latest filing: Inline XBRL
+    ingestion (Story 13.2) inserted rows for years-old filings, and on
+    2026-11-24 seven of nine filers pivoted on one (SHOP on a 2017 10-K, CP on a
+    2013 one), so "what did the latest filing change?" described a filing a
+    decade old. The pivot instant is still that filing's `created_at`: when the
+    latest filing landed, and so the moment its effect began. `created_at`
+    breaks ties between filings submitted the same day. This also agrees with
+    the provenance footer, which already names the latest filing by
+    `filing_date`.
     """
     row = (
         await session.execute(
             select(Filing.created_at, Filing.accession_number)
             .where(Filing.issuer_cik == cik, Filing.created_at.is_not(None))
-            .order_by(Filing.created_at.desc())
+            .order_by(Filing.filing_date.desc(), Filing.created_at.desc())
             .limit(1)
         )
     ).first()
@@ -431,6 +467,7 @@ async def diff_company_since(
                     prior_accession_number=None,
                     current_accession_number=cur_run.accession_number,
                     current_aggregate=cur_run.aggregate_value,
+                    current_formula_version=cur_run.formula_version,
                     current_band_label=_run_band_label(cur_results),
                     current_applicability=cur_run.applicability.value,
                     kinds=[ChangeKind.scored_year_added],
@@ -459,6 +496,8 @@ async def diff_company_since(
             current_accession_number=cur_run.accession_number,
             prior_aggregate=prior_run.aggregate_value,
             current_aggregate=cur_run.aggregate_value,
+            prior_formula_version=prior_run.formula_version,
+            current_formula_version=cur_run.formula_version,
             prior_band_label=prior_band,
             current_band_label=cur_band,
             prior_applicability=prior_run.applicability.value,
@@ -487,6 +526,8 @@ async def diff_company_since(
                 if change.kind not in rd.kinds:
                     rd.kinds.append(change.kind)
 
+        prior_unrecorded = _computed_without_inputs(prior_results, prior_facts)
+        cur_unrecorded = _computed_without_inputs(cur_results, cur_facts)
         for fact_key in sorted(set(prior_facts) | set(cur_facts)):
             p = prior_facts.get(fact_key)
             c = cur_facts.get(fact_key)
@@ -497,6 +538,12 @@ async def diff_company_since(
             if p_fact is None and c_fact is None:
                 continue
             signal_key, concept = fact_key.split("|")[0], fact_key.split("|")[1]
+            # The other side never recorded what this signal read, so "absent there"
+            # means unknown, not "appeared" or "disappeared" (Ops 17).
+            if (p_fact is None and signal_key in prior_unrecorded) or (
+                c_fact is None and signal_key in cur_unrecorded
+            ):
+                continue
             rd.fact_changes.append(
                 FactChange(
                     kind=ChangeKind.fact_change,

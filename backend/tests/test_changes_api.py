@@ -121,6 +121,68 @@ async def test_explicit_since_returns_the_structured_diff(client_factory) -> Non
     assert rc["current_band_label"] == "Distress"
 
 
+#: Stored digits whose correct display is known independently of the API's float.
+#: As a float this becomes 10000000000.015, which rounds half-even to .02; the stored
+#: Decimal rounds to .01. OTEX FY2013's real Altman, 2.98734, prints "2.99" (the Safe
+#: line) without the spec's band edges and "2.987" with them.
+HUGE = Decimal("10000000000.014999")
+OTEX_FY2013_ALTMAN = Decimal("2.98734")
+
+
+@requires_db
+async def test_display_strings_come_from_the_stored_decimal_and_its_bands(client_factory) -> None:
+    """Ops 11, Codex review round 1, finding 2. The earlier tests built their expectation
+    from the response's own float, so formatting float(run.aggregate_value) in the
+    repository, or dropping the band edges, left the suite green. These are literal
+    strings, asserted through both endpoints that publish a score."""
+    client, _ = await client_factory([
+        dict(aggregate_value=HUGE, band="Safe", computed_at=T0, superseded=True),
+        dict(aggregate_value=OTEX_FY2013_ALTMAN, band="Grey", computed_at=T1),
+        dict(fiscal_year=2025, accession_number=ACC_NEW, aggregate_value=HUGE, band="Safe", computed_at=T1),
+    ])
+    async with client as c:
+        overview = (await c.get("/api/companies/TEST/overview")).json()
+        changes = (await c.get("/api/companies/TEST/changes", params={"since": SINCE.isoformat()})).json()
+
+    shown = {s["fiscal_year"]: s["display_value"] for s in overview["scores"] if s["model"] == "altman"}
+    assert shown == {2024: "2.987", 2025: "10000000000.01"}
+    assert next(v for v in overview["verdict"] if v["model"] == "altman")["display_value"] == "10000000000.01"
+
+    by_year = {rc["fiscal_year"]: rc for rc in changes["run_changes"]}
+    assert (by_year[2024]["prior_display"], by_year[2024]["current_display"]) == ("10000000000.01", "2.987")
+    assert by_year[2025]["prior_display"] is None
+    assert by_year[2025]["current_display"] == "10000000000.01"
+
+
+@requires_db
+async def test_each_side_of_a_change_uses_its_own_spec_versions_bands(client_factory, monkeypatch) -> None:
+    """Codex review of #172, round 2, finding 2: every run above was altman_v1, so
+    formatting BOTH sides with the current version's edges went unnoticed. Here the
+    current run is a synthetic altman_v2 whose only line is 3.00. The prior 2.98734
+    sits under v1's 2.99 line, so it must print "2.987"; formatted with v2's edges
+    it would print "2.99"."""
+    import api.repository as repository
+
+    real_band_edges = repository.band_edges
+
+    def band_edges(version: str) -> list[Decimal]:
+        return [Decimal("3.00")] if version == "altman_v2" else real_band_edges(version)
+
+    monkeypatch.setattr(repository, "band_edges", band_edges)
+    assert Decimal("2.99") in real_band_edges("altman_v1")  # the line this case depends on
+
+    client, _ = await client_factory([
+        dict(aggregate_value=OTEX_FY2013_ALTMAN, band="Grey", computed_at=T0, superseded=True),
+        dict(aggregate_value=Decimal("3.1"), band="Safe", computed_at=T1, formula_version="altman_v2"),
+    ])
+    async with client as c:
+        changes = (await c.get("/api/companies/TEST/changes", params={"since": SINCE.isoformat()})).json()
+
+    rc = next(rc for rc in changes["run_changes"] if rc["fiscal_year"] == 2024)
+    assert (rc["prior_display"], rc["current_display"]) == ("2.987", "3.10")
+    assert rc["version_caveat"]  # the two endpoints really do span a version change
+
+
 @requires_db
 async def test_no_prior_state_is_not_an_error_and_not_an_empty_diff(client_factory) -> None:
     """Three-way state: the UI must be able to tell these apart (FR-22)."""
@@ -167,6 +229,30 @@ async def test_default_since_pivots_on_the_latest_filing(client_factory) -> None
     assert body["since_accession"] == ACC_NEW
     assert body["comparison_state"] == "changes"
     assert "band_change" in body["run_changes"][0]["kinds"]
+
+
+@requires_db
+async def test_a_backfilled_old_filing_does_not_become_the_latest(client_factory) -> None:
+    """The pivot is the most recently FILED filing, not the most recently stored.
+
+    Here the older filing (FY2024) is stored at T1, after the newer one (FY2025)
+    landed at SINCE, the shape an Inline XBRL backfill produces. Ordering on
+    storage time alone named the FY2024 filing "latest", which is how SHOP's
+    report came to compare against a 2017 10-K (2026-11-24).
+    """
+    client, _ = await client_factory(
+        [
+            dict(aggregate_value=Decimal("2.5"), band="Grey", computed_at=T0, superseded=True),
+            dict(aggregate_value=Decimal("1.1"), band="Distress", computed_at=T1,
+                 accession_number=ACC_NEW),
+        ],
+        filing_created={ACC_OLD: T1, ACC_NEW: SINCE},
+    )
+    async with client as c:
+        r = await c.get("/api/companies/TEST/changes")
+    body = r.json()
+    assert body["since_accession"] == ACC_NEW
+    assert body["since"] == SINCE.isoformat()
 
 
 @requires_db

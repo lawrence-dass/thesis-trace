@@ -6,9 +6,9 @@
 import AddToCompare from "../../components/AddToCompare";
 import { ReportNav, type ReportSection } from "../../components/ReportNav";
 import { WhatChanged, type Changes } from "../../components/WhatChanged";
-import { Badge, applicabilityLabel, applicabilityVariant, bandTone, signalVariant } from "../../components/ui/Badge";
+import { Badge, applicabilityLabel, applicabilityVariant, bandTone } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
-import { CitationChip } from "../../components/ui/CitationChip";
+import { SignalBreakdown } from "../../components/SignalBreakdown";
 import { Gauge, type BandClass } from "../../components/ui/Gauge";
 import { TrajectoryChip, type Trajectory } from "../../components/ui/TrajectoryChip";
 import {
@@ -21,14 +21,18 @@ import {
 } from "../../components/MaturityProfile";
 import { ReverseDcfCard, type ReverseDcf } from "../../components/ReverseDcf";
 import { Term } from "../../components/ui/Term";
-import { TERM_DEFINITIONS, type TermId } from "../../components/ui/termDefinitions";
 import { VerdictGlyph, type VerdictItem } from "../../components/VerdictGlyph";
 import { caveatReasonText } from "../../components/CaveatReason";
 import { RewardsRisks, type RewardRiskItem } from "../../components/RewardsRisks";
 import { FundamentalsCard, type Fundamentals } from "../../components/Fundamentals";
 import { ProvenanceFooter, type ReportFooter } from "../../components/ProvenanceFooter";
-import { AlertIcon, ChevronIcon } from "../../components/ui/icons";
-import { issueLabel } from "../../components/issueLabels";
+import { ChevronIcon } from "../../components/ui/icons";
+import signalLabels from "../../lib/signalLabels.json";
+import type { DataQualityItem } from "../../components/ui/dataQuality";
+import { DataQualityWarnings } from "../../components/DataQualityWarnings";
+import { apiGet, apiGetAtBuild } from "../../lib/api";
+import { exactScore, scoreText } from "../../components/ui/scoreFormat";
+import { isBackdated, newestVerdictYear, verdictYearLabel } from "../../components/ui/verdictYear";
 
 // Report sections (Story 10.1, D12). Order is the reading order AND the nav
 // order — Overview first (the Verdict, and from Story 10.2 the four-model
@@ -43,7 +47,16 @@ const SECTIONS: ReportSection[] = [
   { id: "integrity-evidence", label: "Integrity & Evidence" },
 ];
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
+// The page itself renders per request (the root layout reads the theme cookie),
+// so this does not make it static. What it does: the build renders every
+// covered ticker once, which fills the data cache with each company's API
+// responses before the first visitor arrives, so no visit ever waits on a cold
+// API (app/lib/api.ts). Verified 2026-11-24: with the API stopped, every company
+// page still served in full.
+export async function generateStaticParams(): Promise<{ ticker: string }[]> {
+  const companies = await apiGetAtBuild<{ ticker: string }[]>("/api/companies", []);
+  return companies.map((c) => ({ ticker: c.ticker }));
+}
 
 type Provenance = {
   accession_number: string;
@@ -57,26 +70,43 @@ type Provenance = {
   // null = filed tag; set = computed by ThesisTrace (see CitationChip).
   derivation?: string | null;
 };
-type Signal = { signal_key: string; status: string; value: number | null; provenance: Provenance[] };
-type LensScore = {
+type Signal = {
+  signal_key: string;
+  status: string;
+  value: number | null;
+  provenance: Provenance[];
+  // A component's arithmetic as display strings (Ops 13); null for conditions.
+  input_display?: string | null;
+  weight_display?: string | null;
+  contribution_display?: string | null;
+};
+export type LensScore = {
   model: string;
   category: string;
   fiscal_year: number;
   aggregate_value: number | null;
+  /** The formatted score (Ops 11). Optional only while an older API is deployed. */
+  display_value?: string | null;
   band_label: string | null;
   applicability: string;
   signals: Signal[];
+  /** Met-or-not tests vs parts of a formula, from the run's spec (Ops 13). */
+  signal_kind?: "condition" | "component";
+  /** Beneish's published constant, as a string (Ops 13). */
+  constant_display?: string | null;
   caveat_reason: string | null;
   // ThesisTrace presentation rule (PRD OQ9) — shown next to the level, never
   // in place of it.
   trajectory?: Trajectory | null;
 };
-type DataQuality = { issue_type: string; status: string; raised_by: string };
+type DataQuality = DataQualityItem;
 type Overview = {
   state: string;
   cik?: string;
   ticker?: string;
   name?: string;
+  /** The readable name (Ops 9), for prose; `name` is EDGAR's registry form. */
+  display_name?: string | null;
   scores?: LensScore[];
   // ThesisTrace presentation rule (PRD OQ9, Story 5.6). Newest year first.
   near_term_debt_share?: NearTermDebtShare[];
@@ -119,34 +149,13 @@ const MODEL_CAPTION: Record<string, string> = {
 // WHY an aggregate is missing (e.g. "Missing: Gross Margin, SG&A Ratio")
 // rather than showing a bare dash with no reason. Presentational only; the
 // underlying pass/fail/insufficient_data classification is never recomputed
-// here (AD-8, AD-16).
-export const SIGNAL_LABEL: Record<string, string> = {
-  dsri: "Days Sales in Receivables",
-  gmi: "Gross Margin",
-  aqi: "Asset Quality",
-  sgi: "Sales Growth",
-  depi: "Depreciation Rate",
-  sgai: "SG&A Ratio",
-  tata: "Total Accruals",
-  lvgi: "Leverage",
-  x1_working_capital: "Working Capital",
-  x2_retained_earnings: "Retained Earnings",
-  x3_ebit: "EBIT",
-  x4_market_value_equity: "Market Value of Equity",
-  x5_sales: "Sales Turnover",
-  accruals_ratio: "Accruals",
-};
+// here (AD-8, AD-16). The map is `lib/signalLabels.json`, which the compare page
+// also reads. It must equal the backend's `explanation/signal_labels.py`, which
+// builds the explanation sentence: `test_signal_labels.py` compares the two as
+// parsed JSON, so there is no TypeScript to mis-parse.
+export const SIGNAL_LABEL: Record<string, string> = signalLabels;
 
 const MODELS = ["piotroski", "altman", "beneish", "sloan"];
-
-/** Story 11.7: every sub-signal key across all four models' expanded
- *  breakdown is wired to the Term component — a runtime check because
- *  `s.signal_key` is a string off the wire, not the fixed TermId union.
- *  Falls back to plain (non-clickable) text for a key TERM_DEFINITIONS
- *  doesn't cover, rather than crashing on an unrecognized future signal. */
-function isTermId(key: string): key is TermId {
-  return Object.prototype.hasOwnProperty.call(TERM_DEFINITIONS, key);
-}
 
 // Section-level data freshness (Story 10.5 AC): the latest fiscal year any
 // score in this section reflects, and the latest balance-sheet date among
@@ -187,14 +196,34 @@ function FreshnessNote({ fiscalYear, periodEnd }: { fiscalYear: number | null; p
   );
 }
 
-export function CompactVerdictCard({ verdict, bands }: { verdict: VerdictItem; bands: BandClass[] }) {
+export function CompactVerdictCard({
+  verdict,
+  bands,
+  newestYear = null,
+}: {
+  verdict: VerdictItem;
+  bands: BandClass[];
+  newestYear?: number | null;
+}) {
   return (
     <Card className="space-y-2">
       <div className="text-xs font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">
         {MODEL_LABEL[verdict.model] ?? verdict.model}
       </div>
-      <div className="font-mono text-2xl font-semibold tabular-nums text-[var(--color-ink)]">
-        {verdict.aggregate_value ?? "—"}
+      <div
+        className={`text-xs ${
+          isBackdated(verdict.fiscal_year, newestYear)
+            ? "font-semibold text-[var(--color-ink-muted)]"
+            : "text-[var(--color-ink-faint)]"
+        }`}
+      >
+        {verdictYearLabel(verdict.fiscal_year, newestYear)}
+      </div>
+      <div
+        className="font-mono text-2xl font-semibold tabular-nums text-[var(--color-ink)]"
+        title={verdict.aggregate_value !== null ? exactScore(verdict.aggregate_value) : undefined}
+      >
+        {scoreText(verdict) ?? "—"}
       </div>
       {verdict.aggregate_value === null ? (
         <Badge variant="pending">Insufficient data</Badge>
@@ -217,7 +246,13 @@ export function CompactVerdictCard({ verdict, bands }: { verdict: VerdictItem; b
         </p>
       ) : null}
       {verdict.aggregate_value !== null && verdict.applicability !== "excluded_out_of_scope" && bands.length > 0 ? (
-        <Gauge model={verdict.model} value={verdict.aggregate_value} bandLabel={verdict.band_label} bands={bands} />
+        <Gauge
+          model={verdict.model}
+          value={verdict.aggregate_value}
+          shown={scoreText(verdict) ?? exactScore(verdict.aggregate_value)}
+          bandLabel={verdict.band_label}
+          bands={bands}
+        />
       ) : null}
       {MODEL_CAPTION[verdict.model] ? (
         <p className="text-xs leading-snug text-[var(--color-ink-faint)]">{MODEL_CAPTION[verdict.model]}</p>
@@ -228,8 +263,7 @@ export function CompactVerdictCard({ verdict, bands }: { verdict: VerdictItem; b
 
 async function getBands(model: string): Promise<BandClass[]> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/methodology/${model}`, { cache: "no-store" });
-    const body = (await res.json()) as { bands?: { classes?: BandClass[] } };
+    const body = await apiGet<{ bands?: { classes?: BandClass[] } }>(`/api/methodology/${model}`);
     return body.bands?.classes ?? [];
   } catch {
     return [];
@@ -243,21 +277,18 @@ async function getAllBands(): Promise<Record<string, BandClass[]>> {
 
 async function getExplanations(ticker: string): Promise<Explanation[]> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/companies/${ticker}/explanation`, { cache: "no-store" });
-    const body = (await res.json()) as { explanations?: Explanation[] };
+    const body = await apiGet<{ explanations?: Explanation[] }>(`/api/companies/${ticker}/explanation`);
     return body.explanations ?? [];
   } catch {
     return [];
   }
 }
 
+// The page's primary data: an unreachable API throws (no catch here), so a
+// background regeneration keeps the last good page instead of caching an error.
+// Supplementary fetches (bands, explanations, changes) still degrade to absent.
 async function getOverview(ticker: string): Promise<Overview> {
-  try {
-    const res = await fetch(`${API_BASE_URL}/api/companies/${ticker}/overview`, { cache: "no-store" });
-    return (await res.json()) as Overview;
-  } catch {
-    return { state: "unreachable" };
-  }
+  return apiGet<Overview>(`/api/companies/${ticker}/overview`);
 }
 
 // FR-22. `since` is omitted so the API applies its default pivot — the instant
@@ -267,11 +298,67 @@ async function getOverview(ticker: string): Promise<Overview> {
 // rather than blocking the Verdict from rendering.
 async function getChanges(ticker: string): Promise<Changes> {
   try {
-    const res = await fetch(`${API_BASE_URL}/api/companies/${ticker}/changes`, { cache: "no-store" });
-    return (await res.json()) as Changes;
+    return await apiGet<Changes>(`/api/companies/${ticker}/changes`);
   } catch {
     return { state: "unreachable" };
   }
+}
+
+/** One model-year card with its in-page breakdown (FR-10). Exported, like
+ *  CompactVerdictCard, so a test can render the page's real wiring: Codex round 1
+ *  of #178 found that dropping `cik` here removed every breakdown citation
+ *  without failing a test. */
+export function LensCard({ lens, explanation, cik }: { lens: LensScore; explanation?: string; cik?: string }) {
+  return (
+    <Card className="p-0">
+      {/* In-page expandable breakdown (FR-10) via native <details>. */}
+      <details className="group">
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5">
+          <span className="flex flex-wrap items-center gap-2.5">
+            <span className="font-medium text-[var(--color-ink)]">{MODEL_LABEL[lens.model] ?? lens.model}</span>
+            <span className="text-xs text-[var(--color-ink-faint)]">FY{lens.fiscal_year}</span>
+            {lens.aggregate_value !== null ? (
+              <span
+                className="font-mono text-sm tabular-nums text-[var(--color-ink-muted)]"
+                title={exactScore(lens.aggregate_value)}
+              >
+                {scoreText(lens)}
+              </span>
+            ) : null}
+            {lens.aggregate_value === null ? (
+              <Badge variant="pending">Insufficient data</Badge>
+            ) : lens.applicability !== "computed" ? (
+              <Badge variant={applicabilityVariant(lens.applicability)}>
+                {applicabilityLabel(lens.applicability)}
+              </Badge>
+            ) : lens.band_label ? (
+              <Badge variant={bandTone(lens.band_label)} icon={false}>
+                {lens.band_label}
+              </Badge>
+            ) : null}
+            {/* Alongside the level and the band, never replacing either —
+                and visually quieter than both, because this is our
+                annotation rather than the model's own classification
+                (Story 5.5). */}
+            <TrajectoryChip trajectory={lens.trajectory} />
+          </span>
+          <ChevronIcon className="h-4 w-4 flex-shrink-0 text-[var(--color-ink-faint)] transition-transform group-open:rotate-180" />
+        </summary>
+
+        <div className="space-y-4 border-t border-[var(--color-border)] p-5">
+          {explanation ? <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">{explanation}</p> : null}
+          {/* Ops 14: a condition table or an arithmetic table, by signal_kind. */}
+          <SignalBreakdown lens={lens} cik={cik} />
+          <a
+            href={`/methodology/${lens.model}`}
+            className="inline-flex items-center gap-1 text-sm font-medium text-[var(--color-brand-link)] hover:text-[var(--color-brand-link-hover)]"
+          >
+            Methodology →
+          </a>
+        </div>
+      </details>
+    </Card>
+  );
 }
 
 export default async function CompanyPage({ params }: { params: Promise<{ ticker: string }> }) {
@@ -295,7 +382,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
         <h1 className="text-2xl font-semibold text-[var(--color-ink)]">{ticker.toUpperCase()}</h1>
         <Card>
           <p className="text-[var(--color-ink-muted)]">
-            {data.state === "not_available" ? "Not yet covered by ThesisTrace." : "Backend unreachable."}
+            {data.state === "not_available" ? "Not yet covered by ThesisTrace." : "No data for this company."}
           </p>
         </Card>
       </main>
@@ -308,87 +395,14 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
   // Integrity & Evidence) instead of a page-order-derived heading.
   function renderLensCards(cat: string) {
     const lenses = data.scores?.filter((l) => l.category === cat) ?? [];
-    return lenses.map((lens) => {
-      const exp = explanationByModel.get(`${lens.model}-${lens.fiscal_year}`);
-      return (
-        <Card key={`${lens.model}-${lens.fiscal_year}`} className="p-0">
-          {/* In-page expandable breakdown (FR-10) via native <details>. */}
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 p-5">
-              <span className="flex flex-wrap items-center gap-2.5">
-                <span className="font-medium text-[var(--color-ink)]">{MODEL_LABEL[lens.model] ?? lens.model}</span>
-                <span className="text-xs text-[var(--color-ink-faint)]">FY{lens.fiscal_year}</span>
-                {lens.aggregate_value !== null ? (
-                  <span className="font-mono text-sm tabular-nums text-[var(--color-ink-muted)]">
-                    {lens.aggregate_value}
-                  </span>
-                ) : null}
-                {lens.aggregate_value === null ? (
-                  <Badge variant="pending">Insufficient data</Badge>
-                ) : lens.applicability !== "computed" ? (
-                  <Badge variant={applicabilityVariant(lens.applicability)}>
-                    {applicabilityLabel(lens.applicability)}
-                  </Badge>
-                ) : lens.band_label ? (
-                  <Badge variant={bandTone(lens.band_label)} icon={false}>
-                    {lens.band_label}
-                  </Badge>
-                ) : null}
-                {/* Alongside the level and the band, never replacing either —
-                    and visually quieter than both, because this is our
-                    annotation rather than the model's own classification
-                    (Story 5.5). */}
-                <TrajectoryChip trajectory={lens.trajectory} />
-              </span>
-              <ChevronIcon className="h-4 w-4 flex-shrink-0 text-[var(--color-ink-faint)] transition-transform group-open:rotate-180" />
-            </summary>
-
-            <div className="space-y-4 border-t border-[var(--color-border)] p-5">
-              {exp ? <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">{exp.text}</p> : null}
-              <ul className="space-y-2">
-                {lens.signals.map((s) => (
-                  <li
-                    key={s.signal_key}
-                    className="flex flex-wrap items-center gap-2 border-b border-[var(--color-border)] pb-2 text-sm last:border-0 last:pb-0"
-                  >
-                    <Badge variant={signalVariant(s.status)}>
-                      {/* Story 11.7: the badge's own icon + background/border
-                          still carry the tri-state status color (AD-16
-                          Accessibility Floor) even where Term's own text
-                          color takes over the label itself. */}
-                      {isTermId(s.signal_key) ? <Term id={s.signal_key}>{s.signal_key}</Term> : s.signal_key}
-                    </Badge>
-                    {s.value !== null ? (
-                      <span className="font-mono tabular-nums text-[var(--color-ink-muted)]">{s.value}</span>
-                    ) : null}
-                    {s.provenance.length > 0 && data.cik ? (
-                      <span className="flex flex-wrap items-center gap-1">
-                        {s.provenance.map((p, i) => (
-                          <CitationChip
-                            key={i}
-                            cik={data.cik!}
-                            accessionNumber={p.accession_number}
-                            canonicalConcept={p.canonical_concept}
-                            fiscalYear={p.fiscal_year}
-                            derivation={p.derivation ?? null}
-                          />
-                        ))}
-                      </span>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-              <a
-                href={`/methodology/${lens.model}`}
-                className="inline-flex items-center gap-1 text-sm font-medium text-[var(--color-brand-link)] hover:text-[var(--color-brand-link-hover)]"
-              >
-                Methodology →
-              </a>
-            </div>
-          </details>
-        </Card>
-      );
-    });
+    return lenses.map((lens) => (
+      <LensCard
+        key={`${lens.model}-${lens.fiscal_year}`}
+        lens={lens}
+        explanation={explanationByModel.get(`${lens.model}-${lens.fiscal_year}`)?.text}
+        cik={data.cik}
+      />
+    ));
   }
 
   const financialHealthLenses = renderLensCards("quality_health");
@@ -444,7 +458,12 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
             </p>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               {data.verdict.map((v) => (
-                <CompactVerdictCard key={v.model} verdict={v} bands={bandsByModel[v.model] ?? []} />
+                <CompactVerdictCard
+                  key={v.model}
+                  verdict={v}
+                  bands={bandsByModel[v.model] ?? []}
+                  newestYear={newestVerdictYear(data.verdict ?? [])}
+                />
               ))}
             </div>
             {data.lenses_pending && data.lenses_pending.length > 0 ? (
@@ -470,7 +489,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
             data.reverse_dcf?.operands?.find((o) => o.period_end)?.period_end ?? null
           }
         />
-        <ReverseDcfCard dcf={data.reverse_dcf} cik={data.cik} />
+        <ReverseDcfCard dcf={data.reverse_dcf} cik={data.cik} companyName={data.display_name ?? data.name} />
       </section>
 
       {/* What changed since the latest filing (FR-22) now lives in its own
@@ -504,26 +523,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
         <h2 className="text-title font-semibold text-[var(--color-ink)]">Integrity & Evidence</h2>
         <FreshnessNote fiscalYear={integrityFreshness.fiscalYear} periodEnd={integrityFreshness.periodEnd} />
         <div className="space-y-3">
-          {data.data_quality && data.data_quality.length > 0 ? (
-            <div className="flex gap-3 rounded-[var(--radius-card)] border border-[var(--color-signal-caveat-border)] bg-[var(--color-signal-caveat-bg)] p-4">
-              <AlertIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-[var(--color-signal-caveat)]" />
-              <div className="space-y-1 text-label">
-                <p className="font-semibold uppercase tracking-[var(--tracking-label)] text-[var(--color-signal-caveat)]">
-                  Data-quality warnings
-                </p>
-                <ul className="space-y-0.5 text-[var(--color-ink-muted)]">
-                  {data.data_quality.map((dq, i) => (
-                    <li key={i}>
-                      {issueLabel(dq.issue_type)}{" "}
-                      <span className="text-caption text-[var(--color-ink-muted)]">
-                        ({dq.status}, raised by {dq.raised_by})
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          ) : null}
+          <DataQualityWarnings items={data.data_quality ?? []} />
           {integrityLenses}
         </div>
       </section>
