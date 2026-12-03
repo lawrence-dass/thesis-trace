@@ -6,17 +6,23 @@ plus Inline XBRL instances.
 
 Two independent checks per figure:
   1. the FILING: the instance, read with the standard library, holds that value for
-     that member alone. An entry its fixture cannot reproduce asserts nothing.
+     exactly that context. An entry its fixture cannot reproduce asserts nothing.
   2. the STORE: the committed row and selected fields on its canonical member fact.
      The canonical fact's raw backlink is not audited here.
+
+Story 13.6b adds what is NOT there, with the same two checks: a figure with a `reason`
+is a brand-year stored as insufficient_data, and an entry with `absent` is a filer that
+resolves nothing. Each proves the filing was read, and for `absent` stored, first.
 """
 
 from __future__ import annotations
 
 import copy
 import json
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
+from typing import NamedTuple
 from xml.etree import ElementTree
 
 import pytest
@@ -24,7 +30,7 @@ import yaml
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import BrandFigure, CanonicalMemberFact, SegmentPayload
+from app.models import BrandFigure, CanonicalMemberFact, Filing, IssuerSegmentKind, RawFact, SegmentPayload
 from canonicalization.mappings import MAPPING_VERSION
 from tests.conftest import requires_db
 
@@ -32,12 +38,18 @@ TESTS = Path(__file__).parent
 FIXTURES = TESTS / "fixtures"
 GOLDEN_FILE = TESTS / "golden" / "phase1_golden.yaml"
 
-ENTRY_KEYS = {"ticker", "fixture", "instances", "figures"}
+BRAND_AXIS = "us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis"
+SEGMENT_AXIS = "us-gaap:StatementBusinessSegmentsAxis"
+
+ENTRY_KEYS = {"ticker", "fixture", "instances"}  # plus `figures`, or `absent`
+ABSENT_KEYS = {"segment_kind_reason", "segment_members", "dimensioned_facts"}
 INSTANCE_KEYS = {"fixture", "accession", "fiscal_year"}
 FIGURE_KEYS = {
     "store", "member_key", "figure", "fiscal_year", "period_end", "value", "unit",
     "accession", "axis", "member_as_filed", "filed_concept",
-}
+}  # plus `context` when the fact has more than one dimension
+# A figure stored as insufficient_data: why, instead of how much.
+NO_VALUE_KEYS = FIGURE_KEYS - {"value", "unit"} | {"reason", "level"}
 # store -> (table, member column, figure column, axis column)
 STORES = {
     "brand_figures": (BrandFigure, "brand_key", "figure", "source_axis"),
@@ -51,18 +63,37 @@ def validate(entries) -> list[dict]:
     """The entries, or an AssertionError. Nothing may be misspelled, missing or empty."""
     assert entries, "no dimensioned golden entries"
     for entry in entries:
-        assert set(entry) == ENTRY_KEYS, f"entry keys: {sorted(set(entry) ^ ENTRY_KEYS)}"
+        keys = ENTRY_KEYS | ({"absent"} if "absent" in entry else {"figures"})
+        assert set(entry) == keys, f"entry keys: {sorted(set(entry) ^ keys)}"
         assert entry["instances"], f"{entry['ticker']}: no instances"
-        assert entry["figures"], f"{entry['ticker']}: no figures"
         for instance in entry["instances"]:
             assert set(instance) == INSTANCE_KEYS, (
                 f"instance keys: {sorted(set(instance) ^ INSTANCE_KEYS)}"
             )
         accessions = [i["accession"] for i in entry["instances"]]
         assert len(set(accessions)) == len(accessions), f"{entry['ticker']}: instance listed twice"
+        if "absent" in entry:
+            absent = entry["absent"]
+            assert set(absent) == ABSENT_KEYS, f"absent keys: {sorted(set(absent) ^ ABSENT_KEYS)}"
+            assert absent["dimensioned_facts"] > 0, f"{entry['ticker']}: absence proved by no facts"
+            assert len(accessions) == 1, f"{entry['ticker']}: an absence reads one instance"
+            continue
+        assert entry["figures"], f"{entry['ticker']}: no figures"
         seen = set()
         for figure in entry["figures"]:
-            assert set(figure) == FIGURE_KEYS, f"figure keys: {sorted(set(figure) ^ FIGURE_KEYS)}"
+            if "reason" in figure:
+                assert set(figure) == NO_VALUE_KEYS, f"figure keys: {sorted(set(figure) ^ NO_VALUE_KEYS)}"
+                assert (figure["store"], figure["figure"]) == ("brand_figures", "impairment"), (
+                    "only a brand impairment can be pinned as missing"
+                )
+                assert figure["level"] in ("brand", "filer_only"), f"unknown level {figure['level']!r}"
+            else:
+                keys = FIGURE_KEYS | ({"context"} & set(figure))
+                assert set(figure) == keys, f"figure keys: {sorted(set(figure) ^ keys)}"
+                context = _context(figure)
+                assert figure["axis"] in context and figure["member_as_filed"] in context.values(), (
+                    f"context leaves out the figure's own axis or member: {context}"
+                )
             assert figure["store"] in STORES, f"unknown store {figure['store']!r}"
             assert figure["accession"] in accessions, f"{figure['accession']} is not an instance"
             key = tuple(figure[k] for k in ("store", "member_key", "figure", "fiscal_year"))
@@ -93,20 +124,32 @@ def _amount(value) -> Decimal:
 # --- check 1: the filing, read without ingestion/ ----------------------------
 
 
-def filed_values(path: Path, cik: str, figure: dict) -> set[tuple[Decimal, str]]:
-    """(value, unit) of every fact for this concept, member ALONE, and period end."""
+class Filed(NamedTuple):
+    """One numeric fact as filed. `value` is None for a nil fact."""
+
+    concept: str
+    value: Decimal | None
+    unit: str
+    start: str | None
+    end: str
+    cik: str
+    members: tuple[tuple[str, str], ...]  # sorted (axis, member) pairs
+    readable: bool  # False when the context holds anything but explicit members
+
+
+def read_filing(path: Path) -> list[Filed]:
     prefixes: dict[str, str] = {}
     root = None
     for event, item in ElementTree.iterparse(path, events=("start-ns", "start")):
         if event == "start-ns":
-            prefixes.setdefault(*item)
+            prefixes.setdefault(item[1], item[0])
         elif root is None:
             root = item
 
     def local(element) -> str:
         return element.tag.rsplit("}", 1)[-1]
 
-    contexts, units = set(), {}
+    contexts, units = {}, {}
     for element in root:
         if local(element) == "unit":
             measures = [m.text.strip() for m in element.iter() if local(m) == "measure"]
@@ -114,29 +157,49 @@ def filed_values(path: Path, cik: str, figure: dict) -> set[tuple[Decimal, str]]
         if element.tag != f"{XBRLI}context":
             continue
         containers = element.findall(f"{XBRLI}entity/{XBRLI}segment") + element.findall(f"{XBRLI}scenario")
-        # A single recognized dimension does not prove the context is otherwise
-        # unqualified. XBRL 2.1 also permits non-dimensional XML here. Fail closed
-        # rather than repeating ingestion's assumption that it can be ignored.
-        if any(_has_other_context_content(c) for c in containers):
-            continue
-        parts = list(element.iter())
-        members = [
-            (m.get("dimension"), (m.text or "").strip())
-            for container in containers for m in container
-        ]
-        ends = [m.text.strip() for m in parts if local(m) in ("instant", "endDate")]
-        ciks = [m.text.strip() for m in parts if local(m) == "identifier"]
-        if (members, ends, ciks) == (
-            [(figure["axis"], figure["member_as_filed"])], [figure["period_end"]], [cik],
-        ):
-            contexts.add(element.get("id"))
+        text = {local(m): (m.text or "").strip() for m in element.iter()}
+        contexts[element.get("id")] = {
+            "start": text.get("startDate"),
+            "end": text.get("instant") or text["endDate"],
+            "cik": text["identifier"],
+            "members": tuple(sorted(
+                (m.get("dimension") or "", (m.text or "").strip())
+                for container in containers for m in container
+            )),
+            # A single recognized dimension does not prove the context is otherwise
+            # unqualified. XBRL 2.1 also permits non-dimensional XML here. Say so,
+            # rather than repeating ingestion's assumption that it can be ignored.
+            "readable": not any(_has_other_context_content(c) for c in containers),
+        }
 
-    prefix, name = figure["filed_concept"].split(":")
-    tag = f"{{{prefixes[prefix]}}}{name}"
+    facts = []
+    for fact in root:
+        if fact.get("unitRef") is None:
+            continue
+        uri, name = fact.tag[1:].split("}")
+        facts.append(Filed(
+            concept=f"{prefixes[uri]}:{name}",
+            value=Decimal(fact.text) if (fact.text or "").strip() else None,
+            unit=units[fact.get("unitRef")],
+            **contexts[fact.get("contextRef")],
+        ))
+    return facts
+
+
+def _context(figure: dict) -> dict[str, str]:
+    """Every dimension of the figure's fact. One pair unless the entry says otherwise."""
+    return figure.get("context", {figure["axis"]: figure["member_as_filed"]})
+
+
+def filed_values(path: Path, cik: str, figure: dict) -> set[tuple[Decimal | None, str]]:
+    """(value, unit) of every fact for this concept, period end, and EXACTLY this context."""
+    members = tuple(sorted(_context(figure).items()))
     return {
-        (Decimal(fact.text), units[fact.get("unitRef")])
-        for fact in root
-        if fact.tag == tag and fact.get("contextRef") in contexts
+        (f.value, f.unit)
+        for f in read_filing(path)
+        if f.readable
+        and (f.concept, f.members, f.end, f.cik)
+        == (figure["filed_concept"], members, figure["period_end"], cik)
     }
 
 
@@ -147,8 +210,75 @@ def _has_other_context_content(container: ElementTree.Element) -> bool:
     )
 
 
+def assert_fixture_has_filings(entry: dict) -> None:
+    payload = json.loads((FIXTURES / entry["fixture"]).read_text())
+    accessions = {
+        record["accn"]
+        for taxonomy in payload.get("facts", {}).values()
+        for concept in taxonomy.values()
+        for records in concept.get("units", {}).values()
+        for record in records
+        if "accn" in record
+    }
+    for instance in entry["instances"]:
+        assert instance["accession"] in accessions, (
+            f"{entry['fixture']} has no facts from {instance['accession']}"
+        )
+
+
+def assert_no_charge_filed(path: Path, cik: str, figure: dict) -> None:
+    """The filing supports this missing impairment, and for the stated level.
+
+    "Not found" is also what a misspelled member or concept gives, so the brand and the
+    concept must both be there for that period before the absence counts.
+    """
+    label = f"{figure['member_key']} FY{figure['fiscal_year']}"
+    # Store years follow the fact's period end, not the accession's filing year.
+    assert date.fromisoformat(figure["period_end"]).year == figure["fiscal_year"], (
+        f"{label}: period end {figure['period_end']} belongs to another year"
+    )
+    facts = read_filing(path)
+    assert all(f.readable and f.cik == cik for f in facts), f"{label}: a context cannot be read"
+    brand = (figure["axis"], figure["member_as_filed"])
+    now = [f for f in facts if f.end == figure["period_end"]]
+    assert any(brand in f.members for f in now), f"{label}: the filing never names {brand[1]}"
+    reported = [f for f in now if f.concept == figure["filed_concept"]]
+    assert reported, f"{label}: the filing reports no {figure['filed_concept']}"
+
+    # Any impairment concept, not only the one named: a charge may move to another tag.
+    impairments = [f for f in facts if "impair" in f.concept.lower()]
+    charged = [f for f in impairments if f.end == figure["period_end"] and brand in f.members]
+    assert not charged, f"{label}: the filing charges it {charged}"
+    per_brand = [f for f in impairments if figure["axis"] in dict(f.members)]
+    if figure["level"] == "brand":
+        assert set(per_brand) & set(reported), f"{label}: no other brand is charged"
+    else:
+        assert not per_brand, f"{label}: the filing does charge brands {per_brand}"
+        assert all(not f.members for f in reported), f"{label}: not a company-wide figure"
+
+
+def assert_filer_absence_filed(entry: dict, cik: str) -> None:
+    """The filing has dimensioned facts, no brand class member, and only these segments."""
+    absent, (instance,) = entry["absent"], entry["instances"]
+    facts = read_filing(FIXTURES / instance["fixture"])
+    assert all(f.readable and f.cik == cik for f in facts), f"{entry['ticker']}: a context cannot be read"
+    # Distinct, because a filing repeats a fact in several tables and the store does not.
+    count = len({f for f in facts if f.members and f.value is not None})
+    assert count == absent["dimensioned_facts"], (
+        f"{entry['ticker']}: the filing has {count} dimensioned facts"
+    )
+    on = {axis: {m for f in facts for a, m in f.members if a == axis} for axis in (BRAND_AXIS, SEGMENT_AXIS)}
+    assert not on[BRAND_AXIS], f"{entry['ticker']}: the filing names brands {on[BRAND_AXIS]}"
+    assert on[SEGMENT_AXIS] == set(absent["segment_members"]), (
+        f"{entry['ticker']}: the filing's segments are {on[SEGMENT_AXIS]}"
+    )
+
+
 def assert_filed(entry: dict, cik: str, figure: dict) -> None:
     (instance,) = [i for i in entry["instances"] if i["accession"] == figure["accession"]]
+    if "reason" in figure:
+        assert_no_charge_filed(FIXTURES / instance["fixture"], cik, figure)
+        return
     found = filed_values(FIXTURES / instance["fixture"], cik, figure)
     assert found == {(_amount(figure["value"]), figure["unit"])}, (
         f"{entry['ticker']} {figure['member_key']} FY{figure['fiscal_year']}: "
@@ -175,6 +305,12 @@ async def assert_stored(session: AsyncSession, cik: str, figure: dict) -> None:
     ).scalars().all()
     assert len(rows) == 1, f"{label}: expected one row, found {len(rows)}"
     (row,) = rows
+    if "reason" in figure:
+        want = ("insufficient_data", figure["reason"], figure["level"], figure["axis"], None, None, None)
+        got = (row.status, row.reason, row.level, row.source_axis, row.value, row.unit,
+               row.source_member_fact_id)
+        assert got == want, f"{label}: (stored, golden) differ on {(got, want)}"
+        return
     assert row.status == "ok", f"{label}: {row.status} ({row.reason})"
     source = await session.get(CanonicalMemberFact, row.source_member_fact_id)
     assert source is not None, f"{label}: cites no filed fact"
@@ -187,7 +323,7 @@ async def assert_stored(session: AsyncSession, cik: str, figure: dict) -> None:
         "source value": _amount(figure["value"]),
         "accession": figure["accession"],
         "member_as_filed": figure["member_as_filed"],
-        "source dimensions": {figure["axis"]: figure["member_as_filed"]},
+        "source dimensions": _context(figure),
     }
     got = {
         "value": row.value,
@@ -204,6 +340,57 @@ async def assert_stored(session: AsyncSession, cik: str, figure: dict) -> None:
         got |= {"row accession": row.accession_number, "row member": row.member_as_filed}
     wrong = {k: (got[k], want[k]) for k in want if got[k] != want[k]}
     assert not wrong, f"{label}: (stored, golden) differ on {wrong}"
+
+
+async def assert_filer_absence_stored(session: AsyncSession, cik: str, entry: dict) -> None:
+    """The filing's facts were stored, and still nothing resolved, in any year or version."""
+    absent, (instance,) = entry["absent"], entry["instances"]
+    facts = (
+        await session.execute(
+            select(RawFact).join(Filing).where(
+                RawFact.accession_number == instance["accession"], RawFact.source == "inline_xbrl",
+                Filing.issuer_cik == cik,
+            )
+        )
+    ).scalars().all()
+    facts = [f for f in facts if f.dimensions]
+    stored = len(facts)
+    assert stored == absent["dimensioned_facts"], (
+        f"{entry['ticker']}: stored {stored} of {absent['dimensioned_facts']} dimensioned facts"
+    )
+    # Equal counts do not prove these are the filing's facts. Compare the semantic
+    # contents with the separate XML reader, without ingestion's parser or hash.
+    expected = {
+        f for f in read_filing(FIXTURES / instance["fixture"])
+        if f.members and f.value is not None
+    }
+    found = {
+        Filed(
+            concept=f"{f.taxonomy}:{f.concept}",
+            value=_amount(f.value) if f.value is not None else None,
+            unit=f.unit,
+            start=f.period_start.isoformat() if f.period_start else None,
+            end=f.period_end.isoformat() if f.period_end else "",
+            cik=cik,
+            members=tuple(sorted(f.dimensions.items())),
+            readable=True,
+        )
+        for f in facts
+    }
+    assert found == expected, (
+        f"{entry['ticker']}: stored {stored} of {absent['dimensioned_facts']} dimensioned facts; "
+        f"facts differ: missing {expected - found}, unexpected {found - expected}"
+    )
+    for table in (BrandFigure, SegmentPayload):
+        rows = (await session.execute(select(table).where(table.issuer_cik == cik))).scalars().all()
+        assert not rows, f"{entry['ticker']}: {len(rows)} rows now in {table.__tablename__}"
+    kinds = (
+        await session.execute(select(IssuerSegmentKind).where(IssuerSegmentKind.issuer_cik == cik))
+    ).scalars().all()
+    got = [(k.status, k.kind, k.reason_code) for k in kinds]
+    assert got == [("insufficient_data", None, absent["segment_kind_reason"])], (
+        f"{entry['ticker']}: segment kind is {got}"
+    )
 
 
 async def run_entry(db_session: AsyncSession, entry: dict) -> str:
@@ -359,9 +546,14 @@ def test_independent_reader_rejects_context_qualifiers(tmp_path, location, exten
 @requires_db
 async def test_dimensioned_figures_match_golden(db_session) -> None:
     for entry in load_entries():
+        assert_fixture_has_filings(entry)
         cik = await run_entry(db_session, entry)
         # A second connection: only committed rows count.
         async with AsyncSession(bind=db_session.bind) as committed:
+            if "absent" in entry:
+                assert_filer_absence_filed(entry, cik)
+                await assert_filer_absence_stored(committed, cik, entry)
+                continue
             for figure in entry["figures"]:
                 assert_filed(entry, cik, figure)
                 await assert_stored(committed, cik, figure)
@@ -438,13 +630,262 @@ async def test_corruption_controls_allow_additional_valid_figures(db_session, mo
         await assert_stored(committed, "0000016732", raos)
 
 
+def _entry(ticker: str) -> dict:
+    entries = [e for e in load_entries() if e["ticker"] == ticker]
+    assert len(entries) == 1, f"{len(entries)} entries for {ticker}"
+    return copy.deepcopy(entries[0])
+
+
+def _figure(entry: dict, member_key: str, figure: str, fiscal_year: int) -> dict:
+    wanted = (member_key, figure, fiscal_year)
+    found = [f for f in entry["figures"] if (f["member_key"], f["figure"], f["fiscal_year"]) == wanted]
+    assert len(found) == 1, f"{len(found)} figures for {wanted}"
+    return found[0]
+
+
+def test_every_us_gaap_filer_in_the_epic_is_pinned() -> None:
+    shape = {e["ticker"]: "absent" if "absent" in e else "figures" for e in load_entries()}
+    assert shape == {
+        "CPB": "figures", "QSR": "figures", "ZTS": "figures",
+        "OTEX": "absent", "SHOP": "absent", "CP": "absent",
+    }
+
+
+@requires_db
+async def test_a_wrong_context_is_rejected(db_session) -> None:
+    entry = _entry("QSR")
+    cik = await run_entry(db_session, entry)
+    honest = _figure(entry, "tim_hortons", "carrying_value", 2025)
+    wrong_brand = {**honest["context"], SEGMENT_AXIS: "qsr:BurgerKingMember"}
+    only_class = {BRAND_AXIS: "us-gaap:TradeNamesMember"}
+    async with AsyncSession(bind=db_session.bind) as committed:
+        assert_filed(entry, cik, honest)
+        await assert_stored(committed, cik, honest)
+        for context in (wrong_brand, only_class):
+            corrupt = {**honest, "context": context}
+            with pytest.raises(AssertionError, match="the filing says"):
+                assert_filed(entry, cik, corrupt)
+            with pytest.raises(AssertionError, match="source dimensions"):
+                await assert_stored(committed, cik, corrupt)
+
+
+@requires_db
+async def test_a_wrong_missing_figure_is_rejected(db_session) -> None:
+    entry = _entry("CPB")
+    cik = await run_entry(db_session, entry)
+    honest = _figure(entry, "kettle", "impairment", 2025)
+    snyders = {"member_key": "snyders_of_hanover", "member_as_filed": "cpb:TrademarksSnydersOfHanoverMember"}
+    async with AsyncSession(bind=db_session.bind) as committed:
+        assert_filed(entry, cik, honest)
+        await assert_stored(committed, cik, honest)
+        for change in (
+            {"reason": "filer_tags_no_impairment"}, {"level": "filer_only"}, {"axis": SEGMENT_AXIS}, snyders,
+        ):
+            with pytest.raises(AssertionError, match="differ on"):
+                await assert_stored(committed, cik, {**honest, **change})
+    for change, message in (
+        (snyders, "the filing charges it"),
+        ({"level": "filer_only"}, "the filing does charge brands"),
+        ({"member_as_filed": "cpb:TrademarksKettelMember"}, "the filing never names"),
+        ({"filed_concept": "us-gaap:ImpairmentOfNothing"}, "the filing reports no"),
+    ):
+        with pytest.raises(AssertionError, match=message):
+            assert_filed(entry, cik, {**honest, **change})
+
+
+def test_a_company_wide_impairment_is_not_a_brand_or_segment_one(tmp_path) -> None:
+    entry = _entry("ZTS")
+    honest = _figure(entry, "brands", "impairment", 2025)
+    assert_filed(entry, "0001555280", honest)
+    with pytest.raises(AssertionError, match="no other brand is charged"):
+        assert_filed(entry, "0001555280", {**honest, "level": "brand"})
+    # The same 5M charge moved to c-126, a United States segment context for FY2025.
+    text = (FIXTURES / "zts_instance.xml").read_text()
+    filed = '<us-gaap:ImpairmentOfIntangibleAssetsExcludingGoodwill contextRef="c-1" '
+    assert text.count(filed) == 1
+    path = tmp_path / "segment_charge.xml"
+    path.write_text(text.replace(filed, filed.replace('"c-1"', '"c-126"')))
+    entry["instances"][0]["fixture"] = str(path)
+    with pytest.raises(AssertionError, match="not a company-wide figure"):
+        assert_filed(entry, "0001555280", honest)
+
+
+@pytest.mark.parametrize("ticker, cik, member", [
+    ("CPB", "0000016732", "kettle"),
+    ("ZTS", "0001555280", "brands"),
+])
+def test_a_missing_figure_cannot_borrow_another_year(ticker, cik, member) -> None:
+    entry = _entry(ticker)
+    figure = _figure(entry, member, "impairment", 2025)
+    assert_filed(entry, cik, figure)
+    with pytest.raises(AssertionError, match="belongs to another year"):
+        assert_filed(entry, cik, {**figure, "fiscal_year": 2024})
+
+
+# A context qualified by something other than a member.
+UNREADABLE = ("</ns0:segment>", '<r:x xmlns:r="http://review.example/q">y</r:x></ns0:segment>')
+
+
+def test_an_absence_does_not_skip_a_context_it_cannot_read(tmp_path) -> None:
+    """For a value, skipping is safe: nothing is found. For an absence it hides the evidence."""
+    missing = _entry("ZTS")
+    figure = _figure(missing, "brands", "impairment", 2025)
+    absent = _entry("OTEX")
+    for entry, check in (
+        (missing, lambda: assert_filed(missing, "0001555280", figure)),
+        (absent, lambda: assert_filer_absence_filed(absent, "0001002638")),
+    ):
+        check()
+        text = (FIXTURES / entry["instances"][0]["fixture"]).read_text()
+        assert UNREADABLE[0] in text
+        path = tmp_path / f"{entry['ticker']}.xml"
+        path.write_text(text.replace(*UNREADABLE, 1))
+        entry["instances"][0]["fixture"] = str(path)
+        with pytest.raises(AssertionError, match="a context cannot be read"):
+            check()
+
+
+def test_a_filing_that_names_a_brand_or_another_segment_is_not_absent(tmp_path) -> None:
+    entry, cik = _entry("OTEX"), "0001002638"
+    assert_filer_absence_filed(entry, cik)
+    for change, message in (
+        ({"segment_members": []}, "the filing's segments are"),
+        ({"dimensioned_facts": 95}, "the filing has 96 dimensioned facts"),
+    ):
+        with pytest.raises(AssertionError, match=message):
+            assert_filer_absence_filed({**entry, "absent": {**entry["absent"], **change}}, cik)
+    text = (FIXTURES / "otex_instance.xml").read_text()
+    path = tmp_path / "brands.xml"
+    path.write_text(text.replace("us-gaap:FiniteLivedIntangibleAssetsByMajorClassAxis", BRAND_AXIS))
+    entry["instances"][0]["fixture"] = str(path)
+    with pytest.raises(AssertionError, match="the filing names brands"):
+        assert_filer_absence_filed(entry, cik)
+
+
+def test_a_company_facts_fixture_without_the_filing_is_rejected() -> None:
+    entry = _entry("CP")
+    assert_fixture_has_filings(entry)
+    entry["instances"][0]["accession"] = "0000016875-99-000001"
+    with pytest.raises(AssertionError, match="has no facts from"):
+        assert_fixture_has_filings(entry)
+
+
+def test_an_accession_outside_a_fact_is_not_a_filing(tmp_path) -> None:
+    entry = _entry("CP")
+    assert_fixture_has_filings(entry)
+    accession = entry["instances"][0]["accession"]
+    text = (FIXTURES / entry["fixture"]).read_text()
+    changed = text.replace(accession, "0000016875-99-000001")
+    assert accession not in changed
+    payload = json.loads(changed)
+    payload["decoy"] = accession
+    path = tmp_path / "decoy.json"
+    path.write_text(json.dumps(payload))
+    entry["fixture"] = str(path)
+    with pytest.raises(AssertionError, match="has no facts from"):
+        assert_fixture_has_filings(entry)
+
+
+@requires_db
+@pytest.mark.parametrize("ticker", ["OTEX", "SHOP", "CP"])
+async def test_an_absence_fails_when_nothing_was_stored(db_session, ticker) -> None:
+    entry = _entry(ticker)
+    cik = await run_entry(db_session, {**entry, "instances": []})
+    with pytest.raises(AssertionError, match="stored 0 of"):
+        await assert_filer_absence_stored(db_session, cik, entry)
+
+
+@requires_db
+@pytest.mark.parametrize("ticker, count", [("OTEX", 96), ("SHOP", 36), ("CP", 52)])
+async def test_an_absence_rejects_substituted_stored_facts(db_session, ticker, count) -> None:
+    entry = _entry(ticker)
+    cik = await run_entry(db_session, entry)
+    assert_filer_absence_filed(entry, cik)
+    await assert_filer_absence_stored(db_session, cik, entry)
+    rows = (await db_session.execute(select(RawFact).where(
+        RawFact.accession_number == entry["instances"][0]["accession"],
+        RawFact.source == "inline_xbrl",
+    ))).scalars().all()
+    rows = [row for row in rows if row.dimensions]
+    assert len(rows) == count
+    row = rows[0]
+    for field, wrong in {
+        "taxonomy": "review", "concept": "NotTheFiledConcept", "unit": "JPY",
+        "value": Decimal("-999999999999"), "period_start": date(1900, 1, 1),
+        "period_end": date(1900, 1, 1), "dimensions": {"review:Axis": "review:Member"},
+    }.items():
+        original = getattr(row, field)
+        assert original != wrong
+        setattr(row, field, wrong)
+        await db_session.flush()
+        try:
+            with pytest.raises(AssertionError, match="facts differ"):
+                await assert_filer_absence_stored(db_session, cik, entry)
+        finally:
+            setattr(row, field, original)
+            await db_session.flush()
+    await assert_filer_absence_stored(db_session, cik, entry)
+
+
+@requires_db
+async def test_an_absence_rejects_duplicate_stored_facts(db_session) -> None:
+    entry = _entry("OTEX")
+    cik = await run_entry(db_session, entry)
+    await assert_filer_absence_stored(db_session, cik, entry)
+    rows = (await db_session.execute(select(RawFact).where(
+        RawFact.accession_number == entry["instances"][0]["accession"],
+        RawFact.source == "inline_xbrl",
+    ))).scalars().all()
+    rows = [row for row in rows if row.dimensions]
+    assert len(rows) == 96
+    row = rows[0]
+    # A second row with identical semantic contents must not collapse in a set.
+    duplicate = {column.name: getattr(row, column.name) for column in RawFact.__table__.columns
+                 if column.name not in {"id", "fetched_at", "content_hash"}}
+    assert row.content_hash != "f" * 64
+    db_session.add(RawFact(**duplicate, content_hash="f" * 64))
+    await db_session.flush()
+    with pytest.raises(AssertionError, match="stored 97 of 96"):
+        await assert_filer_absence_stored(db_session, cik, entry)
+
+
+@requires_db
+@pytest.mark.parametrize("ticker", ["OTEX", "SHOP", "CP"])
+async def test_an_absent_filer_that_gains_a_row_is_rejected(db_session, ticker) -> None:
+    entry = _entry(ticker)
+    cik = await run_entry(db_session, entry)
+    await assert_filer_absence_stored(db_session, cik, entry)
+    wrong_kind = {**entry, "absent": {**entry["absent"], "segment_kind_reason": "not_reviewed"}}
+    with pytest.raises(AssertionError, match="segment kind is"):
+        await assert_filer_absence_stored(db_session, cik, wrong_kind)
+
+    # An insufficient_data row, and an older year and version: any row counts.
+    common = {"issuer_cik": cik, "fiscal_year": 2019, "mapping_version": "concepts_v1",
+              "status": "insufficient_data", "reason": "x"}
+    for row in (
+        BrandFigure(**common, brand_key="b", figure="carrying_value", formula_version="v",
+                    kind="named_brand", source_axis=BRAND_AXIS, caveats=[]),
+        SegmentPayload(**common, axis=SEGMENT_AXIS, member_key="s", canonical_concept="segment_revenue"),
+    ):
+        db_session.add(row)
+        await db_session.flush()
+        with pytest.raises(AssertionError, match=f"1 rows now in {row.__tablename__}"):
+            await assert_filer_absence_stored(db_session, cik, entry)
+        await db_session.delete(row)
+        await db_session.flush()
+
+
 def test_the_format_rejects_anything_misspelled_missing_or_empty() -> None:
     good = load_entries()
 
-    def broken(change):
+    def broken(change, ticker="CPB"):
         entries = copy.deepcopy(good)
-        change(entries[0])
+        (entry,) = [e for e in entries if e["ticker"] == ticker]
+        change(entry)
         return entries
+
+    def kettle(entry):
+        return _figure(entry, "kettle", "impairment", 2025)
 
     cases = {
         "no dimensioned golden entries": [],
@@ -457,6 +898,15 @@ def test_the_format_rejects_anything_misspelled_missing_or_empty() -> None:
         "unknown store": broken(lambda e: e["figures"][0].update(store="canonical_facts")),
         "is not an instance": broken(lambda e: e["figures"][0].update(accession="x")),
         "figure listed twice": broken(lambda e: e["figures"].append(e["figures"][0])),
+        "figure keys: .'value'": broken(lambda e: kettle(e).update(value=0)),
+        "only a brand impairment": broken(lambda e: kettle(e).update(figure="carrying_value")),
+        "unknown level": broken(lambda e: kettle(e).update(level="none")),
+        "context leaves out": broken(lambda e: e["figures"][0].update(context={}), "QSR"),
+        "entry keys: .'figures'": broken(lambda e: e.update(figures=[]), "OTEX"),
+        "absent keys": broken(lambda e: e["absent"].pop("segment_members"), "OTEX"),
+        "absence proved by no facts": broken(lambda e: e["absent"].update(dimensioned_facts=0), "OTEX"),
+        "an absence reads one instance": broken(
+            lambda e: e["instances"].append({**e["instances"][0], "accession": "x"}), "OTEX"),
     }
     for message, entries in cases.items():
         with pytest.raises(AssertionError, match=message):

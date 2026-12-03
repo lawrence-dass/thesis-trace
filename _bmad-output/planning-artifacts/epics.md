@@ -1674,6 +1674,23 @@ so far (Story 6.7, and the OTEX `no_profile` entry before it)
 `insufficient_data` entries with the *verified reason* recorded, so a future change that makes one
 resolve fails loudly rather than passing unnoticed
 
+### Story 13.6c: QSR's impairment reason matches what it files
+
+Added 2026-12-03 (decision D-w, issue #197). Must merge before Story 13.7b shows the reason.
+
+As Lawrence (developer),
+I want QSR's stored impairment level and reason to match its filings,
+So that the page never states something the filing contradicts.
+
+**Acceptance Criteria:**
+
+**Given** QSR files `us-gaap:GoodwillAndIntangibleAssetImpairment` company-wide, value 0, for every
+year 2013-2025, while `brand_impairment_v1` says it files no impairment concept
+**When** the declaration is corrected in a new spec version
+**Then** QSR's rows carry a level and reason its filings support, the reason does not name a tag QSR
+does not use, and no brand is given a zero (decision D-e)
+**And** QSR's impairment golden entry is added, and no other filer's figure, level or reason changes
+
 ### Story 13.7a: Provenance carries the member
 
 As Lawrence (developer),

@@ -5888,6 +5888,39 @@ golden_harness_cannot_reach_dimensioned_member_facts:
     live backlink was observed. Full raw provenance auditing is outside 13.6a's
     criteria and was reported, not implemented; the broader earlier wording has
     been narrowed. This is a coverage limit, not evidence of a wrong current figure.
+  closed_by_13_6b_2026_12_03: >
+    Story 13.6b closed the two items 13.6a left open. The per-era aliases: CPB's FY2023 10-K
+    (0000016732-23-000109) is a second instance, and unmapping either first-era member
+    (TrademarkssKettleMember, the With10OrLess disclosure) now fails the suite. Missing
+    figures: an entry can pin an insufficient_data impairment with its reason and level, and a
+    filer that resolves nothing (OTEX, SHOP, CP). Every absence first proves the filing names
+    the brand and reports the concept, or that all its dimensioned facts were stored.
+    Adding a second CPB instance changed none of 13.6a's figures.
+  qsr_citation_names_the_class_not_the_brand: >
+    Read on dev 2026-12-03: for QSR, the source fact's member_as_filed is
+    us-gaap:TradeNamesMember while brand_figures.source_axis is the segment axis. The two
+    columns describe different dimensions of one fact; the brand member
+    (qsr:TimHortonsMember) is only in `dimensions`. No figure is wrong. Story 13.7a
+    (provenance carries the member) must read `dimensions`, or QSR's citation will not name
+    the brand.
+
+inline_parser_ignores_unknown_context_content:
+  status: open
+  found: 2026-12-03
+  source: Codex's review of Story 13.6a (F1), then read in the production parser
+  where: backend/ingestion/inline_xbrl.py (parse_contexts)
+  what: >
+    parse_contexts reads only explicitMember and typedMember from a context's segment and
+    scenario, and ignores anything else there. XBRL 2.1 permits other XML, so a context
+    qualified that way would be stored as if it were unqualified: a subset could read as
+    the member's total. 13.6a's test reader made the same assumption and now rejects such
+    a context; the production parser does not. No such filing has been observed and no
+    wrong figure is known.
+  not_verified: >
+    Whether SEC filing rules forbid this content, which would make it unreachable. Not
+    looked up.
+  why_deferred: >
+    Not a wrong figure, and v1.0's scope is frozen. Backlog.
 
 
 story_13_4c_brand_carrying_value_materialized:
@@ -6855,6 +6888,41 @@ deploy_order_not_enforced:
     score_results), so a schema-behind deploy fails its health check instead of looking
     live; (b) a Piotroski/Sloan layout when signal_kind is missing (an API older than the
     page): keep the Met / Not met table rather than the all-dash formula table.
+
+instance_fixture_trim_loses_qname_bindings_and_nil_facts:
+  status: open
+  found: 2026-12-03
+  source: Story 13.6b independent code review, saved/synthetic XML only
+  where: scripts/trim_instance_fixture.py:35-41,85
+  what: >
+    Two pure trim() probes fail. ElementTree drops namespace declarations used only
+    in QName text/attribute values: a retained iso4217:USD measure loses its
+    xmlns:iso4217 binding, as does a us-gaap dimension when no retained element uses
+    that namespace. Both new saved fixtures also lack xmlns:iso4217. Separately,
+    filtering facts by nonempty text drops a numeric xsi:nil fact and its context
+    even on one of the four retained acquisition axes. Thus "nothing on those four
+    axes is dropped" is too broad; the code does not preserve the XML evidence as
+    written. No current golden amount or missed member was demonstrated to depend
+    on the lost evidence.
+  reproduction: >
+    Imported the helper without calling main (no network). Gave trim() an XBRL
+    document with one explicit brand-class member, one iso4217:USD unit and one
+    custom numeric fact. Parsing start-ns events on the result found no iso4217 or
+    us-gaap binding. Replaced that fact with the same fact carrying xsi:nil="true"
+    and no text: the result held zero such facts instead of one. Temporary review
+    tests test_trim_keeps_qname_namespaces and
+    test_trim_keeps_nil_evidence_on_a_relevant_axis both failed assertions under
+    make test-one T=tests/test_review_136b_probes.py (exit 2); the scratch probes
+    were removed after recording this evidence.
+  why_deferred: >
+    The current story pins chosen figures and absences in the saved fixtures; a
+    general-purpose trimmer change has no demonstrated effect on those outcomes.
+    docs/CODE_REVIEW.md freezes work outside the criteria unless a figure, page or
+    security issue is wrong. Do not guess missing bindings in the old fixtures or
+    regenerate them without the separately required filing-fetch authorization.
+  next: >
+    Preserve in-scope QName bindings and nil/context evidence in trim(), with pure
+    offline regression tests, before reusing it to authenticate another absence.
 
 piotroski_signals_under_cite_their_inputs:
   status: open

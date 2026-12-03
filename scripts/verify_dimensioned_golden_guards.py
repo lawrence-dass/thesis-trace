@@ -1,4 +1,4 @@
-"""Prove Story 13.6a's dimensioned golden tests fail when the code or the data is wrong.
+"""Prove the dimensioned golden tests (Stories 13.6a, 13.6b) fail when the code or the data is wrong.
 
 Run with ``make py F=scripts/verify_dimensioned_golden_guards.py``.
 
@@ -27,6 +27,12 @@ TESTS = ["tests/test_golden_dimensioned.py"]
 MATCH = "test_dimensioned_figures_match_golden"
 BITES = "test_a_corrupted_dimensioned_figure_is_rejected"
 FORMAT = "test_the_format_rejects_anything_misspelled_missing_or_empty"
+CONTEXT = "test_a_wrong_context_is_rejected"
+MISSING = "test_a_wrong_missing_figure_is_rejected"
+COMPANY_WIDE = "test_a_company_wide_impairment_is_not_a_brand_or_segment_one"
+UNREADABLE = "test_an_absence_does_not_skip_a_context_it_cannot_read"
+NAMED = "test_a_filing_that_names_a_brand_or_another_segment_is_not_absent"
+GAINED = "test_an_absent_filer_that_gains_a_row_is_rejected"
 BRANDS, SEGMENTS, RUN = "brands/store.py", "segments/store.py", "pipeline/run.py"
 GOLDEN, HARNESS = "tests/golden/phase1_golden.yaml", "tests/test_golden_dimensioned.py"
 # The newest US-GAAP spec, found rather than named: the next mapping story adds another.
@@ -70,8 +76,8 @@ CASES = {
         HARNESS, '    assert found == {(_amount(figure["value"]), figure["unit"])}, (',
         "    assert True, (", BITES),
     "unrecognized_context_content_ignored": (
-        HARNESS, "        if any(_has_other_context_content(c) for c in containers):",
-        "        if False:", "test_independent_reader_rejects_context_qualifiers"),
+        HARNESS, '            "readable": not any(_has_other_context_content(c) for c in containers),',
+        '            "readable": True,', "test_independent_reader_rejects_context_qualifiers"),
     "golden_decimals_loaded_as_float": (
         HARNESS, "yaml.load(GOLDEN_FILE.read_text(), Loader=_GoldenLoader)",
         "yaml.safe_load(GOLDEN_FILE.read_text())", "test_golden_decimal_lexemes_are_preserved"),
@@ -90,7 +96,88 @@ CASES = {
         HARNESS, '    assert entries, "no dimensioned golden entries"', "    entries = entries or []", FORMAT),
     "empty_figures_accepted": (HARNESS, "        assert entry[\"figures\"], f", "        assert True, f", FORMAT),
     "unread_figure_key_accepted": (
-        HARNESS, "            assert set(figure) == FIGURE_KEYS, f", "            assert True, f", FORMAT),
+        HARNESS, "                assert set(figure) == keys, f", "                assert True, f", FORMAT),
+    # --- Story 13.6b: the golden data ---
+    "golden_reason": (
+        GOLDEN, "reason: no_impairment_disclosed_for_brand\n", "reason: filer_tags_no_impairment\n", MATCH),
+    "golden_two_dimension_value": (GOLDEN, "value: 6224000000\n", "value: 6224000001\n", MATCH),
+    "golden_fact_count": (GOLDEN, "dimensioned_facts: 36\n", "dimensioned_facts: 35\n", MATCH),
+    # The production path behind each new shape.
+    "kettle_typo_era_unmapped": (
+        MAPPING, "        - cpb:TrademarkssKettleMember\n", "        - cpb:SomeOtherMember\n", MATCH),
+    "disclosure_first_era_unmapped": (
+        MAPPING, "        - cpb:TradeNamesCarryingValueWith10OrLessExcessFairValueCoverageMember\n",
+        "        - cpb:SomeOtherMember\n", MATCH),
+    "impairment_stage_skipped": (
+        RUN, "brand_impairments = await materialize_brand_impairments(session, parsed.cik)",
+        "brand_impairments = {}", MATCH),
+    "disclosure_stage_runs_the_wrong_spec": (
+        RUN, "session, parsed.cik, formula_version=DISCLOSURE_FORMULA_VERSION", "session, parsed.cik", MATCH),
+    "segment_kind_stage_skipped": (
+        RUN, "segment_kind = await materialize_segment_kind(session, parsed.cik)",
+        "segment_kind = {}", MATCH),
+    "impairment_reason_swapped": (
+        "brands/impairment.py", '    "filer_only": "impairment_reported_only_at_filer_level",\n    "none": "filer_tags_no_impairment",',
+        '    "none": "impairment_reported_only_at_filer_level",\n    "filer_only": "filer_tags_no_impairment",', MATCH),
+    # The harness: a context is compared whole.
+    "context_ignored_in_the_store": (
+        HARNESS, '"source dimensions": _context(figure),', '"source dimensions": source.dimensions,', CONTEXT),
+    "context_ignored_in_the_filing": (
+        HARNESS, "== (figure[\"filed_concept\"], members, figure", "== (figure[\"filed_concept\"], f.members, figure",
+        CONTEXT),
+    # The harness: a missing figure.
+    "reason_comparison_off": (HARNESS, "        assert got == want, f", "        assert True, f", MISSING),
+    "charged_brand_accepted": (HARNESS, "    assert not charged, f", "    assert True, f", MISSING),
+    "unnamed_brand_accepted": (
+        HARNESS, "    assert any(brand in f.members for f in now), f", "    assert True, f", MISSING),
+    "unreported_concept_accepted": (HARNESS, "    assert reported, f", "    assert True, f", MISSING),
+    "charged_brands_accepted_as_filer_only": (
+        HARNESS, "        assert not per_brand, f", "        assert True, f", MISSING),
+    "brand_level_unproved": (
+        HARNESS, "        assert set(per_brand) & set(reported), f", "        assert True, f", COMPANY_WIDE),
+    "segment_charge_accepted_as_company_wide": (
+        HARNESS, "        assert all(not f.members for f in reported), f", "        assert True, f", COMPANY_WIDE),
+    "unreadable_context_skipped_for_a_figure": (
+        HARNESS, '    assert all(f.readable and f.cik == cik for f in facts), f"{label}',
+        '    assert True, f"{label}', UNREADABLE),
+    "unreadable_context_skipped_for_a_filer": (
+        HARNESS, '    assert all(f.readable and f.cik == cik for f in facts), f"{entry',
+        '    assert True, f"{entry', UNREADABLE),
+    # The harness: a filer that resolves nothing.
+    "filing_count_off": (HARNESS, '    assert count == absent["dimensioned_facts"], (', "    assert True, (", NAMED),
+    "filed_brand_accepted": (HARNESS, "    assert not on[BRAND_AXIS], f", "    assert True, f", NAMED),
+    "filed_segment_accepted": (
+        HARNESS, '    assert on[SEGMENT_AXIS] == set(absent["segment_members"]), (', "    assert True, (", NAMED),
+    "stored_count_off": (
+        HARNESS, '    assert stored == absent["dimensioned_facts"], (', "    assert True, (",
+        "test_an_absence_rejects_duplicate_stored_facts"),
+    "stored_identity_off": (
+        HARNESS, "    assert found == expected, (", "    assert True, (",
+        "test_an_absence_rejects_substituted_stored_facts"),
+    "gained_row_accepted": (HARNESS, "        assert not rows, f", "        assert True, f", GAINED),
+    "only_brand_rows_checked": (
+        HARNESS, "    for table in (BrandFigure, SegmentPayload):", "    for table in (BrandFigure,):", GAINED),
+    "only_segment_rows_checked": (
+        HARNESS, "    for table in (BrandFigure, SegmentPayload):", "    for table in (SegmentPayload,):", GAINED),
+    "segment_kind_ignored": (
+        HARNESS, '    assert got == [("insufficient_data", None, absent["segment_kind_reason"])], (',
+        "    assert True, (", GAINED),
+    "filing_missing_from_company_facts": (
+        HARNESS, '        assert instance["accession"] in accessions, (', "        assert True, (",
+        "test_a_company_facts_fixture_without_the_filing_is_rejected"),
+    "accession_in_metadata_accepted": (
+        HARNESS, '        assert instance["accession"] in accessions, (',
+        '        assert f\'"{instance["accession"]}"\' in json.dumps(payload), (',
+        "test_an_accession_outside_a_fact_is_not_a_filing"),
+    "missing_figure_year_ignored": (
+        HARNESS, '    assert date.fromisoformat(figure["period_end"]).year == figure["fiscal_year"], (',
+        "    assert True, (", "test_a_missing_figure_cannot_borrow_another_year"),
+    "zero_facts_accepted": (HARNESS, '            assert absent["dimensioned_facts"] > 0, f', "            assert True, f", FORMAT),
+    "qsr_level_none_accepted": (
+        HARNESS, '                assert figure["level"] in ("brand", "filer_only"), f', "                assert True, f", FORMAT),
+    "filer_entry_dropped": (GOLDEN, "  - ticker: SHOP\n    fixture: shop_real_company_facts.json\n    instances:",
+        "  - ticker: SHOPX\n    fixture: shop_real_company_facts.json\n    instances:",
+        "test_every_us_gaap_filer_in_the_epic_is_pinned"),
 }
 
 
