@@ -33,13 +33,13 @@ CASES = {
     "level_not_stored": (
         "materialize", [('"level": level,', '"level": None,')],
         [CPB_TEST, "test_zts_rows_are_filer_only_and_carry_no_figure",
-         "test_qsr_rows_say_the_filer_tags_no_impairment",
+         "test_qsr_rows_are_filer_only_and_carry_no_figure",
          "test_run_issuer_commits_impairment_rows_after_carrying_value"],
     ),
     "absence_reason_ignores_level": (
         "materialize", [("reason = NO_CHARGE_REASON[level]", 'reason = NO_CHARGE_REASON["brand"]')],
         ["test_zts_rows_are_filer_only_and_carry_no_figure",
-         "test_qsr_rows_say_the_filer_tags_no_impairment"],
+         "test_qsr_rows_are_filer_only_and_carry_no_figure"],
     ),
     "undeclared_filer_gets_a_guessed_level": (
         "materialize", [("level = spec.levels.get(issuer_cik)",
@@ -49,7 +49,7 @@ CASES = {
     "row_set_not_from_carrying_value": (
         "materialize", [("BrandFigure.figure == carrying.figure,", 'BrandFigure.figure == "none",')],
         [CPB_TEST, "test_zts_rows_are_filer_only_and_carry_no_figure",
-         "test_qsr_rows_say_the_filer_tags_no_impairment"],
+         "test_qsr_rows_are_filer_only_and_carry_no_figure"],
     ),
     "charge_without_carrying_row_dropped": (
         "materialize", [("        if figure is None:  # a charge on a brand-year with no carrying value (D-g)\n",

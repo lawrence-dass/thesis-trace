@@ -67,11 +67,22 @@ def test_the_spec_declares_each_filers_level() -> None:
     spec = load_impairment_spec()
     assert spec.common.inputs == (IMPAIRMENT,)
     assert spec.row_set_from == "brand_carrying_value_v1"
-    assert spec.levels == {CPB: "brand", ZTS: "filer_only", QSR: "none"}
+    assert spec.common.formula.formula_version == "brand_impairment_v2"
+    assert spec.levels == {CPB: "brand", ZTS: "filer_only", QSR: "filer_only"}
+
+
+def test_v1_is_frozen_and_still_says_what_it_said() -> None:
+    """Story 13.6c: databases stamped v1, so it is superseded by v2, never edited.
+
+    Its QSR level was wrong (QSR files GoodwillAndIntangibleAssetImpairment); the
+    correction lives in v2 only.
+    """
+    v1 = load_impairment_spec("brand_impairment_v1")
+    assert v1.levels == {CPB: "brand", ZTS: "filer_only", QSR: "none"}
 
 
 def _variant(mutate):
-    formula = load_spec("brand_impairment_v1")
+    formula = load_spec(impairment.FORMULA_VERSION)
     raw = copy.deepcopy(formula.raw)
     mutate(raw)
     return formula.__class__(**{**formula.__dict__, "raw": raw})
@@ -99,6 +110,7 @@ def _variant(mutate):
         # Codex round, F2: the impairment spec is "loadable" too, so pointing the row
         # set at itself made last night's output tonight's input — a stale row could
         # never be removed.
+        (lambda raw: raw.update(row_set_from=impairment.FORMULA_VERSION), "carrying-value"),
         (lambda raw: raw.update(row_set_from="brand_impairment_v1"), "carrying-value"),
         # Codex round on 13.4e, F2 (+ the deferred caveat finding): the shared parser
         # accepts `allowed_kinds` and caveats, and the impairment stage applies neither.
@@ -165,7 +177,8 @@ async def test_zts_rows_are_filer_only_and_carry_no_figure(db_session) -> None:
 
 
 @requires_db
-async def test_qsr_rows_say_the_filer_tags_no_impairment(db_session) -> None:
+async def test_qsr_rows_are_filer_only_and_carry_no_figure(db_session) -> None:
+    """QSR reports impairment company-wide only (Story 13.6c, D-x); no brand gets a zero."""
     await _issuer(db_session, QSR, "QSR")
     accn = "0001618756-22-000018"
     await _filing(db_session, QSR, accn, 2021)
@@ -178,9 +191,9 @@ async def test_qsr_rows_say_the_filer_tags_no_impairment(db_session) -> None:
     assert counts["written"] == 2, counts
     rows = await _impairments(db_session)
     assert len(rows) == 2
-    assert {(r.brand_key, r.level, r.reason) for r in rows} == {
-        ("burger_king", "none", "filer_tags_no_impairment"),
-        ("firehouse_subs", "none", "filer_tags_no_impairment"),
+    assert {(r.brand_key, r.level, r.status, r.value, r.reason) for r in rows} == {
+        ("burger_king", "filer_only", "insufficient_data", None, "impairment_reported_only_at_filer_level"),
+        ("firehouse_subs", "filer_only", "insufficient_data", None, "impairment_reported_only_at_filer_level"),
     }
 
 

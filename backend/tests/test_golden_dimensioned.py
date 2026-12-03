@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -81,8 +82,11 @@ def validate(entries) -> list[dict]:
         assert entry["figures"], f"{entry['ticker']}: no figures"
         seen = set()
         for figure in entry["figures"]:
+            # Either shape may give its fact's whole context (13.6b D-v; for a missing
+            # figure, 13.6c: QSR's brand is a segment member, not its class member).
             if "reason" in figure:
-                assert set(figure) == NO_VALUE_KEYS, f"figure keys: {sorted(set(figure) ^ NO_VALUE_KEYS)}"
+                keys = NO_VALUE_KEYS | ({"context"} & set(figure))
+                assert set(figure) == keys, f"figure keys: {sorted(set(figure) ^ keys)}"
                 assert (figure["store"], figure["figure"]) == ("brand_figures", "impairment"), (
                     "only a brand impairment can be pinned as missing"
                 )
@@ -90,10 +94,10 @@ def validate(entries) -> list[dict]:
             else:
                 keys = FIGURE_KEYS | ({"context"} & set(figure))
                 assert set(figure) == keys, f"figure keys: {sorted(set(figure) ^ keys)}"
-                context = _context(figure)
-                assert figure["axis"] in context and figure["member_as_filed"] in context.values(), (
-                    f"context leaves out the figure's own axis or member: {context}"
-                )
+            context = _context(figure)
+            assert figure["axis"] in context and figure["member_as_filed"] in context.values(), (
+                f"context leaves out the figure's own axis or member: {context}"
+            )
             assert figure["store"] in STORES, f"unknown store {figure['store']!r}"
             assert figure["accession"] in accessions, f"{figure['accession']} is not an instance"
             key = tuple(figure[k] for k in ("store", "member_key", "figure", "fiscal_year"))
@@ -239,9 +243,14 @@ def assert_no_charge_filed(path: Path, cik: str, figure: dict) -> None:
     )
     facts = read_filing(path)
     assert all(f.readable and f.cik == cik for f in facts), f"{label}: a context cannot be read"
-    brand = (figure["axis"], figure["member_as_filed"])
+    # The brand is the member on the figure's own axis. That is `member_as_filed`, except
+    # where the entry gives a context: QSR's brand is its segment member (13.6c).
+    context = _context(figure)
+    brand = (figure["axis"], context[figure["axis"]])
     now = [f for f in facts if f.end == figure["period_end"]]
-    assert any(brand in f.members for f in now), f"{label}: the filing never names {brand[1]}"
+    assert any(set(context.items()) <= set(f.members) for f in now), (
+        f"{label}: the filing never names {context}"
+    )
     reported = [f for f in now if f.concept == figure["filed_concept"]]
     assert reported, f"{label}: the filing reports no {figure['filed_concept']}"
 
@@ -249,7 +258,8 @@ def assert_no_charge_filed(path: Path, cik: str, figure: dict) -> None:
     impairments = [f for f in facts if "impair" in f.concept.lower()]
     charged = [f for f in impairments if f.end == figure["period_end"] and brand in f.members]
     assert not charged, f"{label}: the filing charges it {charged}"
-    per_brand = [f for f in impairments if figure["axis"] in dict(f.members)]
+    # On ANY axis of the brand's context: a charge by segment or by class is per brand.
+    per_brand = [f for f in impairments if set(context) & set(dict(f.members))]
     if figure["level"] == "brand":
         assert set(per_brand) & set(reported), f"{label}: no other brand is charged"
     else:
@@ -710,9 +720,45 @@ def test_a_company_wide_impairment_is_not_a_brand_or_segment_one(tmp_path) -> No
         assert_filed(entry, "0001555280", honest)
 
 
+def test_qsrs_missing_impairment_reads_the_brand_from_its_context(tmp_path) -> None:
+    """Story 13.6c: QSR's brand is its segment member, beside the trade-names class.
+
+    Without the context, the harness would look for (segment axis, TradeNamesMember),
+    which no filed fact carries. A charge on the brand or on either axis must still fail.
+    """
+    cik = "0001618756"
+    entry = _entry("QSR")
+    honest = _figure(entry, "tim_hortons", "impairment", 2025)
+    assert_filed(entry, cik, honest)
+    without_context = {k: v for k, v in honest.items() if k != "context"}
+    with pytest.raises(AssertionError, match="the filing never names"):
+        assert_filed(entry, cik, without_context)
+
+    text = (FIXTURES / "qsr_instance.xml").read_text()
+    filed = '<us-gaap:GoodwillAndIntangibleAssetImpairment contextRef="c-1" '
+    assert text.count(filed) == 1
+    moved = text.replace(filed, filed.replace('"c-1"', '"c-58"'))  # Tim Hortons, 2025-12-31
+    block = re.search(r'<ns0:context id="c-58">.*?</ns0:context>', moved, re.S).group(0)
+    assert SEGMENT_AXIS in block and BRAND_AXIS not in block
+    class_only = block.replace(
+        f'dimension="{SEGMENT_AXIS}">qsr:TimHortonsMember', f'dimension="{BRAND_AXIS}">us-gaap:TradeNamesMember'
+    )
+    for name, variant, message in (
+        ("brand_charge.xml", moved, "the filing charges it"),
+        # Not on the brand's own axis, but on its class axis: still a per-brand charge.
+        ("class_charge.xml", moved.replace(block, class_only), "the filing does charge brands"),
+    ):
+        path = tmp_path / name
+        path.write_text(variant)
+        entry["instances"][0]["fixture"] = str(path)
+        with pytest.raises(AssertionError, match=message):
+            assert_filed(entry, cik, honest)
+
+
 @pytest.mark.parametrize("ticker, cik, member", [
     ("CPB", "0000016732", "kettle"),
     ("ZTS", "0001555280", "brands"),
+    ("QSR", "0001618756", "tim_hortons"),
 ])
 def test_a_missing_figure_cannot_borrow_another_year(ticker, cik, member) -> None:
     entry = _entry(ticker)

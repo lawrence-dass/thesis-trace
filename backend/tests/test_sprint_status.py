@@ -131,6 +131,7 @@ CURATED_SECTIONS = (
     "story_13_4c_brand_carrying_value_materialized",
     "story_13_4d_impairment_level_materialized",
     "story_13_4e_ten_percent_disclosure_materialized",
+    "story_13_6c_qsr_impairment_is_filer_level",
     "story_13_5a_cpb_segment_concepts_mapped",
     "story_13_5b_segment_payloads_materialized",
     "story_13_5c_segment_kinds_recorded",

@@ -967,8 +967,11 @@ dimensioned:
 
   # QSR's brands are segments. Its fact names the brand on the segment axis and "trade
   # names" on the class axis, so `context` gives both; the stored `member_as_filed` is
-  # the class member. No impairment entry: QSR's stored reason is wrong and Story 13.6c
-  # fixes it (D-w). Contexts c-359 and c-360.
+  # the class member. Contexts c-359 and c-360.
+  # Impairment (Story 13.6c, D-x): QSR files GoodwillAndIntangibleAssetImpairment only
+  # company-wide, 0 in FY2025 (context c-1, fact f-544) and FY2024 (c-8, f-546), with no
+  # member and no impairment fact on the segment or class axis. So `filer_only`, never
+  # a brand zero. The brand is the segment member, so these entries give the context too.
   - ticker: QSR
     fixture: qsr_company_facts.json
     instances:
@@ -1002,6 +1005,34 @@ dimensioned:
           us-gaap:StatementBusinessSegmentsAxis: qsr:TimHortonsMember
           us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis: us-gaap:TradeNamesMember
         filed_concept: us-gaap:IndefiniteLivedIntangibleAssetsExcludingGoodwill
+      - store: brand_figures
+        member_key: tim_hortons
+        figure: impairment
+        fiscal_year: 2025
+        period_end: "2025-12-31"
+        reason: impairment_reported_only_at_filer_level
+        level: filer_only
+        accession: "0001618756-26-000017"
+        axis: us-gaap:StatementBusinessSegmentsAxis
+        member_as_filed: us-gaap:TradeNamesMember
+        context:
+          us-gaap:StatementBusinessSegmentsAxis: qsr:TimHortonsMember
+          us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis: us-gaap:TradeNamesMember
+        filed_concept: us-gaap:GoodwillAndIntangibleAssetImpairment
+      - store: brand_figures
+        member_key: tim_hortons
+        figure: impairment
+        fiscal_year: 2024
+        period_end: "2024-12-31"
+        reason: impairment_reported_only_at_filer_level
+        level: filer_only
+        accession: "0001618756-26-000017"
+        axis: us-gaap:StatementBusinessSegmentsAxis
+        member_as_filed: us-gaap:TradeNamesMember
+        context:
+          us-gaap:StatementBusinessSegmentsAxis: qsr:TimHortonsMember
+          us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis: us-gaap:TradeNamesMember
+        filed_concept: us-gaap:GoodwillAndIntangibleAssetImpairment
 
   # ZTS reports one "Brands" total. Its impairment is company-wide only: 5M in FY2025
   # (context c-1, no member), never against Brands. Contexts c-367 and c-368.

@@ -1,7 +1,7 @@
 """Materialize brand impairment at the level the filing supports (Story 13.4d, AD-1).
 
-CPB charges write-downs to named brands; ZTS reports them only company-wide, under
-a concept that covers every intangible; QSR reports none. A row per brand-year
+CPB charges write-downs to named brands; ZTS and QSR report them only company-wide,
+under concepts that cover every intangible (QSR's also goodwill). A row per brand-year
 records which of those is true (`level`) beside the figure, so no consumer ever
 has to infer it — and a company-level charge is never attributed to a brand.
 
@@ -39,7 +39,7 @@ from brands.store import (
 from canonicalization.mappings import DIMENSIONED_RULES, MAPPING_VERSION, resolve_brand_identity
 from formulas.engine import load_spec, round_ratio, to_decimal
 
-FORMULA_VERSION = "brand_impairment_v1"
+FORMULA_VERSION = "brand_impairment_v2"
 LEVELS = ("brand", "filer_only", "none")
 IMPAIRMENT_CONCEPT = "brand_intangible_impairment"
 CARRYING_MODEL = "brand_carrying_value"

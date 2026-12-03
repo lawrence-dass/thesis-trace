@@ -4,7 +4,7 @@ baseline_commit: 8d6c366
 
 # Story 13.6c: QSR's impairment reason matches what it files
 
-Status: ready-for-dev
+Status: review
 
 GitHub issue: #197 (milestone M1: Data ready, due 2026-12-18). The PR body says `Closes #197`.
 Must merge before Story 13.7b, the first thing to show the reason.
@@ -26,7 +26,7 @@ golden entry. No mapping change, no migration, no API or page change. Nothing re
 reason `filer_tags_no_impairment`, because QSR "tags no impairment concept in any of four
 filings". QSR actually files `us-gaap:GoodwillAndIntangibleAssetImpairment` company-wide, with no
 member and a value of 0, every year from 2013 to 2025. Sources: dev `raw_facts`, plus
-`qsr_instance.xml` contexts c-1, c-21 and c-8 (facts f-544 to f-546) for FY2025, 2024 and 2023.
+`qsr_instance.xml` contexts c-1, c-8 and c-21 (facts f-544, f-546 and f-545) for FY2025, 2024 and 2023.
 No stored *value* is wrong, because every QSR impairment row is `insufficient_data`. Only the
 level and reason are wrong. Found in 13.6b and logged as decision D-w.
 
@@ -78,52 +78,52 @@ level and reason are wrong. Found in 13.6b and logged as decision D-w.
 ## Tasks / Subtasks
 
 - [x] **0. D-x and D-y confirmed** by Lawrence and recorded above with the date.
-- [ ] **1. Spec v2** (AC 1, 2): copy v1 to `brand_impairment_v2.yaml`, set `formula_version`,
+- [x] **1. Spec v2** (AC 1, 2): copy v1 to `brand_impairment_v2.yaml`, set `formula_version`,
       give QSR `level: filer_only` with a live-verified `note` (tag, years, value 0, no member)
       and a plain `rationale`, and make `impairment_reported_only_at_filer_level`'s text
       tag-neutral. Keep `filer_tags_no_impairment` declared: the loader requires the reasons to
       match `NO_CHARGE_REASON` exactly, and `none` stays a legal level for a future filer.
       Bump `FORMULA_VERSION`. Update the module docstring's "QSR reports none".
-- [ ] **2. Unit tests** (AC 2, 5): `test_brand_impairments.py`. Rename and repoint
+- [x] **2. Unit tests** (AC 2, 5): `test_brand_impairments.py`. Rename and repoint
       `test_qsr_rows_say_the_filer_tags_no_impairment` to assert `filer_only` and
       `impairment_reported_only_at_filer_level`. Spec-parsing tests load v2. Add one test that
       v1 still loads and still says QSR `none` (frozen, not edited). Update the test names in
       `scripts/verify_brand_impairment_guards.py`.
-- [ ] **3. Harness** (AC 4): let a no-value figure carry an optional `context`, as figures with
+- [x] **3. Harness** (AC 4): let a no-value figure carry an optional `context`, as figures with
       a value already can. `assert_no_charge_filed` then finds the brand by the whole context,
       not by `(axis, member_as_filed)`. For QSR that pair (segment axis, `TradeNamesMember`)
       is in no filed context. Without `context`, entries behave exactly as today.
-- [ ] **4. Golden entry** (AC 4): QSR `impairment`, Tim Hortons FY2025 (c-1 period end
+- [x] **4. Golden entry** (AC 4): QSR `impairment`, Tim Hortons FY2025 (c-1 period end
       2025-12-31) and FY2024, `level: filer_only`, `reason: impairment_reported_only_at_filer_level`,
       `filed_concept: us-gaap:GoodwillAndIntangibleAssetImpairment`. Replace the "No impairment
       entry … (D-w)" comment with the hand-read source.
-- [ ] **5. Corruption checks** (AC 5): the four mutations above, each shown to fail before
+- [x] **5. Corruption checks** (AC 5): the four mutations above, each shown to fail before
       restoring. Fix the existing mutation at `verify_dimensioned_golden_guards.py:102`/`:120`
       if it still names v1-only behaviour.
-- [ ] **6. Live-data DoD:**
-  - [ ] 6.1 Check `engineering-findings.yaml` first. `story_13_3_brand_member_live_verification`
+- [x] **6. Live-data DoD:**
+  - [x] 6.1 Check `engineering-findings.yaml` first. `story_13_3_brand_member_live_verification`
         holds the original (wrong) "no impairment concept" claim; 13.6b's D-w holds the
         correction. Re-read both before fetching.
-  - [ ] 6.2 Verify per-year coverage live: `data.sec.gov` company-facts for **QSR, CIK
+  - [x] 6.2 Verify per-year coverage live: `data.sec.gov` company-facts for **QSR, CIK
         0001618756** only, re-bucketed on `end`, not `fy`. Confirm
         `GoodwillAndIntangibleAssetImpairment` is present and 0 for every FY2013-2025, and look
         for any other impairment concept carrying a nonzero value. Stop at QSR. No other
         ticker is fetched.
-  - [ ] 6.3 Grep the spec `note`s before treating anything as a defect (the CPB and ZTS notes
+  - [x] 6.3 Grep the spec `note`s before treating anything as a defect (the CPB and ZTS notes
         are live-verified decisions).
-  - [ ] 6.4 The fixture proof in AC 4 is the "fixture can exercise it" check.
-  - [ ] 6.5 Render: **not applicable.** No API or page reads `brand_figures` (13.7a/13.7b).
+  - [x] 6.4 The fixture proof in AC 4 is the "fixture can exercise it" check.
+  - [x] 6.5 Render: **not applicable.** No API or page reads `brand_figures` (13.7a/13.7b).
         Record that in the finding instead of rendering.
-  - [ ] 6.6 Run `make brands` on dev, then compare v1 and v2 rows (AC 3) with a script in the
+  - [x] 6.6 Run `make brands` on dev, then compare v1 and v2 rows (AC 3) with a script in the
         scratchpad run by `make py F=`. Expected: CPB 50 and ZTS 8 rows identical, QSR 30 rows
         `filer_only`. Re-derive the counts; don't assume them.
-  - [ ] 6.7 Record in `engineering-findings.yaml`: a new entry (QSR's verified impairment
+  - [x] 6.7 Record in `engineering-findings.yaml`: a new entry (QSR's verified impairment
         level), and mark the 13.3 entry's QSR line as superseded with a pointer to it. Do not
         edit the old text.
-  - [ ] 6.8 Triage anything found: blocking only if it contradicts these ACs.
-- [ ] **7. Records:** sprint-status 13.6b `done # merged #198, 2026-12-03` and 13.6c `review`;
+  - [x] 6.8 Triage anything found: blocking only if it contradicts these ACs.
+- [x] **7. Records:** sprint-status 13.6b `done # merged #198, 2026-12-03` and 13.6c `review`;
       "Review focus" below; the handover files that ride on this PR.
-- [ ] **8. Pre-review checks** after the last edit: `make test`, `make lint`, both guard
+- [x] **8. Pre-review checks** after the last edit: `make test`, `make lint`, both guard
       scripts, and each mutation with the test that caught it in the PR body.
 
 ## Dev Notes
@@ -158,6 +158,29 @@ level and reason are wrong. Found in 13.6b and logged as decision D-w.
 - Whether ZTS's or CPB's notes could be reworded: not touched. Their stored outputs must not move (AC 3).
 - Cleaning v1 rows out of dev or production (D-y = A: they stay).
 
+## Implementation notes (2026-12-03)
+
+- Live (task 6.2): QSR company-facts, CIK 0001618756 only. `GoodwillAndIntangibleAssetImpairment`
+  is 0 for FY2013-2025. The other impairment-named tags are not brand charges (see the v2 note).
+- Saved instance: f-544 is c-1 (FY2025), f-546 is c-8 (FY2024) and f-545 is c-21 (FY2023). All
+  three contexts are undimensioned.
+- Dev, `concepts_v21`, after `make brands`: v1 and v2 have 88 impairment rows each. CPB's 50
+  and ZTS's 8 are identical in every field. All 30 of QSR's changed only `level` and `reason`.
+- The harness identifies a missing figure's brand as `(axis, context[axis])`. With the default
+  context that is the old `(axis, member_as_filed)` pair. "Charges brands" now checks every
+  axis in the context, so a charge on QSR's class axis also fails `filer_only`.
+- The process didn't follow the project's tool rules once: the finding was appended with a
+  shell heredoc. The content was checked with a YAML load.
+
 ## Review focus
 
-(Filled in at the end of the story.)
+- `assert_no_charge_filed` (the harness): check that CPB's and ZTS's entries are checked exactly
+  as before. Their default context makes `brand` and `per_brand` reduce to 13.6b's expressions.
+- The v2 reason text for `impairment_reported_only_at_filer_level` now covers two filers with
+  different tags. Is "each filer's own tag is named in its level's note" enough for 13.7b,
+  which shows the reason?
+- Not verified: why 13.3's live pass reported QSR as having no impairment concept. The finding
+  gives a probable cause and labels it unverified.
+- Production keeps its v1 rows (D-y). `pipeline.yml` checks out `main` (10:23 UTC), so the first
+  nightly run after merge writes v2 beside them. No Render deploy is needed, and there is no
+  migration.
