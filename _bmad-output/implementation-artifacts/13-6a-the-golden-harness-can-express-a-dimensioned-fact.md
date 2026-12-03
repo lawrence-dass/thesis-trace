@@ -4,7 +4,7 @@ baseline_commit: dcf3c56
 
 # Story 13.6a: The golden harness can express a dimensioned fact
 
-Status: review
+Status: done
 
 GitHub issue: #185 (milestone M1: Data ready, due 2026-12-18). The PR body says `Closes #185`.
 

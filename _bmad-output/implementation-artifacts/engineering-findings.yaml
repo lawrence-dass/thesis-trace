@@ -5889,6 +5889,24 @@ golden_harness_cannot_reach_dimensioned_member_facts:
     criteria and was reported, not implemented; the broader earlier wording has
     been narrowed. This is a coverage limit, not evidence of a wrong current figure.
 
+inline_parser_ignores_unknown_context_content:
+  status: open
+  found: 2026-12-03
+  source: Codex's review of Story 13.6a (F1), then read in the production parser
+  where: backend/ingestion/inline_xbrl.py (parse_contexts)
+  what: >
+    parse_contexts reads only explicitMember and typedMember from a context's segment and
+    scenario, and ignores anything else there. XBRL 2.1 permits other XML, so a context
+    qualified that way would be stored as if it were unqualified: a subset could read as
+    the member's total. 13.6a's test reader made the same assumption and now rejects such
+    a context; the production parser does not. No such filing has been observed and no
+    wrong figure is known.
+  not_verified: >
+    Whether SEC filing rules forbid this content, which would make it unreachable. Not
+    looked up.
+  why_deferred: >
+    Not a wrong figure, and v1.0's scope is frozen. Backlog.
+
 
 story_13_4c_brand_carrying_value_materialized:
   status: done
