@@ -210,9 +210,17 @@ def _has_other_context_content(container: ElementTree.Element) -> bool:
 
 
 def assert_fixture_has_filings(entry: dict) -> None:
-    facts = (FIXTURES / entry["fixture"]).read_text()
+    payload = json.loads((FIXTURES / entry["fixture"]).read_text())
+    accessions = {
+        record["accn"]
+        for taxonomy in payload.get("facts", {}).values()
+        for concept in taxonomy.values()
+        for records in concept.get("units", {}).values()
+        for record in records
+        if "accn" in record
+    }
     for instance in entry["instances"]:
-        assert f'"{instance["accession"]}"' in facts, (
+        assert instance["accession"] in accessions, (
             f"{entry['fixture']} has no facts from {instance['accession']}"
         )
 
@@ -716,6 +724,22 @@ def test_a_company_facts_fixture_without_the_filing_is_rejected() -> None:
     entry = _entry("CP")
     assert_fixture_has_filings(entry)
     entry["instances"][0]["accession"] = "0000016875-99-000001"
+    with pytest.raises(AssertionError, match="has no facts from"):
+        assert_fixture_has_filings(entry)
+
+
+def test_an_accession_outside_a_fact_is_not_a_filing(tmp_path) -> None:
+    entry = _entry("CP")
+    assert_fixture_has_filings(entry)
+    accession = entry["instances"][0]["accession"]
+    text = (FIXTURES / entry["fixture"]).read_text()
+    changed = text.replace(accession, "0000016875-99-000001")
+    assert accession not in changed
+    payload = json.loads(changed)
+    payload["decoy"] = accession
+    path = tmp_path / "decoy.json"
+    path.write_text(json.dumps(payload))
+    entry["fixture"] = str(path)
     with pytest.raises(AssertionError, match="has no facts from"):
         assert_fixture_has_filings(entry)
 

@@ -160,8 +160,12 @@ CASES = {
         HARNESS, '    assert got == [("insufficient_data", None, absent["segment_kind_reason"])], (',
         "    assert True, (", GAINED),
     "filing_missing_from_company_facts": (
-        HARNESS, "        assert f'\"{instance[\"accession\"]}\"' in facts, (", "        assert True, (",
+        HARNESS, '        assert instance["accession"] in accessions, (', "        assert True, (",
         "test_a_company_facts_fixture_without_the_filing_is_rejected"),
+    "accession_in_metadata_accepted": (
+        HARNESS, '        assert instance["accession"] in accessions, (',
+        '        assert f\'"{instance["accession"]}"\' in json.dumps(payload), (',
+        "test_an_accession_outside_a_fact_is_not_a_filing"),
     "zero_facts_accepted": (HARNESS, '            assert absent["dimensioned_facts"] > 0, f', "            assert True, f", FORMAT),
     "qsr_level_none_accepted": (
         HARNESS, '                assert figure["level"] in ("brand", "filer_only"), f', "                assert True, f", FORMAT),
