@@ -166,6 +166,9 @@ CASES = {
         HARNESS, '        assert instance["accession"] in accessions, (',
         '        assert f\'"{instance["accession"]}"\' in json.dumps(payload), (',
         "test_an_accession_outside_a_fact_is_not_a_filing"),
+    "missing_figure_year_ignored": (
+        HARNESS, '    assert date.fromisoformat(figure["period_end"]).year == figure["fiscal_year"], (',
+        "    assert True, (", "test_a_missing_figure_cannot_borrow_another_year"),
     "zero_facts_accepted": (HARNESS, '            assert absent["dimensioned_facts"] > 0, f', "            assert True, f", FORMAT),
     "qsr_level_none_accepted": (
         HARNESS, '                assert figure["level"] in ("brand", "filer_only"), f', "                assert True, f", FORMAT),

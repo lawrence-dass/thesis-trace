@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import copy
 import json
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import NamedTuple
@@ -232,6 +233,10 @@ def assert_no_charge_filed(path: Path, cik: str, figure: dict) -> None:
     concept must both be there for that period before the absence counts.
     """
     label = f"{figure['member_key']} FY{figure['fiscal_year']}"
+    # Store years follow the fact's period end, not the accession's filing year.
+    assert date.fromisoformat(figure["period_end"]).year == figure["fiscal_year"], (
+        f"{label}: period end {figure['period_end']} belongs to another year"
+    )
     facts = read_filing(path)
     assert all(f.readable and f.cik == cik for f in facts), f"{label}: a context cannot be read"
     brand = (figure["axis"], figure["member_as_filed"])
@@ -678,6 +683,18 @@ def test_a_company_wide_impairment_is_not_a_brand_or_segment_one(tmp_path) -> No
     entry["instances"][0]["fixture"] = str(path)
     with pytest.raises(AssertionError, match="not a company-wide figure"):
         assert_filed(entry, "0001555280", honest)
+
+
+@pytest.mark.parametrize("ticker, cik, member", [
+    ("CPB", "0000016732", "kettle"),
+    ("ZTS", "0001555280", "brands"),
+])
+def test_a_missing_figure_cannot_borrow_another_year(ticker, cik, member) -> None:
+    entry = _entry(ticker)
+    figure = _figure(entry, member, "impairment", 2025)
+    assert_filed(entry, cik, figure)
+    with pytest.raises(AssertionError, match="belongs to another year"):
+        assert_filed(entry, cik, {**figure, "fiscal_year": 2024})
 
 
 # A context qualified by something other than a member.
