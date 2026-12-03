@@ -122,6 +122,24 @@ Out of scope: entries for every filer and the `insufficient_data` entries (13.6b
   the added Rao's entry independently matches the saved filing and stored row.
   The temporary golden edit was restored; no extra permanent entry was added.
 
+- **F5, should-fix concern outside these criteria — raw backlink coverage (left).**
+  On the guarded test DB, repointed Snyder's FY2025 canonical member fact to the
+  saved filing's other 470M raw fact at 2025-03-23 with an additional fair-value
+  dimension. Both current checks passed; the probe expecting rejection failed
+  with `DID NOT RAISE` (make exit 2). The harness checks canonical fields, not
+  `selected_from_raw_fact_id`. No bad live pointer was observed. The numbered
+  criteria do not require a full raw-chain audit, so this was recorded under
+  `golden_harness_cannot_reach_dimensioned_member_facts`, not built here. The
+  comment/record was too broad; it now names the canonical fields actually checked.
+- **Verification boundary:** no production code, mapping, migration, committed
+  fixture, scalar golden entry or page changed in this review. The fixed proof
+  figures remain Snyder's and Meals; extra synthetic figures exist only in tests.
+  Real older-filing alias coverage and insufficient-data entries remain 13.6b.
+  All writes used the guarded test DB; no live provider request was made. Story
+  and sprint status remain `review`. Final checks are `make test`, `make lint`
+  and `make py F=scripts/verify_dimensioned_golden_guards.py` after the last edit;
+  the audit now has 21 required cases. Frontend has no diff from main.
+
 ## Review focus
 
 Claims to check, not facts:

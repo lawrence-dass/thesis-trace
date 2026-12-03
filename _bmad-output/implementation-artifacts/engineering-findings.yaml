@@ -5873,10 +5873,21 @@ golden_harness_cannot_reach_dimensioned_member_facts:
     Story 13.6a closed the harness half. The golden file covers both pipelines in separate
     lists (decision D-q): `dimensioned:` is read only by tests/test_golden_dimensioned.py,
     so the company-facts entries are untouched. Each figure is checked against the instance
-    with the standard library's XML parser, then against the committed row and the filed
-    fact it cites. `instances` is a list, so an entry can span eras. STILL OPEN for 13.6b
+    with the standard library's XML parser, then against the committed row and the
+    canonical member fact's copied fields. `instances` is a list, so an entry can span eras. STILL OPEN for 13.6b
     (decision D-s): the per-era aliases, which need a second CPB instance, and a way to
     express an `insufficient_data` figure.
+  review_limit_2026_12_03: >
+    Codex reproduced a raw-backlink coverage gap on the guarded test database:
+    after run_entry, changed Snyder's FY2025 canonical member fact's
+    selected_from_raw_fact_id to CPB's 470M fact dated 2025-03-23, which has both
+    the Snyder's member and FairValueByMeasurementFrequencyAxis. Its copied
+    canonical fields were unchanged. assert_filed and assert_stored still passed;
+    a probe expecting rejection failed with DID NOT RAISE. The harness checks
+    canonical value/accession/member/dimensions, not the selected raw row. No bad
+    live backlink was observed. Full raw provenance auditing is outside 13.6a's
+    criteria and was reported, not implemented; the broader earlier wording has
+    been narrowed. This is a coverage limit, not evidence of a wrong current figure.
 
 
 story_13_4c_brand_carrying_value_materialized:

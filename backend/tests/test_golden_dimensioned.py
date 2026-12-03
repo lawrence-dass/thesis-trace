@@ -7,7 +7,8 @@ plus Inline XBRL instances.
 Two independent checks per figure:
   1. the FILING: the instance, read with the standard library, holds that value for
      that member alone. An entry its fixture cannot reproduce asserts nothing.
-  2. the STORE: the row the pipeline committed, and the filed fact it cites.
+  2. the STORE: the committed row and selected fields on its canonical member fact.
+     The canonical fact's raw backlink is not audited here.
 """
 
 from __future__ import annotations
