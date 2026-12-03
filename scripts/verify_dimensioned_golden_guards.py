@@ -78,6 +78,9 @@ CASES = {
     "golden_amount_uses_binary_float": (
         HARNESS, "    return Decimal(str(value))", "    return Decimal(float(value))",
         "test_golden_decimal_lexemes_are_preserved"),
+    "only_first_instance_forwarded": (
+        HARNESS, '            for i in entry["instances"]\n',
+        '            for i in entry["instances"][:1]\n', "test_run_entry_forwards_every_declared_instance"),
     "missing_row_accepted": (
         HARNESS, "    assert len(rows) == 1, f", "    if not rows:\n        return\n    assert True, f", BITES),
     "empty_list_accepted": (

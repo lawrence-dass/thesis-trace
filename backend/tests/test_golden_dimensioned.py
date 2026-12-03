@@ -232,6 +232,47 @@ async def run_entry(db_session: AsyncSession, entry: dict) -> str:
 # --- the tests ---------------------------------------------------------------
 
 
+async def test_run_entry_forwards_every_declared_instance(tmp_path, monkeypatch) -> None:
+    from ingestion import inline_xbrl
+    from pipeline import run
+
+    company = tmp_path / "company.json"
+    company.write_text('{"cik": 16732}')
+    first, second = tmp_path / "first.xml", tmp_path / "second.xml"
+    first.write_text("first filing")
+    second.write_text("second filing")
+    entry = {
+        "ticker": "CPB", "fixture": str(company),
+        "instances": [
+            {"fixture": str(first), "accession": "0000016732-24-000130", "fiscal_year": 2024},
+            {"fixture": str(second), "accession": "0000016732-25-000112", "fiscal_year": 2025},
+        ],
+    }
+    parsed, written = [], []
+    session = object()
+
+    def parse(document, *, accession_number, fiscal_year):
+        parsed.append((document, accession_number, fiscal_year))
+        return [document]
+
+    async def write(actual_session, payload, **kwargs):
+        assert actual_session is session
+        written.append((payload, kwargs))
+        return {"cik": "0000016732"}
+
+    monkeypatch.setattr(inline_xbrl, "parse_instance", parse)
+    monkeypatch.setattr(run, "run_issuer", write)
+    assert await run_entry(session, entry) == "0000016732"
+    assert parsed == [
+        ("first filing", "0000016732-24-000130", 2024),
+        ("second filing", "0000016732-25-000112", 2025),
+    ]
+    assert written == [({"cik": 16732}, {"ticker": "CPB", "inline_filings": [
+        ("0000016732-24-000130", ["first filing"]),
+        ("0000016732-25-000112", ["second filing"]),
+    ]})]
+
+
 def _fractional_entry(tmp_path, monkeypatch, literal):
     original = (FIXTURES / "cpb_instance.xml").read_text()
     xml = tmp_path / "fraction.xml"

@@ -104,6 +104,14 @@ Out of scope: entries for every filer and the `insufficient_data` entries (13.6b
   literal; a synthetic 0.1 entry also traverses the real test-DB pipeline.
   The scalar golden loader, entries and production code are unchanged.
 
+- **F3, should-fix — multiple-instance forwarding was unprotected (fixed).**
+  Slicing `run_entry` to `instances[:1]` still passed all 11 harness tests (make
+  exit 0). Added a two-instance transport control with literal accession/year
+  and forwarded payload expectations, plus a mandatory audit mutation. It mocks
+  parsing/persistence; it does not pretend to prove an older real filing or a
+  member rename. Those remain D-s / 13.6b's work. No second real fixture or new
+  golden figure was added.
+
 ## Review focus
 
 Claims to check, not facts:
