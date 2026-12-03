@@ -4,7 +4,7 @@ baseline_commit: dfda009
 
 # Story 13.5c: Each filer's segment-kind, recorded as data
 
-Status: review
+Status: done
 
 GitHub issue: #184 (milestone M1: Data ready, due 2026-12-18). The PR body says `Closes #184`.
 

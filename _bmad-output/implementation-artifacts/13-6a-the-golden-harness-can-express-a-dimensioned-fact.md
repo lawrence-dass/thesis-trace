@@ -1,0 +1,81 @@
+---
+baseline_commit: dcf3c56
+---
+
+# Story 13.6a: The golden harness can express a dimensioned fact
+
+Status: ready-for-dev (blocked on decisions D-q, D-r and D-s)
+
+GitHub issue: #185 (milestone M1: Data ready, due 2026-12-18). The PR body says `Closes #185`.
+
+## Story
+
+As Lawrence (developer),
+I want a fixture format that can carry a member, proved by one entry end to end,
+so that golden entries for this epic assert something rather than pinning an outcome.
+
+## Scope boundary (read first)
+
+**One outcome: a golden entry can name a brand or segment figure, and a wrong value fails the suite.**
+Test code and golden YAML only. No production code, mapping, migration, API or page change.
+
+Out of scope: entries for every filer and the `insufficient_data` entries (13.6b).
+
+**Decisions (PROPOSED, not yet confirmed by Lawrence):**
+
+- **D-q: where the entries live.** Recommended: a new top-level `dimensioned:` list in
+  `phase1_golden.yaml`, with its own test. The scalar entries and `_run_pipeline` stay untouched, so
+  the existing golden values cannot move. Alternative: extend each company's `expected` block, which
+  makes every scalar entry run through a second ingestion path.
+- **D-r: the proof entry.** Recommended: CPB, Snyder's of Hanover carrying value, FY2025 470M and
+  FY2024 620M. Both years are in one filing and differ, so a wrong year or wrong member changes the
+  number. Rao's is 1,470M in both years and would hide a year mix-up.
+- **D-s: brand renames across filings.** Recommended: 13.6b decides. One instance is one filing, so it
+  holds one era's member names; covering the older aliases needs a second CPB instance, which is not
+  in the repo. 13.6a's format must allow several instances per entry, so 13.6b adds data only.
+
+## Acceptance Criteria
+
+1. **The format carries a member.** An entry names: ticker, company-facts fixture, a list of instances
+   (fixture, accession, fiscal year), and expected figures. Each figure names its store
+   (`brand_figures` or `segment_payloads`), member key, figure or concept, fiscal year, value, unit,
+   source accession and member as filed. An unknown or missing key fails the test.
+2. **One real entry, end to end** (D-r), through `run_issuer` from the committed fixtures: parse,
+   persist, canonicalize, materialize.
+3. **The fixture is proved to carry it.** Before comparing, the test reads the instance XML with the
+   standard library, not `ingestion/`, and finds a fact with that value whose context holds only that
+   member and the stated period end.
+4. **Corruption fails.** A wrong value, year, member key or member as filed is each shown to fail the
+   same comparison the real entry uses.
+5. **An entry cannot pass on nothing.** Zero entries, zero figures or zero matching rows is a failure.
+6. **Nothing else moves.** Every existing scalar golden entry and value is unchanged.
+
+## Tasks / Subtasks
+
+- [ ] **0. Decisions D-q, D-r and D-s confirmed** and recorded above with the date.
+- [ ] **1. Format and proof entry** in `backend/tests/golden/phase1_golden.yaml` (AC 1, 2).
+- [ ] **2. Harness** in `backend/tests/test_golden_dimensioned.py` (AC 1, 2, 3, 5).
+- [ ] **3. Corruption tests** (AC 4).
+- [ ] **4. Mutations:** break the carrying-value stage and the member mapping, and confirm the golden
+      entry fails by assertion. Record each with the test that caught it.
+- [ ] **5. Records:** update `golden_harness_cannot_reach_dimensioned_member_facts`, tracker, "Review
+      focus" below.
+- [ ] **6. Pre-review checks** after the last edit: full backend and frontend suites, lint, results in
+      the PR body.
+
+## Dev Notes
+
+- Fixture evidence, read 2026-12-03 from `backend/tests/fixtures/cpb_instance.xml` (accession
+  0000016732-25-000112): context `c-73` is `cpb:TrademarksSnydersOfHanoverMember` at 2025-08-03, fact
+  470000000; context `c-216` is the same member at 2024-07-28, fact 620000000. Each has exactly one
+  dimension, `us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis`. No SEC fetch is needed.
+- Existing tests already run this instance through `run_issuer` (`test_brand_figures.py`,
+  `test_segment_payloads.py`). They compare rows with the parsed facts, so they share the parser. The
+  golden entry adds hand-read literals that do not.
+- `run_issuer` accepts several filings through `inline_filings`; use that form, not `inline_facts`.
+- Do not pin `MAPPING_VERSION` as a literal: the next mapping story would break the test.
+- No live provider requests.
+
+## Review focus
+
+To be written when the work is done.

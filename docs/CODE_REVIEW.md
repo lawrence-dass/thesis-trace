@@ -61,7 +61,8 @@ frontend changed. Earlier results do not count.
 
 ## 7. Report, in this order
 
-1. **Verdict:** approve, or do not merge, and why in one sentence.
+1. **Verdict on the branch as it stands after your fixes:** approve, or do not merge, and why in one
+   sentence. Then say whether the original code had anything blocking.
 2. **Findings:** severity, `file:line`, reproduction, and fixed (commit) or left (reason).
 3. **Criteria:** each one met, not met or not checked.
 4. **Results:** exact test, lint and audit counts after the last edit.
