@@ -6561,6 +6561,11 @@ live_score_runs_the_pipeline_no_longer_produces:
     10-K's comparative column). They still render with the values an older rule
     wrote. 8 of them are computed Altman runs with no Ops 13 arithmetic, so Ops 14
     must render a component with no stored arithmetic without failing.
+  seen_in_production: >
+    2026-12-02, after Ops 17's production rescore: CP's overview serves 19 Altman runs
+    (FY2007-2025) and the rescore wrote 16. FY2009 has two computed components (X1, X2)
+    with no arithmetic and no cited facts; FY2007 and FY2008 are all insufficient_data.
+    Inferred from the missing arithmetic and the counts; run ids were not queried.
   next: >
     Its own story: decide per class whether such a run should be superseded (retired)
     or whether the loop should score it, then do that. Not blocking Ops 13: no score

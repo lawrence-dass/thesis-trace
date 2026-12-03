@@ -63,6 +63,22 @@ describe("sectionFreshness", () => {
     expect(result.fiscalYear).toBe(2025);
     expect(result.periodEnd).toBeNull();
   });
+
+  it("uses newly cited component fact periods, not market dates or citation counts", () => {
+    const component = {
+      ...lens(2025), model: "altman",
+      signals: [{
+        ...lens(2025).signals[0],
+        provenance: [
+          { accession_number: "0001", canonical_concept: "ebit", fiscal_year: 2025, period_end: "2025-06-30" },
+          { accession_number: "0001", canonical_concept: "total_assets", fiscal_year: 2025, period_end: "2025-06-30" },
+          { accession_number: "0002", canonical_concept: "total_assets", fiscal_year: 2024, period_end: "2024-06-30" },
+        ],
+        market_sources: [{ kind: "market_price", source: "tiingo", date: "2026-01-02", value_display: "106.20 USD" }],
+      }],
+    };
+    expect(sectionFreshness([component])).toEqual({ fiscalYear: 2025, periodEnd: "2025-06-30" });
+  });
 });
 
 describe("showsCaveatReason", () => {
