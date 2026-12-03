@@ -300,6 +300,48 @@ async def test_a_second_run_changes_nothing(db_session) -> None:
     assert after == before
 
 
+@requires_db
+async def test_current_runs_and_stale_cleanup_preserve_v1_rows(db_session) -> None:
+    await _issuer(db_session, QSR, "QSR")
+    accn = "0001618756-22-000018"
+    await _filing(db_session, QSR, accn, 2021)
+    fact = _row(QSR, accn, CARRYING, "trade_names", 2021, 5 * M,
+                as_filed="us-gaap:TradeNamesMember", extra={SEGMENT_AXIS: "qsr:BurgerKingMember"})
+    db_session.add(fact)
+    await db_session.flush()
+    fact_id = fact.id
+    await materialize_brand_carrying_values(db_session, QSR)
+    await materialize_brand_impairments(db_session, QSR, formula_version="brand_impairment_v1")
+    await materialize_brand_impairments(db_session, QSR)
+    rows = await _impairments(db_session, QSR)
+    assert len(rows) == 2
+    assert {(r.formula_version, r.level, r.status, r.value, r.reason) for r in rows} == {
+        ("brand_impairment_v1", "none", "insufficient_data", None, "filer_tags_no_impairment"),
+        (impairment.FORMULA_VERSION, "filer_only", "insufficient_data", None,
+         "impairment_reported_only_at_filer_level"),
+    }
+    (v1,) = [r for r in rows if r.formula_version == "brand_impairment_v1"]
+    before = {column.name: getattr(v1, column.name) for column in BrandFigure.__table__.columns}
+    again = await materialize_brand_impairments(db_session, QSR)
+    assert again == {"written": 1, "removed": 0, "unresolved": 0, "insufficient": 1}
+    db_session.expire_all()
+    rows = await _impairments(db_session, QSR)
+    assert len(rows) == 2
+    (v1,) = [r for r in rows if r.formula_version == "brand_impairment_v1"]
+    assert {column.name: getattr(v1, column.name) for column in BrandFigure.__table__.columns} == before
+
+    # Even when no current brand-year remains, deletion must leave the old result.
+    fact = await db_session.get(CanonicalMemberFact, fact_id)
+    fact.superseded = True
+    await db_session.flush()
+    _, counts = await _both(db_session, QSR)
+    assert counts == {"written": 0, "removed": 1, "unresolved": 0, "insufficient": 0}
+    db_session.expire_all()
+    rows = await _impairments(db_session, QSR)
+    assert len(rows) == 1
+    assert {column.name: getattr(rows[0], column.name) for column in BrandFigure.__table__.columns} == before
+
+
 # --- wiring (AC 5) -----------------------------------------------------------
 
 

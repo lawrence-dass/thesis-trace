@@ -32,6 +32,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import BrandFigure, CanonicalMemberFact, Filing, IssuerSegmentKind, RawFact, SegmentPayload
+from brands.impairment import FORMULA_VERSION as IMPAIRMENT_VERSION
+from brands.store import DISCLOSURE_FORMULA_VERSION as DISCLOSURE_VERSION
 from brands.store import FORMULA_VERSION as CARRYING_VERSION
 from canonicalization.mappings import MAPPING_VERSION
 from tests.conftest import requires_db
@@ -56,6 +58,11 @@ NO_VALUE_KEYS = FIGURE_KEYS - {"value", "unit"} | {"reason", "level"}
 STORES = {
     "brand_figures": (BrandFigure, "brand_key", "figure", "source_axis"),
     "segment_payloads": (SegmentPayload, "member_key", "canonical_concept", "axis"),
+}
+BRAND_FORMULAS = {
+    "carrying_value": CARRYING_VERSION,
+    "impairment": IMPAIRMENT_VERSION,
+    "ten_percent_or_less_disclosure": DISCLOSURE_VERSION,
 }
 XBRLI = "{http://www.xbrl.org/2003/instance}"
 EXPLICIT_MEMBER = "{http://xbrl.org/2006/xbrldi}explicitMember"
@@ -303,17 +310,17 @@ def assert_filed(entry: dict, cik: str, figure: dict) -> None:
 async def assert_stored(session: AsyncSession, cik: str, figure: dict) -> None:
     table, member_column, figure_column, axis_column = STORES[figure["store"]]
     label = f"{figure['store']} {figure['member_key']} {figure['figure']} FY{figure['fiscal_year']}"
-    rows = (
-        await session.execute(
-            select(table).where(
-                table.issuer_cik == cik,
-                getattr(table, member_column) == figure["member_key"],
-                getattr(table, figure_column) == figure["figure"],
-                table.fiscal_year == figure["fiscal_year"],
-                table.mapping_version == MAPPING_VERSION,
-            )
-        )
-    ).scalars().all()
+    query = select(table).where(
+        table.issuer_cik == cik,
+        getattr(table, member_column) == figure["member_key"],
+        getattr(table, figure_column) == figure["figure"],
+        table.fiscal_year == figure["fiscal_year"],
+        table.mapping_version == MAPPING_VERSION,
+    )
+    if table is BrandFigure:
+        assert figure["figure"] in BRAND_FORMULAS, f"{label}: unknown brand figure"
+        query = query.where(BrandFigure.formula_version == BRAND_FORMULAS[figure["figure"]])
+    rows = (await session.execute(query)).scalars().all()
     assert len(rows) == 1, f"{label}: expected one row, found {len(rows)}"
     (row,) = rows
     if "reason" in figure:
@@ -790,6 +797,42 @@ async def test_a_missing_brand_cannot_borrow_another_brands_context(db_session) 
         assert_filed(entry, cik, corrupt)
         with pytest.raises(AssertionError, match="identity context differs"):
             await assert_stored(db_session, cik, corrupt)
+
+
+@requires_db
+async def test_the_golden_check_reads_current_rows_beside_retained_v1(db_session) -> None:
+    from brands.impairment import materialize_brand_impairments
+
+    entry = _entry("QSR")
+    cik = await run_entry(db_session, entry)
+    await materialize_brand_impairments(db_session, cik, formula_version="brand_impairment_v1")
+    rows = (await db_session.execute(select(BrandFigure).where(
+        BrandFigure.issuer_cik == cik, BrandFigure.brand_key == "tim_hortons",
+        BrandFigure.figure == "impairment", BrandFigure.fiscal_year == 2025,
+        BrandFigure.mapping_version == MAPPING_VERSION,
+    ))).scalars().all()
+    assert len(rows) == 2
+    assert {(r.formula_version, r.level, r.reason) for r in rows} == {
+        ("brand_impairment_v1", "none", "filer_tags_no_impairment"),
+        (IMPAIRMENT_VERSION, "filer_only", "impairment_reported_only_at_filer_level"),
+    }
+    await assert_stored(db_session, cik, _figure(entry, "tim_hortons", "impairment", 2025))
+
+
+@requires_db
+async def test_a_brand_figure_under_another_formula_is_not_current(db_session) -> None:
+    entry = _entry("QSR")
+    cik = await run_entry(db_session, entry)
+    rows = (await db_session.execute(select(BrandFigure).where(
+        BrandFigure.issuer_cik == cik, BrandFigure.brand_key == "tim_hortons",
+        BrandFigure.figure == "impairment", BrandFigure.fiscal_year == 2025,
+        BrandFigure.mapping_version == MAPPING_VERSION,
+    ))).scalars().all()
+    assert len(rows) == 1
+    rows[0].formula_version = "review_wrong_version"
+    await db_session.flush()
+    with pytest.raises(AssertionError, match="expected one row, found 0"):
+        await assert_stored(db_session, cik, _figure(entry, "tim_hortons", "impairment", 2025))
 
 
 @pytest.mark.parametrize("ticker, cik, member", [

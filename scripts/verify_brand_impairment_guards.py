@@ -65,6 +65,11 @@ CASES = {
         "materialize", [("removed = (await session.execute(stale)).rowcount or 0", "removed = 0")],
         ["test_an_impairment_row_whose_brand_year_vanished_is_removed"],
     ),
+    "stale_cleanup_deletes_retained_versions": (
+        "materialize", [("        BrandFigure.formula_version == common.formula.formula_version,",
+                         "        True,")],
+        ["test_current_runs_and_stale_cleanup_preserve_v1_rows"],
+    ),
     "loader_skips_the_brand_level_check": (
         "parse", [('        if levels.get(cik) != "brand":', "        if False:")],
         ["test_the_loader_rejects_a_level_or_reason_the_pipeline_contradicts"],

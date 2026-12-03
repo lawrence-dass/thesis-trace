@@ -218,6 +218,9 @@ CASES = {
     "missing_figure_identity_ignored": (
         HARNESS, "        assert identity_source.dimensions == _context(figure), (",
         "        assert True, (", "test_a_missing_brand_cannot_borrow_another_brands_context"),
+    "brand_formula_version_ignored": (
+        HARNESS, '        query = query.where(BrandFigure.formula_version == BRAND_FORMULAS[figure["figure"]])',
+        "        query = query", "test_a_brand_figure_under_another_formula_is_not_current"),
     "golden_qsr_impairment_cites_another_brand": (
         GOLDEN, "        context:\n          us-gaap:StatementBusinessSegmentsAxis: qsr:TimHortonsMember\n"
         "          us-gaap:IndefiniteLivedIntangibleAssetsByMajorClassAxis: us-gaap:TradeNamesMember\n"
