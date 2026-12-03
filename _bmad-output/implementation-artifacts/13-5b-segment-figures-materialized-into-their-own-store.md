@@ -4,7 +4,7 @@ baseline_commit: 742b769
 
 # Story 13.5b: Segment figures materialized into their own store
 
-Status: review
+Status: done
 
 ## Story
 

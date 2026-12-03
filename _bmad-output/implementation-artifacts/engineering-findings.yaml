@@ -6755,7 +6755,7 @@ reverse_dcf_methodology_omits_grid_and_no_answer_reasons:
     maintainer note; it needs a reader-facing rationale before it is published.
 
 migration_parent_shared_by_ops_9_and_13_5b:
-  status: open
+  status: done
   found: 2026-11-29
   found_by: Ops 9, applying its migration to the shared dev database.
   finding: >
@@ -6782,6 +6782,9 @@ migration_parent_shared_by_ops_9_and_13_5b:
     becomes correct with no command; check it with `alembic current`. Production
     (e7b2c4a91f05) takes the real upgrade, one new table. Open until #159 merges and both
     databases are confirmed at c4e8b1d93f27.
+  closed_2026_12_03: >
+    #159 merged as dfda009. Production confirmed at c4e8b1d93f27 by `make prod-check`, dev
+    by reading alembic_version. One head.
 
 deploy_order_not_enforced:
   status: open
