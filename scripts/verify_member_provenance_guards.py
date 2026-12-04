@@ -51,6 +51,8 @@ def _drop(line: str) -> tuple[str, str]:
 
 # name -> ([(file, old, new), ...], test that must fail)
 CASES = {
+    "unresolvable_reason_changed": (
+        [(BUILDER, 'UNRESOLVABLE = "provenance_unresolvable"', 'UNRESOLVABLE = "review_wrong_reason"')], BROKEN),
     "one_scalar_member_key_omitted": (
         [(SCHEMAS, "from pydantic import BaseModel, model_validator",
           "from pydantic import BaseModel, model_serializer, model_validator"),

@@ -7024,7 +7024,8 @@ story_13_7a_every_member_figure_cites_its_fact:
     one SELECT per value. Comparing all 386 stored values with the original builder
     found no new withholding. Fixed previously unchecked units/years, brand and
     segment identities/measures, and ownership of the cited filing; added missing
-    object verdicts and complete additive-field coverage. Existing scalar producers
+    object verdicts, complete additive-field coverage and a literal fallback-reason
+    expectation. Existing scalar producers
     remain untouched. The identity resolver's deferred historical-version concern
     stays deferred; no mapping/spec changes or current-version restriction added.
     No provider requests or dev/production writes. See the story's review section.

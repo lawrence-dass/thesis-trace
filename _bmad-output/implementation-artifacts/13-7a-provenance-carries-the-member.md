@@ -156,7 +156,7 @@ names" for every QSR brand.
 ## Codex review (2026-12-03)
 
 Reviewed fb25da5 against e994bfc, following `docs/CODE_REVIEW.md`. Three blocking
-agreement gaps and two should-fix verification gaps were reproduced and fixed in
+agreement gaps and three should-fix verification gaps were reproduced and fixed in
 separate commits. No database rows were changed by this review. Story and sprint
 status remain `review`; this review does not merge or deploy.
 
@@ -211,6 +211,13 @@ status remain `review`; this review does not merge or deploy.
   and this overview contains no `ChangeProvenance`. Fixed in **a46f46d**: every
   provenance-shaped overview object must have the added null field; separately
   pin the unchanged change-provenance schema. The same partial omission is audited.
+- [x] **F6, should-fix — the public fallback reason was expected from itself.**
+  Changed the production `UNRESOLVABLE` constant to `review_wrong_reason`;
+  `make test-one T=tests/test_member_provenance.py` still exited 0 with **43 passed**.
+  The tests imported the same constant they were meant to verify. The final
+  literal-reason commit compares the output with `"provenance_unresolvable"`
+  directly and adds this exact mutation. The production constant was restored;
+  no public reason code changes.
 
 The scratch probes were removed after durable regressions replaced them. All
 tracked mutation edits were restored before the fixes. No confirmed finding
@@ -241,7 +248,7 @@ remains unfixed.
 - Final commands after the last edit: `make test`, `make lint`, frontend tests,
   types and lint, plus the member-provenance, dimensioned-golden and impairment
   mutation audits. Exact counts are in the review report. The new audit contains
-  **29** cases, including partial scalar-field omission.
+  **30** cases, including partial scalar-field omission and a misspelled fallback reason.
 - No SEC, Tiingo or Bank of Canada requests; no dev/production writes, endpoint,
   page, migration, mapping or formula-spec change. Production rows and rendered
   behavior remain unverified. Existing financial-provider fixture authentication

@@ -15,7 +15,6 @@ import pytest
 from pydantic import ValidationError
 
 from api.member_provenance import (
-    UNRESOLVABLE,
     brand_figure_citation,
     member_figure_out,
     segment_payload_citation,
@@ -108,7 +107,7 @@ async def _assert_unresolvable(session, row, builder) -> None:
         failure = type(exc).__name__
     assert failure is None, f"a broken link must yield an absence, not raise {failure}"
     assert citation is None
-    assert (out.value, out.reason, out.provenance) == (None, UNRESOLVABLE, None)
+    assert (out.value, out.reason, out.provenance) == (None, "provenance_unresolvable", None)
 
 
 # --- the schema ------------------------------------------------------------------
@@ -205,7 +204,7 @@ async def test_a_segment_figure_cites_its_fact_and_must_agree_with_its_own_copy(
         await db_session.flush()
         assert await segment_payload_citation(db_session, row) is None
         out = await member_figure_out(db_session, row)
-        assert (out.value, out.reason, out.provenance) == (None, UNRESOLVABLE, None)
+        assert (out.value, out.reason, out.provenance) == (None, "provenance_unresolvable", None)
         setattr(row, field, original)
         await db_session.flush()
 
@@ -265,7 +264,7 @@ async def test_a_segment_must_match_the_sources_member_and_measure(db_session, c
     assert row.id is not None
     assert await segment_payload_citation(db_session, row) is None
     out = await member_figure_out(db_session, row)
-    assert (out.value, out.reason, out.provenance) == (None, UNRESOLVABLE, None)
+    assert (out.value, out.reason, out.provenance) == (None, "provenance_unresolvable", None)
 
 
 @requires_db
@@ -280,7 +279,7 @@ async def test_the_filing_must_belong_to_the_figure_issuer(db_session) -> None:
     assert row.id is not None
     assert await brand_figure_citation(db_session, row) is None
     out = await member_figure_out(db_session, row)
-    assert (out.value, out.reason, out.provenance) == (None, UNRESOLVABLE, None)
+    assert (out.value, out.reason, out.provenance) == (None, "provenance_unresolvable", None)
 
 
 @pytest.mark.parametrize("case", ["historical", "superseded", "qualified", "comparative", "zero"])
