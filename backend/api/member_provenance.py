@@ -17,8 +17,33 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.schemas import MemberCitation, MemberFigureOut, Provenance
 from app.models import BrandFigure, CanonicalMemberFact, RawFact, SegmentPayload
+from canonicalization.mappings import resolve_brand_identity
+from formulas.engine import load_spec
 
 UNRESOLVABLE = "provenance_unresolvable"
+
+
+def _identity_agrees(row, fact: CanonicalMemberFact, dimensions: dict, axis: str) -> bool:
+    if dimensions.get(fact.axis_as_filed) != fact.member_as_filed:
+        return False
+    if isinstance(row, SegmentPayload):
+        return (row.member_key, row.canonical_concept, axis) == (
+            fact.member_key, fact.canonical_concept, fact.axis_as_filed,
+        )
+    # Only the mapped axis is normalized; qualifiers and QSR's brand axis stay
+    # verbatim. Do not resolve identity from a context that contradicts the raw one.
+    normalized = {**dimensions, fact.axis_as_filed: fact.member_key}
+    if fact.context_key != normalized:
+        return False
+    identity = resolve_brand_identity(fact.issuer_cik, fact.member_key, fact.context_key)
+    if not identity or (identity.brand_key, identity.source_axis) != (row.brand_key, axis):
+        return False
+    try:
+        spec = load_spec(row.formula_version)
+    except FileNotFoundError:
+        return False
+    # Read the stamped formula's declarations, never today's default or a new figure.
+    return row.figure == spec.raw.get("figure") and fact.canonical_concept in spec.raw.get("inputs", [])
 
 
 async def _chain(session: AsyncSession, row, axis: str) -> Provenance | None:
@@ -43,6 +68,7 @@ async def _chain(session: AsyncSession, row, axis: str) -> Provenance | None:
         and raw.value == fact.value
         and raw.unit == fact.unit
         and raw.dimensions == dimensions
+        and _identity_agrees(row, fact, dimensions, axis)
     )
     if not agrees:
         return None

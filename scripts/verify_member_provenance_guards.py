@@ -69,6 +69,16 @@ CASES = {
     "year_unchecked": ([(BUILDER, *_drop("        and fact.fiscal_year == row.fiscal_year\n"))], BROKEN),
     "unit_unchecked": ([(BUILDER, *_drop("        and fact.unit == row.unit\n"))], BROKEN),
     "raw_unit_unchecked": ([(BUILDER, *_drop("        and raw.unit == fact.unit\n"))], BROKEN),
+    "identity_unchecked": ([(BUILDER, *_drop("        and _identity_agrees(row, fact, dimensions, axis)\n"))], BROKEN),
+    "normalized_context_unchecked": (
+        [(BUILDER, "    if fact.context_key != normalized:", "    if False:")], BROKEN),
+    "brand_measure_unchecked": (
+        [(BUILDER, '    return row.figure == spec.raw.get("figure") and fact.canonical_concept in spec.raw.get("inputs", [])',
+          "    return True")], BROKEN),
+    "segment_identity_unchecked": (
+        [(BUILDER, "        return (row.member_key, row.canonical_concept, axis) == (",
+          "        return True or (row.member_key, row.canonical_concept, axis) == (")],
+        "test_a_segment_must_match_the_sources_member_and_measure"),
     "raw_accession_unchecked": (
         [(BUILDER, *_drop("        and raw.accession_number == fact.accession_number\n"))], BROKEN),
     "raw_period_unchecked": ([(BUILDER, *_drop("        and raw.period_end == fact.period_end\n"))], BROKEN),

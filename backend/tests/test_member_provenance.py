@@ -22,43 +22,54 @@ from api.schemas import MemberCitation, MemberFigureOut, Provenance
 from app.models import BrandFigure, CanonicalMemberFact, RawFact, SegmentPayload
 from canonicalization.mappings import MAPPING_VERSION
 from tests.conftest import requires_db
-from tests.test_brand_figures import CLASS_AXIS, QSR, SEGMENT_AXIS, _filing, _issuer
+from tests.test_brand_figures import CLASS_AXIS, CPB, QSR, SEGMENT_AXIS, _filing, _issuer
 
 ACCN = "0001618756-26-000017"
 CONCEPT = "IndefiniteLivedIntangibleAssetsExcludingGoodwill"
 QSR_CONTEXT = {SEGMENT_AXIS: "qsr:TimHortonsMember", CLASS_AXIS: "us-gaap:TradeNamesMember"}
 END = date(2025, 12, 31)
 VALUE = Decimal("6224000000")
+SEGMENT_ACCN = "0000016732-25-000112"
+SEGMENT_CONTEXT = {SEGMENT_AXIS: "cpb:MealsBeveragesMember"}
+SEGMENT_END = date(2025, 8, 3)
+SEGMENT_VALUE = Decimal("6050000000")
 
 
-async def _seed(db_session, *, dimensions=None, raw_changes=None, fact_changes=None):
-    """QSR's Tim Hortons FY2025 trade names, shaped as stored on dev (2026-12-03)."""
-    dimensions = dict(QSR_CONTEXT if dimensions is None else dimensions)
+async def _seed(db_session, *, segment=False, dimensions=None, raw_changes=None, fact_changes=None):
+    """QSR trade names or CPB segment revenue, with their actual canonical shapes."""
+    cik, ticker, accession, end, value, concept, canonical, member_key, mapped_axis, as_filed = (
+        (CPB, "CPB", SEGMENT_ACCN, SEGMENT_END, SEGMENT_VALUE, "Revenues", "segment_revenue",
+         "meals_beverages", SEGMENT_AXIS, "cpb:MealsBeveragesMember") if segment else
+        (QSR, "QSR", ACCN, END, VALUE, CONCEPT, "brand_intangible_carrying_value",
+         "trade_names", CLASS_AXIS, "us-gaap:TradeNamesMember")
+    )
+    dimensions = dict((SEGMENT_CONTEXT if segment else QSR_CONTEXT) if dimensions is None else dimensions)
     raw_changes, fact_changes = raw_changes or {}, fact_changes or {}
-    await _issuer(db_session, QSR, "QSR")
-    await _filing(db_session, QSR, ACCN, 2025)
+    await _issuer(db_session, cik, ticker)
+    await _filing(db_session, cik, accession, 2025)
     # A corruption that points elsewhere needs that elsewhere to exist (foreign keys).
     if fact_changes.get("issuer_cik"):
         await _issuer(db_session, fact_changes["issuer_cik"], "OTHER")
     if raw_changes.get("accession_number"):
-        await _filing(db_session, QSR, raw_changes["accession_number"], 2024)
+        await _filing(db_session, cik, raw_changes["accession_number"], 2024)
     raw = RawFact(
-        accession_number=ACCN, taxonomy="us-gaap", concept=CONCEPT, unit="USD",
-        period_end=END, value=VALUE, dimensions=dict(dimensions), source="inline_xbrl",
+        accession_number=accession, taxonomy="us-gaap", concept=concept, unit="USD",
+        period_end=end, value=value, dimensions=dict(dimensions), source="inline_xbrl",
         content_hash="h" * 64,
     )
-    for column, value in raw_changes.items():
-        setattr(raw, column, value)
+    for column, replacement in raw_changes.items():
+        setattr(raw, column, replacement)
     db_session.add(raw)
     await db_session.flush()
     fact = CanonicalMemberFact(
-        issuer_cik=QSR, accession_number=ACCN, canonical_concept="brand_intangible_carrying_value",
-        member_key="tim_hortons", member_as_filed="us-gaap:TradeNamesMember", axis_as_filed=CLASS_AXIS,
-        dimensions=dict(dimensions), context_key={}, fiscal_year=2025, period_end=END, value=VALUE,
+        issuer_cik=cik, accession_number=accession, canonical_concept=canonical,
+        member_key=member_key, member_as_filed=as_filed, axis_as_filed=mapped_axis,
+        dimensions=dict(dimensions), context_key={**dimensions, mapped_axis: member_key},
+        fiscal_year=2025, period_end=end, value=value,
         unit="USD", mapping_version=MAPPING_VERSION, selected_from_raw_fact_id=raw.id,
     )
-    for column, value in fact_changes.items():  # after the default, so it can override it
-        setattr(fact, column, value)
+    for column, replacement in fact_changes.items():  # after the default, so it can override it
+        setattr(fact, column, replacement)
     db_session.add(fact)
     await db_session.flush()
     return raw, fact
@@ -77,10 +88,10 @@ def _brand(fact, **changes) -> BrandFigure:
 
 def _segment(fact, **changes) -> SegmentPayload:
     values = dict(
-        issuer_cik=QSR, axis=SEGMENT_AXIS, member_key="tim_hortons", canonical_concept="segment_revenue",
-        fiscal_year=2025, mapping_version=MAPPING_VERSION, status="ok", period_end=END, value=VALUE,
-        unit="USD", source_member_fact_id=fact.id, accession_number=ACCN,
-        member_as_filed="us-gaap:TradeNamesMember",
+        issuer_cik=CPB, axis=SEGMENT_AXIS, member_key="meals_beverages", canonical_concept="segment_revenue",
+        fiscal_year=2025, mapping_version=MAPPING_VERSION, status="ok", period_end=SEGMENT_END,
+        value=SEGMENT_VALUE, unit="USD", source_member_fact_id=fact.id, accession_number=SEGMENT_ACCN,
+        member_as_filed="cpb:MealsBeveragesMember",
     )
     values.update(changes)
     return SegmentPayload(**values)
@@ -152,22 +163,28 @@ async def test_a_qsr_brand_cites_its_brand_not_its_class_member(db_session) -> N
 
 @requires_db
 async def test_a_segment_figure_cites_its_fact_and_must_agree_with_its_own_copy(db_session) -> None:
-    _, fact = await _seed(db_session)
-    rows = [_segment(fact), _segment(fact, member_key="x", accession_number=None),
-            _segment(fact, member_key="y", member_as_filed="qsr:TimHortonsMember")]
-    db_session.add_all(rows)
+    _, fact = await _seed(db_session, segment=True)
+    row = _segment(fact)
+    db_session.add(row)
     await db_session.flush()
-    assert len(rows) == 3
+    assert row.id is not None
 
-    honest = await segment_payload_citation(db_session, rows[0])
+    honest = await segment_payload_citation(db_session, row)
     assert honest is not None
     assert (honest.accession_number, honest.member.axis, honest.member.member) == (
-        "0001618756-26-000017", "us-gaap:StatementBusinessSegmentsAxis", "qsr:TimHortonsMember",
+        "0000016732-25-000112", "us-gaap:StatementBusinessSegmentsAxis", "cpb:MealsBeveragesMember",
     )
-    for wrong in rows[1:]:
-        assert await segment_payload_citation(db_session, wrong) is None
-        out = await member_figure_out(db_session, wrong)
+    out = await member_figure_out(db_session, row)
+    assert (out.value, out.unit, out.provenance.canonical_concept) == (6050000000.0, "USD", "segment_revenue")
+    for field, wrong in (("accession_number", None), ("member_as_filed", "cpb:SnacksMember")):
+        original = getattr(row, field)
+        setattr(row, field, wrong)
+        await db_session.flush()
+        assert await segment_payload_citation(db_session, row) is None
+        out = await member_figure_out(db_session, row)
         assert (out.value, out.reason, out.provenance) == (None, UNRESOLVABLE, None)
+        setattr(row, field, original)
+        await db_session.flush()
 
 
 @pytest.mark.parametrize(
@@ -181,6 +198,14 @@ async def test_a_segment_figure_cites_its_fact_and_must_agree_with_its_own_copy(
         ("canonical unit differs", {"fact_changes": {"unit": "CAD"}}, {}),
         ("raw unit differs", {"raw_changes": {"unit": "CAD"}}, {}),
         ("fiscal year differs", {}, {"fiscal_year": 2024}),
+        ("another brand", {}, {"brand_key": "burger_king"}),
+        ("wrong identity axis", {}, {"source_axis": CLASS_AXIS}),
+        ("wrong figure", {}, {"figure": "impairment"}),
+        ("wrong measurement", {}, {"figure": "impairment", "formula_version": "brand_impairment_v2"}),
+        ("unknown formula", {}, {"formula_version": "missing_review_spec"}),
+        ("normalized context differs", {"fact_changes": {"context_key": {
+            CLASS_AXIS: "trade_names", SEGMENT_AXIS: "qsr:BurgerKingMember",
+        }}}, {"brand_key": "burger_king"}),
         ("axis not in the context", {"dimensions": {CLASS_AXIS: "us-gaap:TradeNamesMember"}}, {}),
         ("raw accession differs", {"raw_changes": {"accession_number": "0001618756-25-000001"}}, {}),
         ("raw period differs", {"raw_changes": {"period_end": date(2024, 12, 31)}}, {}),
@@ -200,6 +225,50 @@ async def test_a_broken_link_means_no_citation_and_no_value(db_session, name, se
     assert await brand_figure_citation(db_session, row) is None, name
     out = await member_figure_out(db_session, row)
     assert (out.value, out.reason, out.provenance) == (None, UNRESOLVABLE, None), name
+
+
+@pytest.mark.parametrize("changes", [
+    {"member_key": "snacks"}, {"canonical_concept": "segment_operating_income"}, {"axis": CLASS_AXIS},
+])
+@requires_db
+async def test_a_segment_must_match_the_sources_member_and_measure(db_session, changes) -> None:
+    _, fact = await _seed(db_session, segment=True)
+    row = _segment(fact, **changes)
+    db_session.add(row)
+    await db_session.flush()
+    assert row.id is not None
+    assert await segment_payload_citation(db_session, row) is None
+    out = await member_figure_out(db_session, row)
+    assert (out.value, out.reason, out.provenance) == (None, UNRESOLVABLE, None)
+
+
+@pytest.mark.parametrize("case", ["historical", "superseded", "qualified", "comparative"])
+@requires_db
+async def test_valid_contexts_and_historical_sources_are_not_withheld(db_session, case) -> None:
+    seed, changes = {}, {}
+    dimensions = dict(QSR_CONTEXT)
+    if case == "historical":
+        seed = {"fact_changes": {"mapping_version": "concepts_v19"}}
+        changes = {"mapping_version": "concepts_v19"}
+    elif case == "superseded":
+        seed = {"fact_changes": {"superseded": True}}
+    elif case == "qualified":
+        dimensions["us-gaap:FairValueByMeasurementFrequencyAxis"] = "us-gaap:FairValueMeasurementsNonrecurringMember"
+        seed = {"dimensions": dimensions}
+    else:
+        end = date(2024, 12, 31)
+        seed = {"raw_changes": {"period_end": end}, "fact_changes": {"period_end": end, "fiscal_year": 2024}}
+        changes = {"period_end": end, "fiscal_year": 2024}
+    _, fact = await _seed(db_session, **seed)
+    row = _brand(fact, **changes)
+    db_session.add(row)
+    await db_session.flush()
+    assert row.id is not None
+    out = await member_figure_out(db_session, row)
+    assert (out.value, out.unit, out.reason) == (6224000000.0, "USD", None)
+    assert out.provenance is not None
+    assert out.provenance.member.member == "qsr:TimHortonsMember"
+    assert out.provenance.member.dimensions == dimensions
 
 
 @requires_db
