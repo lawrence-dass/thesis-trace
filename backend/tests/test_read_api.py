@@ -91,7 +91,7 @@ OLD_PROVENANCE_KEYS = {
 
 
 def _provenances(node):
-    """Every dict in a response shaped like a Provenance or a ChangeProvenance."""
+    """Every provenance-shaped dict in the overview (which has no ChangeProvenance)."""
     if isinstance(node, dict):
         if "derivation" in node and "canonical_concept" in node:
             yield node
@@ -109,14 +109,10 @@ async def test_existing_provenance_only_gains_a_null_member(seeded_app) -> None:
         resp = await client.get("/api/companies/SHOP/overview")
     assert resp.status_code == 200
     found = list(_provenances(resp.json()))
-    with_member = [p for p in found if "member" in p]
-    assert len(with_member) > 0, "read no Provenance at all"
+    assert len(found) > 0, "read no Provenance at all"
     for p in found:
-        if "member" in p:
-            assert set(p) == OLD_PROVENANCE_KEYS | {"member"}, sorted(set(p))
-            assert p["member"] is None, p
-        else:  # ChangeProvenance, which this story does not touch
-            assert set(p) == OLD_PROVENANCE_KEYS, sorted(set(p))
+        assert set(p) == OLD_PROVENANCE_KEYS | {"member"}, sorted(set(p))
+        assert p["member"] is None, p
 
 
 @requires_db

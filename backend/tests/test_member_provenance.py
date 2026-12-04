@@ -20,7 +20,7 @@ from api.member_provenance import (
     member_figure_out,
     segment_payload_citation,
 )
-from api.schemas import MemberCitation, MemberFigureOut, Provenance
+from api.schemas import ChangeProvenance, MemberCitation, MemberFigureOut, Provenance
 from app.models import BrandFigure, CanonicalMemberFact, RawFact, SegmentPayload
 from canonicalization.mappings import MAPPING_VERSION
 from tests.conftest import requires_db
@@ -127,6 +127,15 @@ def test_existing_provenance_gains_one_null_key() -> None:
     assert p.model_dump() == {
         "accession_number": "a", "canonical_concept": "revenue", "fiscal_year": 2025,
         "period_end": None, "source_filing_form": None, "derivation": None, "member": None,
+    }
+
+
+def test_change_provenance_keeps_its_original_shape() -> None:
+    p = ChangeProvenance(accession_number="a", canonical_concept="revenue", fiscal_year=2025,
+                         period_end="2025-12-31")
+    assert p.model_dump() == {
+        "accession_number": "a", "canonical_concept": "revenue", "fiscal_year": 2025,
+        "period_end": "2025-12-31", "source_filing_form": None, "derivation": None,
     }
 
 

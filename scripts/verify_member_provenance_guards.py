@@ -37,6 +37,7 @@ BUILDER, SCHEMAS = "api/member_provenance.py", "api/schemas.py"
 QSR_TEST = "test_a_qsr_brand_cites_its_brand_not_its_class_member"
 BROKEN = "test_a_broken_link_means_no_citation_and_no_value"
 GOLDEN = "test_dimensioned_figures_match_golden"
+ADDITIVE = "test_existing_provenance_only_gains_a_null_member"
 CITATION_VALIDATOR = ("    if self.dimensions.get(self.axis) != self.member:", "    if False:")
 FIGURE_VALIDATOR = (
     "        if self.value is not None and (self.provenance is None or self.provenance.member is None):",
@@ -50,6 +51,16 @@ def _drop(line: str) -> tuple[str, str]:
 
 # name -> ([(file, old, new), ...], test that must fail)
 CASES = {
+    "one_scalar_member_key_omitted": (
+        [(SCHEMAS, "from pydantic import BaseModel, model_validator",
+          "from pydantic import BaseModel, model_serializer, model_validator"),
+         (SCHEMAS, "\n\nclass MemberFigureOut(BaseModel):",
+          '\n\n    @model_serializer(mode="wrap")\n'
+          '    def _omit_one_member(self, handler):\n'
+          '        result = handler(self)\n'
+          '        if self.canonical_concept == "total_assets":\n'
+          '            result.pop("member", None)\n'
+          '        return result\n\n\nclass MemberFigureOut(BaseModel):')], ADDITIVE),
     "class_member_cited": (
         [(BUILDER, "member=dimensions[axis],", "member=fact.member_as_filed,"), (SCHEMAS, *CITATION_VALIDATOR)],
         QSR_TEST),
@@ -134,8 +145,9 @@ def run_case(case: str) -> int:
     install_mutant(case)
     expected = CASES[case][1]
     reports, output = Reports(), io.StringIO()
+    tests = [f"tests/test_read_api.py::{ADDITIVE}"] if expected == ADDITIVE else TESTS
     with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
-        result = pytest.main(["-q", "--tb=short", "-p", "no:randomly", "-p", "no:cacheprovider", *TESTS],
+        result = pytest.main(["-q", "--tb=short", "-p", "no:randomly", "-p", "no:cacheprovider", *tests],
                              plugins=[reports])
     failed = {nodeid.split("::")[-1].split("[")[0] for nodeid in reports.failures}
     if (result != pytest.ExitCode.TESTS_FAILED or reports.errors or reports.skipped
