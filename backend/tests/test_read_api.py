@@ -85,6 +85,36 @@ async def test_overview_returns_scores_with_provenance(seeded_app) -> None:
     assert roa["provenance"][0]["accession_number"].startswith("0001594805")
 
 
+OLD_PROVENANCE_KEYS = {
+    "accession_number", "canonical_concept", "fiscal_year", "period_end", "source_filing_form", "derivation",
+}
+
+
+def _provenances(node):
+    """Every provenance-shaped dict in the overview (which has no ChangeProvenance)."""
+    if isinstance(node, dict):
+        if "derivation" in node and "canonical_concept" in node:
+            yield node
+        for value in node.values():
+            yield from _provenances(value)
+    elif isinstance(node, list):
+        for value in node:
+            yield from _provenances(value)
+
+
+@requires_db
+async def test_existing_provenance_only_gains_a_null_member(seeded_app) -> None:
+    """Story 13.7a AC 1: the extension is additive for every existing consumer."""
+    async with AsyncClient(transport=ASGITransport(app=seeded_app), base_url="http://test") as client:
+        resp = await client.get("/api/companies/SHOP/overview")
+    assert resp.status_code == 200
+    found = list(_provenances(resp.json()))
+    assert len(found) > 0, "read no Provenance at all"
+    for p in found:
+        assert set(p) == OLD_PROVENANCE_KEYS | {"member"}, sorted(set(p))
+        assert p["member"] is None, p
+
+
 @requires_db
 async def test_uncovered_company_is_not_available(seeded_app) -> None:
     async with AsyncClient(transport=ASGITransport(app=seeded_app), base_url="http://test") as client:

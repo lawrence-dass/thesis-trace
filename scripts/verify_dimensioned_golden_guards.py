@@ -71,8 +71,10 @@ CASES = {
         "value=row.value + 1,", MATCH),
     "segment_member_citation_lost": (
         SEGMENTS, "member_as_filed=row.member_as_filed,", "member_as_filed=None,", MATCH),
-    # The harness itself: each check is needed.
-    "stored_comparison_off": (HARNESS, "    assert not wrong, f", "    assert True, f", BITES),
+    # Citation verification independently covers the stored fields now, including
+    # unit. Bypass BOTH comparisons to prove the negative controls reject actual
+    # acceptance, rather than crediting a different assertion's message mismatch.
+    "stored_comparison_off": (HARNESS, "    assert not wrong, f", "    return\n    assert not wrong, f", BITES),
     "filing_comparison_off": (
         HARNESS, '    assert found == {(_amount(figure["value"]), figure["unit"])}, (',
         "    assert True, (", BITES),
