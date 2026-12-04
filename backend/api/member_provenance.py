@@ -13,10 +13,11 @@ dimensions. For QSR that is the brand (qsr:TimHortonsMember), while the fact's
 
 from __future__ import annotations
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.schemas import MemberCitation, MemberFigureOut, Provenance
-from app.models import BrandFigure, CanonicalMemberFact, RawFact, SegmentPayload
+from app.models import BrandFigure, CanonicalMemberFact, Filing, RawFact, SegmentPayload
 from canonicalization.mappings import resolve_brand_identity
 from formulas.engine import load_spec
 
@@ -49,15 +50,21 @@ def _identity_agrees(row, fact: CanonicalMemberFact, dimensions: dict, axis: str
 async def _chain(session: AsyncSession, row, axis: str) -> Provenance | None:
     if row.source_member_fact_id is None:
         return None
-    fact = await session.get(CanonicalMemberFact, row.source_member_fact_id)
-    if fact is None or fact.selected_from_raw_fact_id is None:
+    source = (await session.execute(
+        select(CanonicalMemberFact, RawFact, Filing)
+        .outerjoin(RawFact, RawFact.id == CanonicalMemberFact.selected_from_raw_fact_id)
+        .outerjoin(Filing, Filing.accession_number == RawFact.accession_number)
+        .where(CanonicalMemberFact.id == row.source_member_fact_id)
+    )).one_or_none()
+    if source is None:
         return None
-    raw = await session.get(RawFact, fact.selected_from_raw_fact_id)
-    if raw is None:
+    fact, raw, filing = source
+    if raw is None or filing is None:
         return None
     dimensions = fact.dimensions or {}
     agrees = (
         fact.issuer_cik == row.issuer_cik
+        and filing.issuer_cik == row.issuer_cik
         and fact.fiscal_year == row.fiscal_year
         and fact.period_end == row.period_end
         and fact.value == row.value
@@ -72,6 +79,9 @@ async def _chain(session: AsyncSession, row, axis: str) -> Provenance | None:
     )
     if not agrees:
         return None
+    if isinstance(row, SegmentPayload):
+        if (row.accession_number, row.member_as_filed) != (fact.accession_number, fact.member_as_filed):
+            return None
     return Provenance(
         accession_number=fact.accession_number,
         canonical_concept=fact.canonical_concept,
@@ -92,15 +102,7 @@ async def brand_figure_citation(session: AsyncSession, row: BrandFigure) -> Prov
 
 
 async def segment_payload_citation(session: AsyncSession, row: SegmentPayload) -> Provenance | None:
-    provenance = await _chain(session, row, row.axis)
-    if provenance is None:
-        return None
-    # The row keeps its own copy of the citation (13.5b); it must not disagree. (The
-    # identity map returns the fact `_chain` already loaded; no second query.)
-    fact = await session.get(CanonicalMemberFact, row.source_member_fact_id)
-    if (row.accession_number, row.member_as_filed) != (fact.accession_number, fact.member_as_filed):
-        return None
-    return provenance
+    return await _chain(session, row, row.axis)
 
 
 async def member_figure_out(session: AsyncSession, row: BrandFigure | SegmentPayload) -> MemberFigureOut:

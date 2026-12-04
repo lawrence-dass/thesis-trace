@@ -192,6 +192,11 @@ async def test_a_segment_figure_cites_its_fact_and_must_agree_with_its_own_copy(
     [
         ("no source id", {}, {"source_member_fact_id": None}),
         ("issuer differs", {"fact_changes": {"issuer_cik": "0000016732"}}, {}),
+        ("issuer differs on a declared brand", {"dimensions": {CLASS_AXIS: "cpb:TrademarksKettleBrandMember"},
+          "fact_changes": {"issuer_cik": CPB, "member_key": "kettle",
+                           "member_as_filed": "cpb:TrademarksKettleBrandMember",
+                           "context_key": {CLASS_AXIS: "kettle"}}},
+         {"brand_key": "kettle", "source_axis": CLASS_AXIS}),
         ("period differs", {}, {"period_end": date(2024, 12, 31)}),
         ("value differs", {}, {"value": VALUE + 1}),
         ("unit differs", {}, {"unit": "CAD"}),
@@ -238,6 +243,21 @@ async def test_a_segment_must_match_the_sources_member_and_measure(db_session, c
     await db_session.flush()
     assert row.id is not None
     assert await segment_payload_citation(db_session, row) is None
+    out = await member_figure_out(db_session, row)
+    assert (out.value, out.reason, out.provenance) == (None, UNRESOLVABLE, None)
+
+
+@requires_db
+async def test_the_filing_must_belong_to_the_figure_issuer(db_session) -> None:
+    raw, fact = await _seed(db_session)
+    await _issuer(db_session, CPB, "CPB")
+    await _filing(db_session, CPB, SEGMENT_ACCN, 2025)
+    raw.accession_number = fact.accession_number = SEGMENT_ACCN
+    row = _brand(fact)
+    db_session.add(row)
+    await db_session.flush()
+    assert row.id is not None
+    assert await brand_figure_citation(db_session, row) is None
     out = await member_figure_out(db_session, row)
     assert (out.value, out.reason, out.provenance) == (None, UNRESOLVABLE, None)
 

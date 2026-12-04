@@ -64,6 +64,8 @@ CASES = {
     "taxonomy_dropped_golden": (
         [(BUILDER, 'xbrl_concept=f"{raw.taxonomy}:{raw.concept}",', "xbrl_concept=raw.concept,")], GOLDEN),
     "issuer_unchecked": ([(BUILDER, *_drop("        fact.issuer_cik == row.issuer_cik\n        and "))], BROKEN),
+    "filing_issuer_unchecked": ([(BUILDER, *_drop("        and filing.issuer_cik == row.issuer_cik\n"))],
+                                "test_the_filing_must_belong_to_the_figure_issuer"),
     "period_unchecked": ([(BUILDER, *_drop("        and fact.period_end == row.period_end\n"))], BROKEN),
     "value_unchecked": ([(BUILDER, *_drop("        and fact.value == row.value\n"))], BROKEN),
     "year_unchecked": ([(BUILDER, *_drop("        and fact.fiscal_year == row.fiscal_year\n"))], BROKEN),
