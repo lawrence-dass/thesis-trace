@@ -152,3 +152,97 @@ names" for every QSR brand.
 - The `None` guards on missing source and raw ids are equivalent mutants today, because of
   SQLAlchemy's `get(None)` behaviour (script header). Check that keeping them is the right call.
 - Not verified: anything rendered. No endpoint uses this until 13.7b.
+
+## Codex review (2026-12-03)
+
+Reviewed fb25da5 against e994bfc, following `docs/CODE_REVIEW.md`. Three blocking
+agreement gaps and two should-fix verification gaps were reproduced and fixed in
+separate commits. No database rows were changed by this review. Story and sprint
+status remain `review`; this review does not merge or deploy.
+
+### Review findings
+
+- [x] **F1, blocking — currency and fiscal-year disagreements were emitted.**
+  Persisted a CAD row backed by USD facts, separately changed the canonical/raw
+  unit, and changed only the row's year. `member_figure_out` still emitted the
+  value and citation in each case. The guarded temporary probe suite exited 2
+  with `6224000000.0 != None`. Fixed in **c86a43f**: compare units across all three
+  records and the row/fact fiscal year; golden citations also check the unit.
+  No comparison to the filing's fiscal year or calendar-year arithmetic is added.
+  Its new citation-unit assertion also made the old `stored_comparison_off`
+  mutation redundant: rerunning that audit case exited 2 because only a message
+  mismatch failed, while its intended negative controls passed. The case now
+  bypasses both independent store/citation comparisons, so it proves actual
+  acceptance is rejected; no production check is weakened.
+- [x] **F2, blocking — another identity or measurement could be cited.** A Burger
+  King row could cite Tim Hortons; segment keys/measures could cite unrelated
+  facts. The segment test even accepted `segment_revenue` backed by a brand
+  carrying-value fact. Those persisted probes also emitted 6224000000 instead of
+  withholding it (same command, exit 2). Fixed in **2116210**: check segment key,
+  concept and mapped axis; connect brands through the existing identity resolver
+  and the stamped formula's figure/input declarations. Verify the normalized
+  context against the verbatim source first. The fixture's "shaped as stored"
+  claim was wrong: QSR's canonical key is `trade_names`, not `tim_hortons`, and its
+  normalized context is not empty. Corrected that fixture and gave segments a
+  genuine CPB revenue shape. Qualifiers, renames, historical mappings and
+  superseded facts are preserved rather than rejected merely for being old.
+- [x] **F3, blocking — an accession owned by another issuer was accepted.** Set
+  both the canonical and raw accession to a CPB filing while retaining a QSR row
+  and fact issuer. Every foreign key remained valid, and the original builder
+  emitted the value. Fixed in **aa75ff5**: include the owning filing in the
+  agreement check. One outer-join query loads the entire chain; segment copy
+  checks run while those objects are available. The old identity-map comment
+  did not guarantee no extra query; the code was wrong, not that performance
+  intent. The new sweep verifies one builder SELECT per current value.
+- [x] **F4, should-fix — missing-object guards had no failure witness.** Removing
+  the old `fact is None` guard, then the old `raw is None` guard, independently
+  left all **33** then-current member tests passing (`make test-one
+  T=tests/test_member_provenance.py`, exit 0). Null IDs had been tested, not
+  non-null lookups returning nothing. Fixed in **d81928e**: fake coherent query
+  results exercise missing canonical/raw/filing objects for both stores without
+  disabling foreign keys. The assertions require an absence without an exception,
+  so a broken guard produces a named test verdict rather than credit for a crash.
+  A literal filed zero is also tested and audited as a value, never as missing.
+- [x] **F5, should-fix — the additive check accepted a partial omission.** A
+  temporary serializer omitted `member` only for total-assets citations. The
+  original `make test-one T=tests/test_read_api.py::test_existing_provenance_only_gains_a_null_member`
+  still exited 0 (`1 passed`); a second HTTP probe proved both omitted and present
+  keys reached the response. Its classification depended on the field under test,
+  and this overview contains no `ChangeProvenance`. Fixed in **a46f46d**: every
+  provenance-shaped overview object must have the added null field; separately
+  pin the unchanged change-provenance schema. The same partial omission is audited.
+
+The scratch probes were removed after durable regressions replaced them. All
+tracked mutation edits were restored before the fixes. No confirmed finding
+remains unfixed.
+
+### Evidence, boundaries and final checks
+
+- Independently reran the dev sweep through a connection forced to
+  `default_transaction_read_only=on`, confirmed with `SHOW transaction_read_only`.
+  All **143** current values resolve: 86 carrying, 5 impairment, 4 disclosure and
+  48 segment. Exactly QSR's **30** citations name the brand rather than the class.
+  Measured **143 builder SELECTs**. Comparing all **386** stored values with the
+  original builder found no newly withheld previously citable figure.
+- Positive regressions preserve comparative periods, qualifiers, retained older
+  mappings, superseded source facts and filed zeros. The float presentation
+  boundary is unchanged (the story's explicit scope). No source amount is computed
+  or defaulted on read; formula declarations are only read to verify measurement.
+- Historical identity resolution still uses the existing resolver, as the
+  architecture requires; the deferred version-aware identity subsystem was not
+  built here. No mapping/spec change or blanket current-version restriction was
+  added. Future changes to historical identity declarations remain that existing
+  deferred concern, not a claim this review verified.
+- The early null-ID and axis-presence checks remain explicit. Removing both after
+  the join/identity fix left all **42** then-current member tests passing: the
+  empty join and identity checks already give the same absence. Missing objects
+  themselves are not equivalent to exceptions. The updated audit distinguishes
+  those cases and no longer relies on `session.get(None)` or its warning.
+- Final commands after the last edit: `make test`, `make lint`, frontend tests,
+  types and lint, plus the member-provenance, dimensioned-golden and impairment
+  mutation audits. Exact counts are in the review report. The new audit contains
+  **29** cases, including partial scalar-field omission.
+- No SEC, Tiingo or Bank of Canada requests; no dev/production writes, endpoint,
+  page, migration, mapping or formula-spec change. Production rows and rendered
+  behavior remain unverified. Existing financial-provider fixture authentication
+  and the deferred raw-backlink scope were not reopened.

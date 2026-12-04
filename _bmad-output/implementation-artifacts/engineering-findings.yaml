@@ -7018,3 +7018,13 @@ story_13_7a_every_member_figure_cites_its_fact:
     the rows a member_as_filed citation would have mislabelled. No segment row differs.
   not_rendered: >
     Nothing reads these citations until 13.7b's section; 13.8a renders them.
+  codex_review_2026_12_03: >
+    Independently corroborated the 143 current values and 30 QSR brand/class
+    differences on a connection forced read-only. The enhanced builder performs
+    one SELECT per value. Comparing all 386 stored values with the original builder
+    found no new withholding. Fixed previously unchecked units/years, brand and
+    segment identities/measures, and ownership of the cited filing; added missing
+    object verdicts and complete additive-field coverage. Existing scalar producers
+    remain untouched. The identity resolver's deferred historical-version concern
+    stays deferred; no mapping/spec changes or current-version restriction added.
+    No provider requests or dev/production writes. See the story's review section.
