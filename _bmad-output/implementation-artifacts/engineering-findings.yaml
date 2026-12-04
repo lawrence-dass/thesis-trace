@@ -7029,3 +7029,37 @@ story_13_7a_every_member_figure_cites_its_fact:
     remain untouched. The identity resolver's deferred historical-version concern
     stays deferred; no mapping/spec changes or current-version restriction added.
     No provider requests or dev/production writes. See the story's review section.
+
+story_13_7b_render:
+  status: done
+  found: 2026-12-04
+  found_by: >
+    Story 13.7b's live-data DoD: the Acquired Brands section rendered on make api
+    (:8001) / make web (:3001) against the dev store. No EDGAR fetch; every figure
+    shown is a stored, already-cited value (13.7a).
+  question: >
+    Does every filer reach the right state, with every figure cited, on desktop and
+    phone, in both themes, by keyboard?
+  finding: >
+    YES. Subjects chosen by code path: CPB (named brands, brand-level impairment,
+    pre-acquisition comparative, nonrecurring fair value, a brand with no carrying
+    value, the 10% disclosure), QSR (filer_only impairment, brand-as-segment), ZTS
+    (aggregate only), OTEX (no_brand_intangibles), BCE (out_of_scope_ifrs), KO and
+    NKE (not_reviewed, worded as "does not mean it holds no brands"). Dev probe:
+    95 cited values, 0 withheld; CPB payload 118 ms. CPB's sentence matches the
+    mockup literally ("Rao's ... $1.47B, unchanged since it was acquired in FY2024").
+    At 360 and 390 px the year table opens at FY2025 with the brand column pinned
+    and nothing in the section overflows; light and dark both legible; the analyst
+    accordion opens with Enter and from a #acquired-brands-detail link, and the
+    existing #sensitivity anchor stays unique.
+  fixed_during_render: >
+    A Term inside the bar note pushed the following text onto new lines (Term's
+    panel is block-level); the terms now sit in their own row.
+  deferred: >
+    At 360/390 px the page scrolls sideways because Financial Health's citation
+    chips overflow. Pre-existing and outside this story's section; not a wrong
+    figure, so it goes to the backlog rather than the frozen list. Also deferred:
+    13.7a's citation builder runs one SELECT per brand value, so the overview's
+    query count grows with brand-years on brand filers (CPB ~95 values, 118 ms).
+    test_overview_query_count's fixture has no brand rows and cannot see it;
+    batching member_figure_out is backlog work, not a 13.7b criterion.

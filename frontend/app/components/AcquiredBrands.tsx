@@ -10,6 +10,7 @@ import { Card } from "./ui/Card";
 import { edgarFilingUrl } from "./ui/CitationChip";
 import { ScrollToNewest } from "./ui/ScrollToNewest";
 import { Term } from "./ui/Term";
+import type { TermId } from "./ui/termDefinitions";
 import { SensitivityDetails } from "./SensitivityDetails";
 import { possessive, shortName } from "./reverseDcfCard";
 import {
@@ -66,6 +67,21 @@ function CitedAmount({ figure, cik, className = "" }: { figure: MemberFigure; ci
     >
       {text}
     </a>
+  );
+}
+
+/** Jargon, each defined in place (AC 8). A flex row, where Term's collapsed panel
+ *  takes no width (Term.tsx, COLLAPSED_WIDTH), so the terms sit side by side. */
+function TermRow({ ids }: { ids: [TermId, string][] }) {
+  return (
+    <div className="mt-2 flex flex-wrap items-start gap-x-4 gap-y-1 text-caption text-[var(--color-ink-faint)]">
+      <span>{ids.length > 1 ? "Terms:" : "Term:"}</span>
+      {ids.map(([id, label]) => (
+        <Term key={id} id={id}>
+          {label}
+        </Term>
+      ))}
+    </div>
   );
 }
 
@@ -219,7 +235,7 @@ function DisclosureCallout({ series, name }: { series: BrandSeries | null | unde
         {whose} own statement · FY{d.latest.fiscal_year}
       </p>
       <p className="mt-1 text-[var(--color-ink)]">
-        <Term id="trade-name">Trade names</Term> carried at{" "}
+        Trade names carried at{" "}
         <span className="font-semibold text-[var(--color-brand-link)]">{moneyText(d.latest.carrying!)}</span> have an
         estimated fair value no more than 10% above what they are carried at.
         {d.first !== d.latest ? ` That figure was ${moneyText(d.first.carrying!)} in FY${d.first.fiscal_year}.` : ""}
@@ -227,6 +243,7 @@ function DisclosureCallout({ series, name }: { series: BrandSeries | null | unde
       <p className="mt-1 text-caption text-[var(--color-ink-faint)]">
         The 10% line is {whose}, not ThesisTrace&apos;s. The filing does not say which brands these are.
       </p>
+      <TermRow ids={[["trade-name", "trade name"]]} />
     </aside>
   );
 }
@@ -285,11 +302,13 @@ export function AcquiredBrandsSection({
           {isAggregateOnly(data) ? "" : "Brands are shown side by side, never added up into a score."}
         </p>
         <Bars rows={rows} cik={cik} />
+        {/* Plain sentences, then the terms in their own row: a Term's definition panel is
+            block-level, so text after one in a paragraph wraps under it (Term.tsx). */}
         <p className="mt-4 text-caption text-[var(--color-ink-muted)]">
-          Bars show each brand&apos;s latest <Term id="carrying-value">carrying value</Term>, on one scale for {name}{" "}
-          only. A dashed red end is the amount <Term id="impairment">written down</Term> that year. A change in carrying
-          value is not a write-down unless {name} reports one.
+          Bars show each brand&apos;s latest carrying value, on one scale for {name} only. A dashed red end is the
+          amount written down that year. A change in carrying value is not a write-down unless {name} reports one.
         </p>
+        <TermRow ids={[["carrying-value", "carrying value"], ["impairment", "written down"]]} />
         <div className="mt-5">
           <SensitivityDetails
             anchor={ACQUIRED_BRANDS_DETAIL_ANCHOR}
