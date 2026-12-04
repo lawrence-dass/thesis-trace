@@ -10,15 +10,12 @@ memory before import; no tracked file is touched.
 Where a validator would stop a mutant by raising (an error, not a kill), the case also
 switches that validator off, proving the TEST catches the wrong value on its own.
 
-Recorded, not tested — three equivalent mutants (same treatment as 13.4d's):
-- dropping `and axis in dimensions` turns a `None` into a KeyError on the next line,
-  never into a wrong citation;
-- dropping the `source_member_fact_id is None` guard, or the
-  `selected_from_raw_fact_id is None` half of the next one: `session.get(Model, None)`
-  returns None (with an SAWarning that it "may raise an error in a future release"), and
-  the following check returns None anyway. Run 2026-12-03, both left every test passing,
-  which is what "equivalent" means here. The guards stay so the result does not depend
-  on that warned-about behaviour.
+Equivalent guards remain explicit for clarity: without the early source-id check,
+the outer join returns no row for a null id; axis presence is also implied by the
+identity checks. Neither removal changes the output. A null raw id is handled by
+the outer join, without `get(None)` or SQLAlchemy's warning. Missing objects are
+NOT equivalent to exceptions: tests explicitly assert safe fallback, so removing
+those guards yields a named AssertionError instead of credit for a crash.
 """
 
 from __future__ import annotations
@@ -66,6 +63,15 @@ CASES = {
     "issuer_unchecked": ([(BUILDER, *_drop("        fact.issuer_cik == row.issuer_cik\n        and "))], BROKEN),
     "filing_issuer_unchecked": ([(BUILDER, *_drop("        and filing.issuer_cik == row.issuer_cik\n"))],
                                 "test_the_filing_must_belong_to_the_figure_issuer"),
+    "missing_member_unchecked": (
+        [(BUILDER, "    if source is None:\n        return None\n", "")],
+        "test_a_missing_lookup_is_an_absence_not_an_exception"),
+    "missing_raw_or_filing_unchecked": (
+        [(BUILDER, "    if raw is None or filing is None:\n        return None\n", "")],
+        "test_a_missing_lookup_is_an_absence_not_an_exception"),
+    "filed_zero_withheld": (
+        [(BUILDER, "    if row.value is None:", "    if not row.value:")],
+        "test_valid_contexts_and_historical_sources_are_not_withheld"),
     "period_unchecked": ([(BUILDER, *_drop("        and fact.period_end == row.period_end\n"))], BROKEN),
     "value_unchecked": ([(BUILDER, *_drop("        and fact.value == row.value\n"))], BROKEN),
     "year_unchecked": ([(BUILDER, *_drop("        and fact.fiscal_year == row.fiscal_year\n"))], BROKEN),

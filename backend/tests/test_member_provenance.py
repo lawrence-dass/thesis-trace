@@ -8,6 +8,8 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from types import SimpleNamespace
+from uuid import uuid4
 
 import pytest
 from pydantic import ValidationError
@@ -95,6 +97,18 @@ def _segment(fact, **changes) -> SegmentPayload:
     )
     values.update(changes)
     return SegmentPayload(**values)
+
+
+async def _assert_unresolvable(session, row, builder) -> None:
+    failure = None
+    try:
+        citation = await builder(session, row)
+        out = await member_figure_out(session, row)
+    except Exception as exc:
+        failure = type(exc).__name__
+    assert failure is None, f"a broken link must yield an absence, not raise {failure}"
+    assert citation is None
+    assert (out.value, out.reason, out.provenance) == (None, UNRESOLVABLE, None)
 
 
 # --- the schema ------------------------------------------------------------------
@@ -227,9 +241,7 @@ async def test_a_broken_link_means_no_citation_and_no_value(db_session, name, se
     await db_session.flush()
     assert row.id is not None, name
 
-    assert await brand_figure_citation(db_session, row) is None, name
-    out = await member_figure_out(db_session, row)
-    assert (out.value, out.reason, out.provenance) == (None, UNRESOLVABLE, None), name
+    await _assert_unresolvable(db_session, row, brand_figure_citation)
 
 
 @pytest.mark.parametrize("changes", [
@@ -262,7 +274,7 @@ async def test_the_filing_must_belong_to_the_figure_issuer(db_session) -> None:
     assert (out.value, out.reason, out.provenance) == (None, UNRESOLVABLE, None)
 
 
-@pytest.mark.parametrize("case", ["historical", "superseded", "qualified", "comparative"])
+@pytest.mark.parametrize("case", ["historical", "superseded", "qualified", "comparative", "zero"])
 @requires_db
 async def test_valid_contexts_and_historical_sources_are_not_withheld(db_session, case) -> None:
     seed, changes = {}, {}
@@ -275,20 +287,61 @@ async def test_valid_contexts_and_historical_sources_are_not_withheld(db_session
     elif case == "qualified":
         dimensions["us-gaap:FairValueByMeasurementFrequencyAxis"] = "us-gaap:FairValueMeasurementsNonrecurringMember"
         seed = {"dimensions": dimensions}
-    else:
+    elif case == "comparative":
         end = date(2024, 12, 31)
         seed = {"raw_changes": {"period_end": end}, "fact_changes": {"period_end": end, "fiscal_year": 2024}}
         changes = {"period_end": end, "fiscal_year": 2024}
+    else:
+        seed = {"raw_changes": {"value": Decimal("0")}, "fact_changes": {"value": Decimal("0")}}
+        changes = {"value": Decimal("0")}
     _, fact = await _seed(db_session, **seed)
     row = _brand(fact, **changes)
     db_session.add(row)
     await db_session.flush()
     assert row.id is not None
     out = await member_figure_out(db_session, row)
-    assert (out.value, out.unit, out.reason) == (6224000000.0, "USD", None)
+    assert (out.value, out.unit, out.reason) == ((0.0 if case == "zero" else 6224000000.0), "USD", None)
     assert out.provenance is not None
     assert out.provenance.member.member == "qsr:TimHortonsMember"
     assert out.provenance.member.dimensions == dimensions
+
+
+@pytest.mark.parametrize("store", ["brand", "segment"])
+@pytest.mark.parametrize("missing", ["member", "raw", "filing"])
+async def test_a_missing_lookup_is_an_absence_not_an_exception(store, missing) -> None:
+    """Exercise non-null dangling lookups without disabling database foreign keys."""
+    segment = store == "segment"
+    fact = CanonicalMemberFact(
+        id=uuid4(), issuer_cik=CPB if segment else QSR,
+        accession_number=SEGMENT_ACCN if segment else ACCN,
+        canonical_concept="segment_revenue" if segment else "brand_intangible_carrying_value",
+        member_key="meals_beverages" if segment else "trade_names",
+        member_as_filed="cpb:MealsBeveragesMember" if segment else "us-gaap:TradeNamesMember",
+        axis_as_filed=SEGMENT_AXIS if segment else CLASS_AXIS,
+        dimensions=SEGMENT_CONTEXT if segment else QSR_CONTEXT,
+        context_key={SEGMENT_AXIS: "meals_beverages"} if segment else {
+            **QSR_CONTEXT, CLASS_AXIS: "trade_names",
+        }, fiscal_year=2025, period_end=SEGMENT_END if segment else END,
+        value=SEGMENT_VALUE if segment else VALUE, unit="USD", selected_from_raw_fact_id=uuid4(),
+        mapping_version=MAPPING_VERSION,
+    )
+    raw = SimpleNamespace(accession_number=fact.accession_number, period_end=fact.period_end,
+                          value=fact.value, unit="USD", dimensions=fact.dimensions,
+                          taxonomy="us-gaap", concept="Revenues" if segment else CONCEPT)
+    filing = SimpleNamespace(issuer_cik=fact.issuer_cik)
+    # A raw miss also misses the filing, which is outer-joined THROUGH the raw fact.
+    result = None if missing == "member" else (
+        fact, None if missing == "raw" else raw, None if missing in {"raw", "filing"} else filing,
+    )
+
+    class MissingLookup:
+        async def execute(self, statement):
+            return SimpleNamespace(one_or_none=lambda: result)
+
+    row = _segment(fact) if segment else _brand(fact)
+    assert row.source_member_fact_id is not None
+    builder = segment_payload_citation if segment else brand_figure_citation
+    await _assert_unresolvable(MissingLookup(), row, builder)
 
 
 @requires_db
