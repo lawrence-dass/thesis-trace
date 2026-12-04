@@ -227,7 +227,7 @@ development_status:
   13-6b-golden-entries-for-every-filer-resolving-or-not: done  # merged #198, 2026-12-03
   13-6c-qsr-s-impairment-reason-matches-what-it-files: done  # merged #199, 2026-12-03 (D-w), #197
   13-7a-provenance-carries-the-member: done  # merged #200, 2026-12-04, #187
-  13-7b-the-acquisition-performance-section: ready-for-dev  # mockup C chosen 2026-12-04, #188
+  13-7b-the-acquisition-performance-section: review  # mockup C chosen 2026-12-04, #188
   13-8a-every-filer-rendered-chosen-by-code-path: backlog
   13-8b-every-data-quality-row-this-epic-raised-dispositioned: backlog
   epic-13-retrospective: optional

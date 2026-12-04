@@ -7052,6 +7052,13 @@ story_13_7b_render:
     and nothing in the section overflows; light and dark both legible; the analyst
     accordion opens with Enter and from a #acquired-brands-detail link, and the
     existing #sensitivity anchor stays unique.
+  coverage: >
+    No new concept, so no per-year EDGAR check. The values shown are pinned against
+    hand-read instances by phase1_golden.yaml's `dimensioned` block (13.6b): CPB,
+    QSR, ZTS resolving; OTEX, SHOP, CP absent. Re-read acquisition_epic_scoped_to_us_gaap_filers
+    (BCE/SU/CCJ out of scope by decision, rendered as such) and brand_carrying_value_v1's
+    note (Allied Brands / Pop Secret FY2024 are filed nonrecurring fair values, D-b,
+    marked * on the page, not a gap).
   fixed_during_render: >
     A Term inside the bar note pushed the following text onto new lines (Term's
     panel is block-level); the terms now sit in their own row.

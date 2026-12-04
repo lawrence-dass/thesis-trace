@@ -4,7 +4,7 @@ baseline_commit: 6b260ac
 
 # Story 13.7b: The acquisition-performance section
 
-Status: ready-for-dev
+Status: review
 
 GitHub: #188 (milestone M2: Page ready, due 2027-01-08). Estimate 2-3 days.
 
@@ -106,55 +106,55 @@ no mapping version, no formula spec, no rescore, no EDGAR fetch.
 
 ## Tasks / Subtasks
 
-- [ ] **1. Coverage declaration** (AC 9): `backend/brands/specs/brand_coverage_v1.yaml` (frozen once
+- [x] **1. Coverage declaration** (AC 9): `backend/brands/specs/brand_coverage_v1.yaml` (frozen once
       stamped, like `segment_kinds_v1.yaml`) with OTEX, SHOP, CP → `no_brand_intangibles`, BCE, SU,
       CCJ → `out_of_scope_ifrs`, an `undeclared: not_reviewed` default, and a `note` per entry citing
       `acquisition_epic_scoped_to_us_gaap_filers`. Loader `backend/brands/coverage.py` with a test that
       every declared CIK is in the universe and that CPB, QSR and ZTS are NOT declared absent.
-- [ ] **2. API** (AC 1, 4, 7, 9): `CompanyOverviewOut.acquired_brands: AcquiredBrandsOut` (always
+- [x] **2. API** (AC 1, 4, 7, 9): `CompanyOverviewOut.acquired_brands: AcquiredBrandsOut` (always
       present). Shape: `status` (`ok` | `insufficient_data`), `reason_code`, `reason_note`,
       `segment_kind`, `impairment_level`, `latest_fiscal_year`, `brands[]` (label, kind, years[] of
       {fiscal_year, period_end, carrying: MemberFigureOut | None, impairment: MemberFigureOut | None,
       basis, caveats}), `filer_total` and `residual` (same row shape or None), `disclosure` (rows or
       None). Read rows at the CURRENT `MAPPING_VERSION` and the three current formula versions only
       (13.6c F2). Built in a new `backend/api/acquired_brands.py`, called from `get_company_overview`.
-- [ ] **3. API tests** (AC 1, 4, 7, 9): seeded rows with literal expectations: an uncited value comes
+- [x] **3. API tests** (AC 1, 4, 7, 9): seeded rows with literal expectations: an uncited value comes
       back `value=None` with `provenance_unresolvable`; a pre-acquisition year carries its caveat; an
       old formula version's row is ignored; an undeclared filer with no rows is `not_reviewed`; a
       declared-absent filer WITH rows returns the rows; the overview's other keys are unchanged.
-- [ ] **4. Sentence** (AC 3): pure function `acquiredBrandsSentence(payload, displayName)` in
+- [x] **4. Sentence** (AC 3): pure function `acquiredBrandsSentence(payload, displayName)` in
       `frontend/app/components/acquiredBrands.ts`. Unit tests with literal strings for CPB, QSR and
       ZTS shapes, plus: a largest brand whose value moved after acquisition does NOT say "unchanged";
       a latest year with no write-down says "filed no brand write-down in FY{y}"; a display name
       ending in "'s" never yields "'s's".
-- [ ] **5. Component** (AC 1, 2, 5, 6, 7, 8, 10, 11): `AcquiredBrands.tsx` per mockup C. Bars on one
+- [x] **5. Component** (AC 1, 2, 5, 6, 7, 8, 10, 11): `AcquiredBrands.tsx` per mockup C. Bars on one
       within-filer scale; status icon + words; stub with text equivalent; callout; accordion with the
       year table (sticky brand column, opens at newest year, scroll cue); absence card. Amounts via
       `compactAmount`. Render test per state: brand-level, filer-only, aggregate-only, each absence
       reason.
-- [ ] **6. Terms** (AC 8): `carrying-value`, `impairment`, `trade-name` in `termDefinitions.ts`, bump
+- [x] **6. Terms** (AC 8): `carrying-value`, `impairment`, `trade-name` in `termDefinitions.ts`, bump
       `TERM_DEFINITIONS_VERSION` to v4, comment saying why.
-- [ ] **7. Page** (AC 9, D-ac): section `acquired-brands` in `SECTIONS` and `page.tsx`, with a
+- [x] **7. Page** (AC 9, D-ac): section `acquired-brands` in `SECTIONS` and `page.tsx`, with a
       `FreshnessNote` for the latest fiscal year (none on an absence card).
-- [ ] **8. Live-data DoD** (a figure is rendered to a user):
-  - [ ] 8.1 `engineering-findings.yaml`: re-read `acquisition_epic_scoped_to_us_gaap_filers` and the
+- [x] **8. Live-data DoD** (a figure is rendered to a user):
+  - [x] 8.1 `engineering-findings.yaml`: re-read `acquisition_epic_scoped_to_us_gaap_filers` and the
         13.7a dev sweep before coding. No new EDGAR fetch is needed or planned.
-  - [ ] 8.2 Per-year coverage: **not applicable, no new concept.** Every value shown is already
+  - [x] 8.2 Per-year coverage: **not applicable, no new concept.** Every value shown is already
         verified against filings by 13.6b's golden entries; record that, with the entry names.
-  - [ ] 8.3 Before treating any row as a defect, grep the mapping spec `note` (e.g. Allied Brands'
+  - [x] 8.3 Before treating any row as a defect, grep the mapping spec `note` (e.g. Allied Brands'
         and Pop Secret's FY2024 `nonrecurring_fair_value` basis is a filed fact, not a gap).
-  - [ ] 8.4 Golden fixture: **not applicable**, no golden entries are added.
-  - [ ] 8.5 Render on `make api` + `make web`, chosen by code path: CPB (brand-level impairment,
+  - [x] 8.4 Golden fixture: **not applicable**, no golden entries are added.
+  - [x] 8.5 Render on `make api` + `make web`, chosen by code path: CPB (brand-level impairment,
         pre-acquisition Rao's, fair-value rows, Late July, disclosure, filer total and residual), QSR
         (brands as segments, `filer_only`, Firehouse pre-acquisition), ZTS (aggregate only), OTEX
         (`no_brand_intangibles`), KO (`not_reviewed`), BCE (`out_of_scope_ifrs`). Both themes,
         keyboard (Term, accordion), 360px and 390px.
-  - [ ] 8.6 Record the render in `engineering-findings.yaml` (`story_13_7b_render`).
-  - [ ] 8.7 Triage anything found: blocking only if it contradicts these ACs or shows a wrong figure;
+  - [x] 8.6 Record the render in `engineering-findings.yaml` (`story_13_7b_render`).
+  - [x] 8.7 Triage anything found: blocking only if it contradicts these ACs or shows a wrong figure;
         else `engineering-findings.yaml` and 13.8a.
-- [ ] **9. Records:** sprint-status 13.7a `done # merged #200, 2026-12-04`, 13.7b `review`, glance
+- [x] **9. Records:** sprint-status 13.7a `done # merged #200, 2026-12-04`, 13.7b `review`, glance
       counts; "Review focus" below.
-- [ ] **10. Pre-review checks** after the last edit: `make test`, `make lint`, frontend tests and `tsc`.
+- [x] **10. Pre-review checks** after the last edit: `make test`, `make lint`, frontend tests and `tsc`.
       Mutations, each must fail a test: drop the "unchanged" equality check; replace `compactAmount`
       with `toFixed(2)`; remove the status icon/words (keep colour); infer absence from missing rows;
       emit an uncited value as a number; draw the disclosure beside Rao's. Results go in the PR body.
@@ -200,3 +200,5 @@ no mapping version, no formula spec, no rescore, no EDGAR fetch.
 - The absence path: is any filer able to read "no brands" when it was never reviewed?
 - The version filters in `acquired_brands.py`: an old formula version's rows must never mix in.
 - Not verified: production data (Render), which may lag dev until a pipeline run.
+- Query cost: the overview's fixed budget rose 10 -> 12, but 13.7a's builder still costs one SELECT
+  per brand value (CPB ~95, 118 ms), which the query-count fixture cannot see. Recorded as backlog.
