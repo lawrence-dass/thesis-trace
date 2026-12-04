@@ -20,6 +20,8 @@ import {
   type MaturityProfile,
 } from "../../components/MaturityProfile";
 import { ReverseDcfCard, type ReverseDcf } from "../../components/ReverseDcf";
+import { AcquiredBrandsSection } from "../../components/AcquiredBrands";
+import type { AcquiredBrands } from "../../components/acquiredBrandsCard";
 import { Term } from "../../components/ui/Term";
 import { VerdictGlyph, type VerdictItem } from "../../components/VerdictGlyph";
 import { caveatReasonText } from "../../components/CaveatReason";
@@ -43,6 +45,7 @@ const SECTIONS: ReportSection[] = [
   { id: "overview", label: "Overview" },
   { id: "valuation", label: "Valuation" },
   { id: "past-performance", label: "Past Performance" },
+  { id: "acquired-brands", label: "Acquired Brands" },
   { id: "financial-health", label: "Financial Health" },
   { id: "integrity-evidence", label: "Integrity & Evidence" },
 ];
@@ -117,6 +120,8 @@ type Overview = {
   // resolves no year at all; a filer that ran without resolving comes back as
   // an object carrying `insufficient_data` and its reason (AD-16).
   reverse_dcf?: ReverseDcf | null;
+  // Story 13.7b. Always sent; absent only from an older API, which renders nothing.
+  acquired_brands?: AcquiredBrands | null;
   data_quality?: DataQuality[];
   verdict?: VerdictItem[];
   lenses_pending?: string[];
@@ -499,6 +504,24 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
       <section id="past-performance" className="scroll-mt-28 space-y-3">
         <h2 className="text-title font-semibold text-[var(--color-ink)]">Past Performance</h2>
         <WhatChanged changes={changes} cik={data.cik ?? ""} />
+      </section>
+
+      {/* Story 13.7b: what the company itself says each acquired brand is still
+          worth, side by side and never combined (D12), or the declared reason
+          there is nothing to show. */}
+      <section id="acquired-brands" className="scroll-mt-28 space-y-3">
+        <h2 className="text-title font-semibold text-[var(--color-ink)]">Acquired Brands</h2>
+        {data.acquired_brands?.status === "ok" ? (
+          <FreshnessNote
+            fiscalYear={data.acquired_brands.latest_fiscal_year ?? null}
+            periodEnd={data.acquired_brands.latest_period_end ?? null}
+          />
+        ) : null}
+        <AcquiredBrandsSection
+          data={data.acquired_brands}
+          cik={data.cik ?? ""}
+          displayName={data.display_name ?? data.name ?? ticker.toUpperCase()}
+        />
       </section>
 
       <section id="financial-health" className="scroll-mt-28 space-y-3">
