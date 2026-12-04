@@ -36,7 +36,7 @@ no mapping version, no formula spec, no rescore, no EDGAR fetch.
   If the date is at risk, the accordion's table alone is the fallback (release plan rule 3), and it is
   already part of C.
 - **D-ab, absence reasons: declared per filer**, as data, in a new
-  `backend/brands/coverage/brand_coverage_v1.yaml` (the `segment_kinds_v1.yaml` pattern, decision D-n:
+  `backend/brands/specs/brand_coverage_v1.yaml` (the `segment_kinds_v1.yaml` pattern, decision D-n:
   it changes no figure, so it gets its own versioned file, not a mapping version). Never inferred from
   missing rows: KO and NKE own brands and have simply not been reviewed.
 - **D-ac, placement: a new nav section "Acquired Brands"** (`id="acquired-brands"`), between Past
@@ -106,7 +106,7 @@ no mapping version, no formula spec, no rescore, no EDGAR fetch.
 
 ## Tasks / Subtasks
 
-- [ ] **1. Coverage declaration** (AC 9): `backend/brands/coverage/brand_coverage_v1.yaml` (frozen once
+- [ ] **1. Coverage declaration** (AC 9): `backend/brands/specs/brand_coverage_v1.yaml` (frozen once
       stamped, like `segment_kinds_v1.yaml`) with OTEX, SHOP, CP → `no_brand_intangibles`, BCE, SU,
       CCJ → `out_of_scope_ifrs`, an `undeclared: not_reviewed` default, and a `note` per entry citing
       `acquisition_epic_scoped_to_us_gaap_filers`. Loader `backend/brands/coverage.py` with a test that

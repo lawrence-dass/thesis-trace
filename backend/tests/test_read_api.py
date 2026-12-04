@@ -116,6 +116,19 @@ async def test_existing_provenance_only_gains_a_null_member(seeded_app) -> None:
 
 
 @requires_db
+async def test_overview_says_why_a_filer_shows_no_acquired_brands(seeded_app) -> None:
+    """Story 13.7b AC 9: the section is always present, and an absence names its declared reason."""
+    async with AsyncClient(transport=ASGITransport(app=seeded_app), base_url="http://test") as client:
+        resp = await client.get("/api/companies/SHOP/overview")
+    assert resp.status_code == 200
+    block = resp.json()["acquired_brands"]
+    assert block["status"] == "insufficient_data"
+    assert block["reason_code"] == "no_brand_intangibles"
+    assert block["reason_note"].startswith("Shopify's filings carry no brand or trade-name intangibles.")
+    assert (block["brands"], block["filer_total"], block["residual"], block["disclosure"]) == ([], None, None, None)
+
+
+@requires_db
 async def test_uncovered_company_is_not_available(seeded_app) -> None:
     async with AsyncClient(transport=ASGITransport(app=seeded_app), base_url="http://test") as client:
         resp = await client.get("/api/companies/ZZZZ/overview")
