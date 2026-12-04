@@ -398,6 +398,7 @@ async def assert_cited(session: AsyncSession, row, figure: dict, label: str) -> 
     p, context = out.provenance, _context(figure)
     want = {
         "value": float(_amount(figure["value"])),
+        "unit": figure["unit"],
         "accession": figure["accession"],
         "period_end": figure["period_end"],
         "xbrl_concept": figure["filed_concept"],
@@ -407,6 +408,7 @@ async def assert_cited(session: AsyncSession, row, figure: dict, label: str) -> 
     }
     got = {
         "value": out.value,
+        "unit": out.unit,
         "accession": p.accession_number,
         "period_end": p.period_end,
         "xbrl_concept": p.member.xbrl_concept,

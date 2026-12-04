@@ -66,6 +66,9 @@ CASES = {
     "issuer_unchecked": ([(BUILDER, *_drop("        fact.issuer_cik == row.issuer_cik\n        and "))], BROKEN),
     "period_unchecked": ([(BUILDER, *_drop("        and fact.period_end == row.period_end\n"))], BROKEN),
     "value_unchecked": ([(BUILDER, *_drop("        and fact.value == row.value\n"))], BROKEN),
+    "year_unchecked": ([(BUILDER, *_drop("        and fact.fiscal_year == row.fiscal_year\n"))], BROKEN),
+    "unit_unchecked": ([(BUILDER, *_drop("        and fact.unit == row.unit\n"))], BROKEN),
+    "raw_unit_unchecked": ([(BUILDER, *_drop("        and raw.unit == fact.unit\n"))], BROKEN),
     "raw_accession_unchecked": (
         [(BUILDER, *_drop("        and raw.accession_number == fact.accession_number\n"))], BROKEN),
     "raw_period_unchecked": ([(BUILDER, *_drop("        and raw.period_end == fact.period_end\n"))], BROKEN),

@@ -33,12 +33,15 @@ async def _chain(session: AsyncSession, row, axis: str) -> Provenance | None:
     dimensions = fact.dimensions or {}
     agrees = (
         fact.issuer_cik == row.issuer_cik
+        and fact.fiscal_year == row.fiscal_year
         and fact.period_end == row.period_end
         and fact.value == row.value
+        and fact.unit == row.unit
         and axis in dimensions
         and raw.accession_number == fact.accession_number
         and raw.period_end == fact.period_end
         and raw.value == fact.value
+        and raw.unit == fact.unit
         and raw.dimensions == dimensions
     )
     if not agrees:
