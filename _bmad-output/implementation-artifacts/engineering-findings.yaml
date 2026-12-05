@@ -7081,7 +7081,7 @@ story_13_7b_render:
     or dev/production writes. See the story's dated Codex review for reproductions.
 
 story_13_8a_render:
-  status: open
+  status: done
   found: 2026-12-04
   found_by: >
     Story 13.8a, Epic 13's closing browser verification, on make api (:8001) /
@@ -7093,8 +7093,8 @@ story_13_8a_render:
     correctly, did the rest of the page survive Epic 13, and where does every
     defect found go?
   finding: >
-    Browser paths pass; AC 5's named date comparison is unresolved (see Codex
-    review below). No product defect reproduced. Subjects chosen by code path and CHECKED, not
+    Browser paths pass; AC 5 passes as amended by Lawrence (see the AC 5 defect
+    entry). No product defect reproduced. Subjects chosen by code path and CHECKED, not
     assumed: scripts/verify_render_subjects.py asserts each subject's payload
     path literally and printed 8/8 PASS (CPB ok, 10 series, brand-level
     impairment + disclosure; QSR ok, 4 named brands, filer_only, segment kind
@@ -7170,8 +7170,10 @@ story_13_8a_render:
         CPB's Past Performance shows no_prior_state. Acquired Brands and Financial
         Health agree on FY2025 / 2025-08-03, but the latter is not the named surface.
       disposition: >
-        Needs Lawrence's decision. Recommended replace Past Performance with
-        Financial Health in AC 5. No implicit acceptance amendment or new UI.
+        Fixed in the criterion, not the product: Lawrence approved option A on
+        2026-12-04 and AC 5 now names Financial Health. Re-verified per section:
+        Acquired Brands and Financial Health each read "FY2025 data, as of
+        2025-08-03" and hold no other date; Past Performance holds none.
     - item: Whole page scrolls sideways at 360 px (CP 151 px; SHOP 0)
       reachability: >
         Every phone visitor of a filer with many citation chips. Hiding the
@@ -7195,5 +7197,13 @@ story_13_8a_render:
     in both themes. Confirmed browser-log capture with a labelled positive
     control; no error/hydration entries from the sweep. Existing overflow and
     per-value SELECT deferrals remain. No provider requests, deployment or
-    dev/production writes. Status stays open until AC 5 has a disposition;
-    the story and sprint status stay review, not done.
+    dev/production writes. AC 5 dispositioned 2026-12-04 (amended, above), so
+    the finding is done; the story and sprint status stay review until merge.
+  author_check_2026_12_04: >
+    Each Codex commit read and its claim reproduced at 58b4cf6: make test 1034
+    passed; subject check 8/8; golden comparison 188 scores, 0 failed; source
+    check 15,459 rows, 0 failures; mutation audit 12/12 killed, files restored.
+    F3 confirmed in code: member is set only in api/member_provenance.py, so the
+    original leak check and its inverted-predicate mutation could not
+    discriminate (a constant input makes a check and its mutation agree for the
+    wrong reason). Safe to merge.

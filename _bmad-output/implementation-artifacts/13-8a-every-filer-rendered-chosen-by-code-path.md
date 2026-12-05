@@ -66,8 +66,11 @@ surface this epic built.
    (the filers whose dimensioned facts could contaminate consolidated ones), the Past Performance
    and Financial Health figures shown for their latest fiscal year match `phase1_golden.yaml`.
 5. **CPB's year end is labelled correctly.** CPB's fiscal year ends in late July/early August
-   (52/53 weeks). The Acquired Brands year table, its `FreshnessNote` and Past Performance all name
+   (52/53 weeks). The Acquired Brands year table, its `FreshnessNote` and Financial Health all name
    the same fiscal year for the same period end, with no off-by-one against the period-end date.
+   *(Amended 2026-12-04 by Lawrence, review F5: "Past Performance" became "Financial Health".
+   Past Performance shows a fiscal year only when an earlier scored state exists, and CPB's is
+   `no_prior_state`, so it carries no year/date pair to compare.)*
 6. **CPB's tag switches are checked per D-af.** The consolidated figures across the switch years
    (FY2022-FY2025) match golden values. The finding records that segment figures are not a rendered
    surface. Cite the actual mapping tests and earlier spot-check record; do not attribute these
@@ -107,11 +110,12 @@ surface this epic built.
       every nav link once. For CPB, QSR and ZTS, compare the latest-year Past Performance and
       Financial Health figures on the page with `phase1_golden.yaml` (literal values, written into
       the findings record).
-- [ ] **6. CPB year end and tag switches** (AC 5, 6): check the fiscal-year labels against
+- [x] **6. CPB year end and tag switches** (AC 5, 6): check the fiscal-year labels against
       `period_end` in CPB's overview payload in the three places named in AC 5. Compare CPB's
       consolidated FY2022-FY2025 figures with golden. Write the D-af record, citing the 13.5a/13.6b
       evidence names (the golden `dimensioned` block covers revenue, not the two switches).
-      AC 6 now passes; AC 5's Past Performance date comparison is pending Lawrence's decision.
+      AC 6 passes. AC 5 (amended, F5) passes: Acquired Brands and Financial Health each read
+      "FY2025 data, as of 2025-08-03", and no other date appears in either section.
 - [x] **7. Fix any epic-built defect** (none found; no product code changed) (AC 7): one commit each, with a test that fails without the fix
       (mutate the fix, confirm the failure, restore). If a fix needs a second spec/mapping version or
       grows past half a day, stop and propose a split (story workflow rule 2).
@@ -126,7 +130,7 @@ surface this epic built.
 - [x] **10. Pre-review checks** after the last edit: `make test`, `make lint`, frontend tests and
       `tsc`, and task 1's script once more. If no product code changed, say so in the PR body and
       skip mutations. Otherwise mutate each fix as in task 7. Results go in the PR body.
-- [ ] **11. Live-data DoD** (a figure is rendered to a user; this story is the DoD for Epic 13):
+- [x] **11. Live-data DoD** (a figure is rendered to a user; this story is the DoD for Epic 13):
   - [x] 11.1 `engineering-findings.yaml`: re-read `story_13_7b_render`,
         `acquisition_epic_scoped_to_us_gaap_filers` and `cpb_segment_members_stable_but_tags_switch`
         before rendering.
@@ -138,7 +142,7 @@ surface this epic built.
         BCE/SU/CCJ out of scope by decision).
   - [x] 11.4 Golden fixture: additional consolidated `render_checks` baselines, source operands
         and limitations are recorded in `backend/tests/golden/render_{cpb,qsr}_evidence.md`.
-  - [ ] 11.5 Render: tasks 3-6, subjects chosen by code path (AC 1); AC 5 is unresolved as written.
+  - [x] 11.5 Render: tasks 3-6, subjects chosen by code path (AC 1); AC 5 as amended (F5).
   - [x] 11.6 Record: task 8.
   - [x] 11.7 Triage: task 7/8, blocking only if it contradicts these ACs or shows a wrong figure.
 
@@ -269,8 +273,9 @@ Confirmed findings and fixes:
   table contains FY2025 and its FreshnessNote says `FY2025 data, as of 2025-08-03`.
   Past Performance shows `no_prior_state`/no earlier record and has no fiscal-year/date pair.
   Financial Health has the matching FY2025/date, but substituting it silently would change the
-  criterion. Asked Lawrence to approve that substitution (recommended); pending an explicit
-  answer, AC 5 and task 6 remain open. No product feature or acceptance change was invented.
+  criterion. Asked Lawrence to approve that substitution (recommended). **Resolved 2026-12-04:
+  Lawrence approved option A**; AC 5 amended, re-verified per section (each of Acquired Brands
+  and Financial Health reads "FY2025 data, as of 2025-08-03" and holds no other date).
 
 Additional review evidence:
 
@@ -294,12 +299,24 @@ Additional review evidence:
 
 Final checks after this record's last edit: backend suite, lint, frontend tests/types/lint,
 both API checks, the read-only source check and all 12 mutations. Exact outputs are reported
-in the review response. Status remains `review`; AC 5 prevents claiming all criteria complete.
+in the review response. Status remains `review` until merge; with AC 5 amended (F5), every
+criterion is met.
+
+### Author check of the Codex round (2026-12-04)
+
+Each of the seven commits was read and its claim reproduced at `58b4cf6`: `make test` 1034 passed;
+subject check 8/8; golden comparison 188 scores, 0 failed; read-only source check 15,459 rows,
+0 failures; mutation audit 12/12 killed with every file restored. F3 confirmed against the code:
+`member` is populated only in `api/member_provenance.py`, so score provenance is always null and
+the original leak check (and its inverted-predicate mutation) could not discriminate. QSR's
+reverse DCF matching to ten digits is expected: the independent bisection uses the same interval
+and stopping rule. The "known under-citation finding" is `piotroski_signals_under_cite_their_inputs`
+(Ops 17). Nit, left as is: the new baselines live in `phase1_golden.yaml`'s separate, labelled
+`render_checks` block rather than their own file.
 
 ## Review focus
 
 - `verify_render_subjects.py` / `check_page_against_golden.py`: does each assertion pin its value
   literally, and does each fail on an empty or missing subject rather than passing?
-- AC 5: approve Financial Health as the third fiscal-year/date surface (recommended), or retain
-  the current wording and leave this acceptance check unfulfilled. No implicit amendment made.
+- AC 5 was amended by Lawrence (F5, option A): Financial Health replaces Past Performance.
 - Not verified: production (D-ad). Mobile for the six subjects 13.7b already covered was not repeated.
