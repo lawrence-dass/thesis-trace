@@ -33,7 +33,7 @@ surface this epic built.
   (the "nothing else regressed" clause), and **CPB's non-calendar year end**. It re-renders the
   already-covered subjects once at desktop width against current `main`, because 13.7b's Codex
   fixes landed after the first render.
-- **D-af, the tag switches are checked where they are visible (proposed; confirm at review).**
+- **D-af, the tag switches are checked where they are visible (Lawrence, 2026-12-04, option A).**
   CPB's two switches (`cpb_segment_members_stable_but_tags_switch`: segment operating income
   FY2024→FY2025, segment capex FY2023→FY2024) are in **segment** figures, and no page surface renders
   segment figures. The Acquired Brands section reads only `segment_kind`. So the browser can't show
@@ -84,13 +84,13 @@ surface this epic built.
 
 ## Tasks / Subtasks
 
-- [ ] **1. Subject check script** (AC 1): `scripts/verify_render_subjects.py`, run with
+- [x] **1. Subject check script** (AC 1): `scripts/verify_render_subjects.py`, run with
       `make py F=scripts/verify_render_subjects.py`. Reads `GET /api/companies/{ticker}` (the
       `/api` prefix matters, see the 2026-10-08 learning) from `make api`. Asserts the path per
       subject listed in AC 1 with literal expectations. Reads fields by key, never `.get(..., [])`.
       Prints a named PASS/FAIL line per subject and exits non-zero on any FAIL or on zero subjects
       read. Positive control: CPB must have at least one brand row.
-- [ ] **2. Start servers** on `make api` (:8001) and `make web` (:3001), never :8000. If a port is
+- [x] **2. Start servers** on `make api` (:8001) and `make web` (:3001), never :8000. If a port is
       taken, check `lsof -iTCP:<port>` before assuming anything. Run task 1 and save its output for
       the PR body.
 - [ ] **3. Render the gap subjects** (AC 2, 3): SHOP and CP at 1280 px, then at 360 px in light and
