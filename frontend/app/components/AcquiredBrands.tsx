@@ -26,6 +26,7 @@ import {
   barRows,
   disclosureFigures,
   isAggregateOnly,
+  impairmentUnavailable,
   moneyText,
   segmentNote,
   writeDownStatus,
@@ -131,7 +132,7 @@ function Bars({ rows, cik }: { rows: BarRow[]; cik: string }) {
   );
 }
 
-function YearCell({ year, cik }: { year: BrandYear | undefined; cik: string }) {
+function YearCell({ year, cik, level }: { year: BrandYear | undefined; cik: string; level?: string | null }) {
   const td = "px-2 py-1.5 text-right align-top whitespace-nowrap border-b border-[var(--color-border)]";
   if (!year) return <td className={`${td} text-[var(--color-ink-faint)]`}>–</td>;
   const pre = (year.caveats ?? []).includes(PRE_ACQUISITION);
@@ -140,6 +141,10 @@ function YearCell({ year, cik }: { year: BrandYear | undefined; cik: string }) {
     <span className="block text-caption font-semibold text-[var(--color-signal-fail)]">
       <span aria-hidden="true">▼ </span>
       <CitedAmount figure={imp} cik={cik} /> written down
+    </span>
+  ) : level === "brand" && impairmentUnavailable(year) ? (
+    <span className="block text-caption text-[var(--color-ink-faint)]">
+      ◌ Write-down not shown ({impairmentUnavailable(year)})
     </span>
   ) : null;
   let carrying: React.ReactNode = <span className="text-[var(--color-ink-faint)]">–</span>;
@@ -183,7 +188,7 @@ function YearTable({ data, cik }: { data: AcquiredBrands; cik: string }) {
         {s.label}
       </th>
       {years.map((fy) => (
-        <YearCell key={fy} year={s.years.find((y) => y.fiscal_year === fy)} cik={cik} />
+        <YearCell key={fy} year={s.years.find((y) => y.fiscal_year === fy)} cik={cik} level={s.impairment_level} />
       ))}
     </tr>
   );

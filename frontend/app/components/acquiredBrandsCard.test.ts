@@ -137,6 +137,30 @@ describe("acquiredBrandsSentence", () => {
     const figures = acquiredBrandsSentence(ZTS, "Zoetis Inc.").filter((p) => p.figure).map((p) => p.text);
     expect(figures).toEqual(["$67.0M", "$104.0M"]);
   });
+
+  it("never turns an unresolved or missing impairment into a filed absence", () => {
+    const broken = series("Snyder's of Hanover", { 2025: 470 });
+    broken.years[0].impairment = { value: null, reason: "provenance_unresolvable" };
+    const payload = { ...CPB, brands: [broken] };
+    const summary = sentenceText(acquiredBrandsSentence(payload, "The Campbell's Company"));
+    expect(summary).not.toContain("no brand write-down");
+    expect(summary).not.toContain("with no write-down filed");
+    expect(writeDownStatus(broken).text).toContain("provenance_unresolvable");
+    expect(text(render(payload))).toContain("Write-down not shown");
+    expect(text(render(payload))).toContain("provenance_unresolvable");
+
+    broken.years[0].impairment = null;
+    expect(writeDownStatus(broken).text).not.toBe("No write-down filed");
+    expect(sentenceText(acquiredBrandsSentence(payload, "The Campbell's Company"))).not.toContain("no brand write-down");
+  });
+
+  it("does not claim no write-down when another brand's latest evidence is unavailable", () => {
+    const broken = series("Pace", { 2025: 292 });
+    broken.years[0].impairment = { value: null, reason: "ambiguous_member_facts" };
+    const summary = sentenceText(acquiredBrandsSentence({ ...CPB, brands: [RAOS, broken] }, "The Campbell's Company"));
+    expect(summary).not.toContain("filed no brand write-down");
+    expect(summary).toContain("ambiguous_member_facts");
+  });
 });
 
 describe("writeDownStatus", () => {

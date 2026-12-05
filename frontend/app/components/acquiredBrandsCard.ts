@@ -96,6 +96,13 @@ export function acquiredYear(series: BrandSeries): number | null {
 
 export type WriteDownStatus = { tone: "down" | "none" | "not_per_brand"; icon: string; text: string };
 
+/** Only this stored reason establishes that no charge was disclosed. Missing or
+ * withheld evidence must never become an affirmative absence (AD-16). */
+export function impairmentUnavailable(year: BrandYear | undefined): string | null {
+  if (cited(year?.impairment) || year?.impairment?.reason === "no_impairment_disclosed_for_brand") return null;
+  return year?.impairment?.reason ?? "impairment_not_recorded";
+}
+
 /** AD-16's floor: an icon AND words, never colour alone. */
 export function writeDownStatus(series: BrandSeries): WriteDownStatus {
   if (series.impairment_level !== "brand") {
@@ -104,9 +111,12 @@ export function writeDownStatus(series: BrandSeries): WriteDownStatus {
       : { tone: "not_per_brand", icon: "◌", text: "No write-down figure for this brand" };
   }
   const downs = series.years.filter((y) => cited(y.impairment));
+  const unavailable = series.years.filter((y) => impairmentUnavailable(y));
+  const missing = unavailable.map((y) => `Write-down not shown in FY${y.fiscal_year} (${impairmentUnavailable(y)})`).join("; ");
+  if (!downs.length && unavailable.length) return { tone: "not_per_brand", icon: "◌", text: missing };
   if (!downs.length) return { tone: "none", icon: "●", text: "No write-down filed" };
   const list = downs.map((y) => `${moneyText(y.impairment!)} in FY${y.fiscal_year}`).join(", ");
-  return { tone: "down", icon: "▼", text: `Written down ${list}` };
+  return { tone: "down", icon: "▼", text: `Written down ${list}${missing ? `; ${missing}` : ""}` };
 }
 
 export function isAggregateOnly(payload: AcquiredBrands): boolean {
@@ -145,7 +155,7 @@ function largestBrandClause(series: BrandSeries, year: number): SentencePart[] {
     parts.push(txt(flat ? `, unchanged since it was acquired in FY${acquired}` : `, acquired in FY${acquired}`));
   }
   const thisYear = series.years.find((y) => y.fiscal_year === year);
-  if (series.impairment_level === "brand" && !cited(thisYear?.impairment)) {
+  if (series.impairment_level === "brand" && !cited(thisYear?.impairment) && !impairmentUnavailable(thisYear)) {
     parts.push(txt(", with no write-down filed"));
   }
   parts.push(txt("."));
@@ -188,6 +198,7 @@ export function acquiredBrandsSentence(payload: AcquiredBrands, displayName: str
 
   const parts: SentencePart[] = [];
   if (levels.size === 1 && levels.has("brand")) {
+    const unavailable = payload.brands.filter((b) => impairmentUnavailable(b.years.find((y) => y.fiscal_year === year)));
     const impairmentIn = (b: BrandSeries) => b.years.find((y) => y.fiscal_year === year)?.impairment;
     const downs = payload.brands
       .filter((b) => cited(impairmentIn(b)))
@@ -199,8 +210,12 @@ export function acquiredBrandsSentence(payload: AcquiredBrands, displayName: str
         return [txt(`${b.label} (`), fig(moneyText(imp)!), txt(")")];
       })));
       parts.push(txt(". "));
-    } else {
+    } else if (!unavailable.length) {
       parts.push(txt(`${name} filed no brand write-down in FY${year}. `));
+    }
+    if (unavailable.length) {
+      parts.push(txt(`Write-down not shown in FY${year} for ${unavailable.map((b) =>
+        `${b.label} (${impairmentUnavailable(b.years.find((y) => y.fiscal_year === year))})`).join(", ")}. `));
     }
   }
   if (withValue.length) {
