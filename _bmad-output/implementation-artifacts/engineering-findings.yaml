@@ -7079,3 +7079,74 @@ story_13_7b_render:
     CPB has two cited disclosure amounts. The pre-existing whole-page overflow
     and per-value citation queries remain deferred as above. No provider requests
     or dev/production writes. See the story's dated Codex review for reproductions.
+
+story_13_8a_render:
+  status: done
+  found: 2026-12-04
+  found_by: >
+    Story 13.8a, Epic 13's closing browser verification, on make api (:8001) /
+    make web (:3001) against the dev store at 104147e. Dev only (D-ad): #201 is
+    merged but not deployed, and the production render is an M3 release step. No
+    EDGAR fetch; no dev or production write.
+  question: >
+    Does every path a filer can take through the Acquired Brands section render
+    correctly, did the rest of the page survive Epic 13, and where does every
+    defect found go?
+  finding: >
+    YES, with no new defect. Subjects chosen by code path and CHECKED, not
+    assumed: scripts/verify_render_subjects.py asserts each subject's payload
+    path literally and printed 8/8 PASS (CPB ok, 10 series, brand-level
+    impairment + disclosure; QSR ok, 4 named brands, filer_only, segment kind
+    brand; ZTS ok, one aggregate, segment kind geography; OTEX/SHOP/CP
+    no_brand_intangibles; BCE out_of_scope_ifrs; KO not_reviewed). Mutating SHOP's
+    expectation printed a named FAIL.
+    1280 px, dark, all eight subjects: all six sections present with content, no
+    console errors, no duplicate ids, every in-page nav link resolves, no page
+    overflow. SHOP and CP (never rendered before) at 360 px, light and dark: the
+    absence card stays inside the viewport, shows no number, and reads the
+    declared note verbatim. Keyboard on both: Tab x9 reaches the Acquired Brands
+    nav link with a visible 2px ring; Enter scrolls to the section and moves
+    aria-current to it. The absence card has no interactive element, so no Term.
+    SHOP's "technology and customer relationships" wording matches its survey
+    (acquisition_epic_scoped_to_us_gaap_filers).
+  regression_check: >
+    scripts/check_page_against_golden.py, 188 scores read, 0 failed. Golden year
+    values equal the API at 6 dp, and the rendered page shows them: CPB FY2025
+    Altman 1.85, Piotroski 7, Beneish -2.70, Sloan -0.04, reverse DCF 0.148864;
+    QSR FY2023 Altman 1.47, Piotroski 6, Beneish INSUFFICIENT (golden null),
+    Sloan 0.02 (reverse DCF skipped: the API serves only FY2025, golden pins
+    FY2023); ZTS FY2025 Altman 5.62, Piotroski 5, Beneish -2.45, Sloan -0.02,
+    reverse DCF 0.187502. Past Performance holds only WhatChanged; it reads "No
+    earlier record" for seven subjects because the API says no_prior_state for
+    each, and OTEX (comparison_state changes) renders 5,715 characters of it.
+  cpb_year_end_and_tag_switches: >
+    CPB's 52/53-week year end (2025-08-03, a Sunday) is labelled "FY2025 data, as
+    of 2025-08-03" in Acquired Brands and Financial Health, matching every
+    provenance period_end. D-af (Lawrence, option A): CPB's two segment tag
+    switches (us-gaap:OperatingIncomeLoss -> cpb:SegmentOperatingEarnings at
+    FY2025; segment capex at FY2024, cpb_segment_members_stable_but_tags_switch)
+    live in segment figures, which no page surface renders. Checked where they
+    could do harm instead: no provenance entry behind any consolidated score cites
+    a member, CPB FY2008-FY2025, QSR and ZTS FY2011-FY2025 (inverting that
+    predicate printed 3 FAILs), and FY2025 equals golden. The per-era mapping
+    itself is pinned by phase1_golden.yaml's `dimensioned` block (13.6b).
+  coverage: >
+    No new concept, so no per-year EDGAR check; values are those 13.6b's golden
+    entries pin. 13.7b's 360/390 px renders of CPB, QSR, ZTS, OTEX, BCE and KO
+    (story_13_7b_render, its Codex review) were not repeated (D-ae).
+  defects:
+    - item: Whole page scrolls sideways at 360 px (CP 151 px; SHOP 0)
+      reachability: >
+        Every phone visitor of a filer with many citation chips. Hiding the
+        financial-health section alone brings CP's overflow to 0, so it is
+        entirely Financial Health's chips, a pre-existing surface; not a wrong
+        figure and not caused by Epic 13.
+      disposition: backlog (already recorded in story_13_7b_render.deferred)
+    - item: 13.7a's citation builder runs one SELECT per brand value
+      reachability: CPB overview, ~95 values, 118 ms on dev; not user-visible.
+      disposition: backlog (already recorded in story_13_7b_render.deferred)
+  for_13_8b: >
+    data_quality rows the page serves, all ambiguous_selection: CPB 0, QSR 0,
+    ZTS 0, OTEX 1, SHOP 19, CP 9, BCE 2, KO 3. The three brand filers carry
+    none, so no consolidated-concept ambiguity is visible from 13.1's guard.
+    Not dispositioned here (13.8b's AC).

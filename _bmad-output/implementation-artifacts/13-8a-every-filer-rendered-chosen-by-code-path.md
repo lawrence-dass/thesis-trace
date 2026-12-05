@@ -4,7 +4,7 @@ baseline_commit: 104147e
 
 # Story 13.8a: Every filer rendered, chosen by code path
 
-Status: ready-for-dev
+Status: review
 
 GitHub: #189 (milestone M2: Page ready, due 2027-01-08). Estimate 1 day.
 
@@ -93,49 +93,49 @@ surface this epic built.
 - [x] **2. Start servers** on `make api` (:8001) and `make web` (:3001), never :8000. If a port is
       taken, check `lsof -iTCP:<port>` before assuming anything. Run task 1 and save its output for
       the PR body.
-- [ ] **3. Render the gap subjects** (AC 2, 3): SHOP and CP at 1280 px, then at 360 px in light and
+- [x] **3. Render the gap subjects** (AC 2, 3): SHOP and CP at 1280 px, then at 360 px in light and
       dark. Keyboard pass on each. Check the absence card's wording against
       `brand_coverage_v1.yaml`'s declared reason, and that no number appears in the section.
-- [ ] **4. Desktop re-render of the covered subjects** (AC 2, 3): CPB, QSR, ZTS, OTEX, BCE and KO at
+- [x] **4. Desktop re-render of the covered subjects** (AC 2, 3): CPB, QSR, ZTS, OTEX, BCE and KO at
       1280 px against current `main` (Codex's 13.7b fixes included). Confirm the 13.7b findings
       still hold: the sentence, bars, status icon + words, the accordion and the disclosure callout.
-- [ ] **5. Regression sweep** (AC 4): for all eight subjects (task 3 + task 4), each of the five
+- [x] **5. Regression sweep** (AC 4): for all eight subjects (task 3 + task 4), each of the five
       other sections has content. Read the console for errors (filter for `error|hydrat`). Click
       every nav link once. For CPB, QSR and ZTS, compare the latest-year Past Performance and
       Financial Health figures on the page with `phase1_golden.yaml` (literal values, written into
       the findings record).
-- [ ] **6. CPB year end and tag switches** (AC 5, 6): check the fiscal-year labels against
+- [x] **6. CPB year end and tag switches** (AC 5, 6): check the fiscal-year labels against
       `period_end` in CPB's overview payload in the three places named in AC 5. Compare CPB's
       consolidated FY2022-FY2025 figures with golden. Write the D-af record, citing the 13.5a/13.6b
       golden entry names (grep `phase1_golden.yaml` for them; do not cite from memory).
-- [ ] **7. Fix any epic-built defect** (AC 7): one commit each, with a test that fails without the fix
+- [x] **7. Fix any epic-built defect** (none found; no product code changed) (AC 7): one commit each, with a test that fails without the fix
       (mutate the fix, confirm the failure, restore). If a fix needs a second spec/mapping version or
       grows past half a day, stop and propose a split (story workflow rule 2).
-- [ ] **8. Record and disposition** (AC 6, 7, 8): add `story_13_8a_render` to
+- [x] **8. Record and disposition** (AC 6, 7, 8): add `story_13_8a_render` to
       `engineering-findings.yaml`: subjects and why each was chosen, widths, themes, script output
       summary, golden comparisons, the D-af note, and a `defects` list with a disposition for every
       entry, including the two carried from `story_13_7b_render.deferred`. Note any
       `data_quality_issues` row seen, marked "for 13.8b".
-- [ ] **9. Records:** sprint-status `13-7b: done  # merged #201, 2026-12-04, #188` and
+- [x] **9. Records:** sprint-status `13-7b: done  # merged #201, 2026-12-04, #188` and
       `13-8a: review` when the PR opens. PR body says `Closes #189`. Fill in "Review focus" below if
       the render changed it.
 - [ ] **10. Pre-review checks** after the last edit: `make test`, `make lint`, frontend tests and
       `tsc`, and task 1's script once more. If no product code changed, say so in the PR body and
       skip mutations. Otherwise mutate each fix as in task 7. Results go in the PR body.
 - [ ] **11. Live-data DoD** (a figure is rendered to a user; this story is the DoD for Epic 13):
-  - [ ] 11.1 `engineering-findings.yaml`: re-read `story_13_7b_render`,
+  - [x] 11.1 `engineering-findings.yaml`: re-read `story_13_7b_render`,
         `acquisition_epic_scoped_to_us_gaap_filers` and `cpb_segment_members_stable_but_tags_switch`
         before rendering.
-  - [ ] 11.2 Per-year coverage against live `data.sec.gov`: **not applicable.** There is no new
+  - [x] 11.2 Per-year coverage against live `data.sec.gov`: **not applicable.** There is no new
         concept and no EDGAR fetch. Every value is a stored value already pinned by 13.6b's golden
         entries. Record that, with the entry names.
-  - [ ] 11.3 Before calling any gap a defect, grep the mapping spec's `note` and
+  - [x] 11.3 Before calling any gap a defect, grep the mapping spec's `note` and
         `brand_coverage_v1.yaml` (Allied Brands / Pop Secret FY2024 fair values are filed facts;
         BCE/SU/CCJ out of scope by decision).
-  - [ ] 11.4 Golden fixture: **not applicable**, no golden entries are added.
-  - [ ] 11.5 Render: tasks 3-6, subjects chosen by code path (AC 1).
-  - [ ] 11.6 Record: task 8.
-  - [ ] 11.7 Triage: task 7/8, blocking only if it contradicts these ACs or shows a wrong figure.
+  - [x] 11.4 Golden fixture: **not applicable**, no golden entries are added.
+  - [x] 11.5 Render: tasks 3-6, subjects chosen by code path (AC 1).
+  - [x] 11.6 Record: task 8.
+  - [x] 11.7 Triage: task 7/8, blocking only if it contradicts these ACs or shows a wrong figure.
 
 ## Dev Notes
 
@@ -163,7 +163,8 @@ surface this epic built.
   `make web WEB_PORT=3017 API_PORT=8017` (13.7b's Codex review used these).
 - **Verification scripts fail loudly** (2026-12-01 learnings): a check counts only if it prints a
   named FAIL line. An empty read is a failure, and a crash is not a catch.
-- **Files:** NEW `scripts/verify_render_subjects.py`. UPDATE `engineering-findings.yaml`,
+- **Files:** NEW `scripts/verify_render_subjects.py`, `scripts/check_page_against_golden.py` (task 5/6:
+  golden-year scores and the no-member-behind-a-consolidated-score check). UPDATE `engineering-findings.yaml`,
   `sprint-status.yaml`, this story file. Product code only per task 7.
 
 ### Out of scope / deferred
@@ -191,16 +192,36 @@ surface this epic built.
 
 ### Agent Model Used
 
+Claude Opus 5.5 (Claude Code), 2026-12-04.
+
 ### Debug Log References
+
+- The Chrome window would not resize below 1920 px (maximized, DPR 2), so every width
+  was rendered in a same-origin iframe of the exact width, as 13.7b's Codex review did.
 
 ### Completion Notes List
 
+- No defect found in an Epic 13 surface; no product code changed. Full record:
+  `engineering-findings.yaml#story_13_8a_render`.
+- `verify_render_subjects.py` 8/8 PASS; `check_page_against_golden.py` 188 scores, 0 failed.
+  Each was mutated once and printed named FAIL lines.
+- The two carried deferrals were re-confirmed: hiding Financial Health alone takes CP's 151 px
+  phone overflow to 0.
+- For 13.8b: brand filers CPB/QSR/ZTS show 0 data-quality rows; the others show only
+  `ambiguous_selection` (OTEX 1, SHOP 19, CP 9, BCE 2, KO 3).
+
 ### File List
+
+- `scripts/verify_render_subjects.py` (new)
+- `scripts/check_page_against_golden.py` (new)
+- `_bmad-output/implementation-artifacts/engineering-findings.yaml`
+- `_bmad-output/implementation-artifacts/sprint-status.yaml`
+- `_bmad-output/implementation-artifacts/13-8a-every-filer-rendered-chosen-by-code-path.md`
 
 ## Review focus
 
-- `verify_render_subjects.py`: does each assertion pin the path literally, and does it fail on an
-  empty or missing subject?
-- D-af: is "consolidated figures equal golden" enough evidence for the tag-switch clause, given the
-  page does not render segment figures?
+- `verify_render_subjects.py` / `check_page_against_golden.py`: does each assertion pin its value
+  literally, and does each fail on an empty or missing subject rather than passing?
+- D-af: is "no member behind any consolidated score, every year" plus FY2025 = golden enough for
+  the tag-switch clause, given the page does not render segment figures?
 - Not verified: production (D-ad). Mobile for the six subjects 13.7b already covered was not repeated.
