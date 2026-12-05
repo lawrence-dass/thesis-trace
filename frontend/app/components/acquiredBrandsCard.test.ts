@@ -277,6 +277,18 @@ describe("AcquiredBrandsSection", () => {
     expect(plain).not.toContain("$292.0M");
   });
 
+  it("labels fair value and missing separate carrying value in the visible bars", () => {
+    const html = render(CPB).split("<details")[0];
+    const plain = text(html);
+    expect(plain).toContain("fair value after a write-down");
+    expect(plain).toContain("carrying value not filed separately");
+    expect(barAriaLabel(barRows(CPB)[3])).toContain("fair value after a write-down");
+    const fair = series("Allied Brands", { 2025: 43 }, { basis: { 2025: "nonrecurring_fair_value" } });
+    const summary = sentenceText(acquiredBrandsSentence({ ...CPB, brands: [fair] }, "The Campbell's Company"));
+    expect(summary).toContain("fair value after a write-down");
+    expect(summary).not.toContain("is carried at");
+  });
+
   it("filer-only impairment: says write-downs are not reported per brand", () => {
     const plain = text(render(QSR, "Restaurant Brands International Inc."));
     expect(plain).toContain("◌Write-downs not reported per brand");

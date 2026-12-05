@@ -128,6 +128,11 @@ function Bars({ rows, cik }: { rows: BarRow[]; cik: string }) {
             <small className="block text-caption font-normal text-[var(--color-ink-faint)]">
               {r.year ? `FY${r.year.fiscal_year}${r.stale ? ", last filed" : ""}` : "not filed"}
             </small>
+            {r.year?.basis === FAIR_VALUE_AFTER_WRITE_DOWN ? (
+              <small className="block text-caption font-normal text-[var(--color-ink-muted)]">fair value after a write-down</small>
+            ) : !r.year ? (
+              <small className="block text-caption font-normal text-[var(--color-ink-muted)]">carrying value not filed separately</small>
+            ) : null}
           </div>
         </div>
       ))}
@@ -311,7 +316,7 @@ export function AcquiredBrandsSection({
         {/* Plain sentences, then the terms in their own row: a Term's definition panel is
             block-level, so text after one in a paragraph wraps under it (Term.tsx). */}
         <p className="mt-4 text-caption text-[var(--color-ink-muted)]">
-          Bars show each brand&apos;s latest carrying value, on one scale for {name} only. A dashed red end is the
+          Bars show each brand&apos;s latest filed value, on one scale for {name} only; fair values after a write-down are labelled separately. A dashed red end is the
           amount written down that year. A change in carrying value is not a write-down unless {name} reports one.
         </p>
         <TermRow ids={[["carrying-value", "carrying value"], ["impairment", "written down"]]} />

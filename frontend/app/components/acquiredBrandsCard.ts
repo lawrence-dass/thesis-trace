@@ -162,7 +162,8 @@ function largestBrandClause(series: BrandSeries, year: number): SentencePart[] {
   const latest = yearValue(series, year)!;
   const acquired = acquiredYear(series);
   const parts: SentencePart[] = [
-    txt(`${series.label}, its largest brand, is carried at `), fig(latest),
+    txt(`${series.label}, its largest brand, ${series.years.find((y) => y.fiscal_year === year)?.basis === FAIR_VALUE_AFTER_WRITE_DOWN
+      ? "has a filed fair value after a write-down of " : "is carried at "}`), fig(latest),
   ];
   if (acquired != null) {
     // Claimed only when EVERY owned year's stored value equals the latest one.
@@ -288,7 +289,8 @@ export function barAriaLabel(row: BarRow): string {
   if (!row.year) return `${row.series.label}: carrying value not filed separately`;
   const amount = moneyText(row.year.carrying!);
   const lost = row.lost ? `, after a ${moneyText(row.year.impairment!)} write-down that year` : "";
-  return `${row.series.label}: ${amount} in FY${row.year.fiscal_year}${lost}`;
+  const basis = row.year.basis === FAIR_VALUE_AFTER_WRITE_DOWN ? ", fair value after a write-down" : "";
+  return `${row.series.label}: ${amount} in FY${row.year.fiscal_year}${basis}${lost}`;
 }
 
 /** The filer's own 10%-or-less statement: latest and first stored year. */
