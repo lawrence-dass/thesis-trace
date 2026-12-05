@@ -66,6 +66,7 @@ from report_footer.engine import FormulaVersion, build_report_footer
 from pipeline.universe import PHASE1_UNIVERSE
 from valuation.overview import DCF_CONCEPTS
 from valuation.store import load_reverse_dcf
+from api.acquired_brands import acquired_brands_for_issuer
 from diff.engine import diff_company_since, latest_filing_pivot
 from explanation.score_format import band_edges, format_component, format_published_constant, format_score
 from formulas.engine import load_spec
@@ -859,6 +860,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
         near_term_debt_share=near_term_debt_share,
         debt_maturity_profile=debt_maturity_profile,
         reverse_dcf=reverse_dcf,
+        acquired_brands=await acquired_brands_for_issuer(session, issuer.cik),
         data_quality=data_quality,
         rewards_risks=rewards_risks,
         fundamentals=fundamentals,

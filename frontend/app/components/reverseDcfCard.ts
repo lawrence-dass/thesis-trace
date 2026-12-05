@@ -63,7 +63,7 @@ export function possessive(name: string): string {
   return /s$/i.test(name) ? `${name}'` : `${name}'s`;
 }
 
-const CURRENCY_PREFIX: Record<string, string> = { USD: "$", CAD: "C$" };
+export const CURRENCY_PREFIX: Record<string, string> = { USD: "$", CAD: "C$" };
 
 /** The market value the price implies, in the filer's own reporting currency (AC 15):
  *  "$4.96T", "C$102.42B". An unknown currency keeps its code rather than a guessed sign. */

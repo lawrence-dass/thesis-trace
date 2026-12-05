@@ -88,6 +88,66 @@ class MemberFigureOut(BaseModel):
         return self
 
 
+class BrandYearOut(BaseModel):
+    """One brand's stored figures for one fiscal year (Story 13.7b). Either figure may be
+    absent: CPB's Late July has an impairment and no carrying value."""
+
+    fiscal_year: int
+    period_end: str | None = None
+    carrying: MemberFigureOut | None = None
+    #: The carrying row's basis as stored: `carrying_value`, or `nonrecurring_fair_value`
+    #: (a fair value measured after a write-down, not a year-end carrying value).
+    basis: str | None = None
+    #: The carrying row's caveats as stored, e.g. `pre_acquisition_comparative`.
+    caveats: list[str] = []
+    impairment: MemberFigureOut | None = None
+
+
+class BrandSeriesOut(BaseModel):
+    key: str
+    #: The mapping spec's own words (MEMBER_LABELS), never derived from the key.
+    label: str
+    #: From the resolved identity: named_brand | aggregate | residual | disclosure.
+    kind: str
+    #: The level the filing reports this brand's impairment at: brand | filer_only |
+    #: none, or None when no impairment row exists. Stored, never inferred.
+    impairment_level: str | None = None
+    #: Oldest first.
+    years: list[BrandYearOut]
+
+
+class AcquiredBrandsOut(BaseModel):
+    """The Acquired Brands section (Story 13.7b): what a filer says each acquired brand
+    is still worth, side by side, or why there is nothing to show (AD-16).
+
+    Never a sum, score or rank across brands (D12). `filer_total` and `residual` are
+    the FILER's own figures, kept apart from `brands` so they cannot be drawn as one.
+    """
+
+    status: Literal["ok", "insufficient_data"]
+    #: Set only when status is insufficient_data, from brand_coverage_v1 (D-ab).
+    reason_code: str | None = None
+    reason_note: str | None = None
+    #: The stored segment kind (13.5c): brand | product_category | geography, or None.
+    segment_kind: str | None = None
+    latest_fiscal_year: int | None = None
+    latest_period_end: str | None = None
+    #: named_brand series; when a filer has none, its aggregate (ZTS's "Brands").
+    brands: list[BrandSeriesOut] = []
+    filer_total: BrandSeriesOut | None = None
+    residual: BrandSeriesOut | None = None
+    #: The filer's 10%-or-less statement. Never attached to a brand (13.4e).
+    disclosure: BrandSeriesOut | None = None
+
+    @model_validator(mode="after")
+    def _absence_says_why(self):
+        if self.status == "ok" and self.reason_code is not None:
+            raise ValueError("an ok section carries no absence reason")
+        if self.status == "insufficient_data" and (self.reason_code is None or self.brands):
+            raise ValueError("an absent section has a reason and no brands")
+        return self
+
+
 class MarketSource(BaseModel):
     """A non-filing input a component used: the FYE market close, or the FX rate that
     converted it (Ops 17, AD-19). Kept apart from Provenance, which requires an
@@ -458,6 +518,9 @@ class CompanyOverviewOut(BaseModel):
     #: Latest resolvable fiscal year only — the grid is 35 solves, so a per-year
     #: series would be a different cost class. None when the filer resolves no year.
     reverse_dcf: ReverseDcfOut | None = None
+    #: Story 13.7b. Always set by get_company_overview, absence included; the default
+    #: exists only so other constructors of this model keep working (additive).
+    acquired_brands: AcquiredBrandsOut | None = None
     data_quality: list[DataQualityOut]
     #: Story 10.3. Empty when nothing qualifies — an honest empty state, never
     #: padded bullets.

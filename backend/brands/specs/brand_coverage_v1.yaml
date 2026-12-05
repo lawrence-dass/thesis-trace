@@ -1,0 +1,67 @@
+# Why a filer shows no acquired brands (Story 13.7b, decision D-ab).
+#
+# Read ONLY when a filer has no brand figures. Rows always win: a filer listed
+# here that later gains brand figures shows them. Separate from the mapping spec
+# on purpose (the segment_kinds_v1 pattern, D-n): a reason changes no figure, so
+# it must not force a new MAPPING_VERSION and a rescore. Frozen once any page
+# shows it: to change a row, copy this file to brand_coverage_v2.yaml and point
+# brands/coverage.py at it.
+#
+# `note` is published on the company page and must stand alone.
+
+coverage_version: brand_coverage_v1
+
+filers:
+
+  "0001002638":  # OTEX
+    reason_code: no_brand_intangibles
+    note: >-
+      Open Text's filings carry no brand or trade-name intangibles. Its acquired
+      intangibles are technology and customer relationships, so there is no brand
+      here to track.
+    source: acquisition_epic_scoped_to_us_gaap_filers (latest 10-K, surveyed 2026-09-08)
+
+  "0001594805":  # SHOP
+    reason_code: no_brand_intangibles
+    note: >-
+      Shopify's filings carry no brand or trade-name intangibles. Its acquired
+      intangibles are technology and customer relationships, so there is no brand
+      here to track.
+    source: acquisition_epic_scoped_to_us_gaap_filers (10-K 0001594805-26-000007, surveyed 2026-09-08)
+
+  "0000016875":  # CP
+    reason_code: no_brand_intangibles
+    note: >-
+      Canadian Pacific Kansas City's filings carry no brand or trade-name
+      intangibles, so there is no brand here to track.
+    source: acquisition_epic_scoped_to_us_gaap_filers (latest 10-K, surveyed 2026-09-08)
+
+  "0000718940":  # BCE
+    reason_code: out_of_scope_ifrs
+    note: >-
+      BCE files under IFRS (Form 40-F). Brand figures are read only from US-GAAP
+      10-K filings.
+    source: acquisition_epic_scoped_to_us_gaap_filers (decision, 2026-09-08)
+
+  "0000311337":  # SU
+    reason_code: out_of_scope_ifrs
+    note: >-
+      Suncor files under IFRS (Form 40-F). Brand figures are read only from
+      US-GAAP 10-K filings.
+    source: acquisition_epic_scoped_to_us_gaap_filers (decision, 2026-09-08)
+
+  "0001009001":  # CCJ
+    reason_code: out_of_scope_ifrs
+    note: >-
+      Cameco files under IFRS (Form 40-F). Brand figures are read only from
+      US-GAAP 10-K filings.
+    source: acquisition_epic_scoped_to_us_gaap_filers (decision, 2026-09-08)
+
+# Every issuer not listed above, AAPL, MSFT, NVDA, KO and NKE included. KO and NKE
+# certainly own brands: "not reviewed" must never read as "no brands".
+undeclared:
+  reason_code: not_reviewed
+  note: >-
+    Nobody has reviewed this company's filings for brand-level figures yet. This
+    does not mean it holds no brands.
+  source: default

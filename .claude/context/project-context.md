@@ -336,3 +336,12 @@
   kept the count and passed. The fix compares each fact's contents against an independent
   reader. When a check counts rows to prove something was stored, ask whether a substitution
   would also pass. [Source: PR #198, Codex F3, commit 35fa981]
+
+## Learnings — 2026-12-04
+
+- **A new line can break an existing audit case without touching it.** The guard scripts
+  (`scripts/verify_*_guards.py`) locate each mutation by a text anchor that must occur once
+  in its file. 13.7a's new `assert_cited` repeated `    assert not wrong, f`, so the golden
+  audit's `stored_comparison_off` case refused to run and a full rerun was lost. Before
+  adding code to a file an audit mutates, grep that script for anchors your new lines
+  would duplicate. [Source: PR #200, the golden audit, 2026-12-03]

@@ -172,6 +172,12 @@ async def test_overview_query_count_does_not_grow_with_history(db_session) -> No
 #   2026-12-01   10 /  10, slope  0   Ops 17: +1 fixed cost, every run's market
 #                                     sources (close + FX) in one IN query,
 #                                     batched like the provenance load.
+#   2026-12-04   12 /  12, slope  0   Story 13.7b: +2 fixed cost, the segment
+#                                     kind and the brand_figures rows. NOT
+#                                     covered here: these fixture filers have no
+#                                     brand rows, and 13.7a's citation builder
+#                                     runs one SELECT per brand value (CPB ~95,
+#                                     measured 118 ms). Backlog, not hidden.
 #
 # PER_YEAR_QUERIES IS NOW ZERO, and that is the whole point. It was 16 — sixteen
 # round trips per fiscal year, forever, so OTEX's twenty years of history cost 486
@@ -181,6 +187,6 @@ async def test_overview_query_count_does_not_grow_with_history(db_session) -> No
 #
 # If this ever goes above zero again, the overview has become an N+1 again. That is
 # the failure this file now exists to catch; the totals below are secondary.
-SHORT_HISTORY_QUERIES = 10
-LONG_HISTORY_QUERIES = 10
+SHORT_HISTORY_QUERIES = 12
+LONG_HISTORY_QUERIES = 12
 PER_YEAR_QUERIES = 0

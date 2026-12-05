@@ -30,7 +30,10 @@
 // reintroduced the acronym and dropped explanatory clauses (e.g. why an
 // accruals gap matters) this story exists specifically to add. Reverted;
 // this comment was corrected instead of the copy.
-export const TERM_DEFINITIONS_VERSION = "v3";
+//
+// v4 (Story 13.7b) adds the acquired-brands vocabulary: carrying value, impairment and
+// trade name, which the section's bars, statuses and the filer's 10%-or-less statement use.
+export const TERM_DEFINITIONS_VERSION = "v4";
 
 export const TERM_DEFINITIONS = {
   // Piotroski F-Score's 9 binary signals (piotroski_v1.yaml).
@@ -76,6 +79,12 @@ export const TERM_DEFINITIONS = {
   "sensitivity-range": "How much the implied growth rate moves across a grid of alternative discount-rate and terminal-growth assumptions. The range is the honest answer — a single number here would claim a precision the exercise doesn't have.",
   "free-cash-flow": "Cash from operations minus capital expenditure — the cash a company generates after reinvesting in itself, available to return to owners or grow the business.",
   "enterprise-value": "Market capitalisation plus total debt minus cash and equivalents — what it would cost to acquire the whole business, not just its equity.",
+
+  // Acquired-brands jargon (Story 13.7b). Accounting terms a filer's own intangible-asset
+  // note uses; they explain what a stored figure IS, never whether it is good or bad.
+  "carrying-value": "The amount a company records an asset at on its balance sheet: for an acquired brand, roughly what it paid, less any write-downs since. It is the company's own figure, not a market price.",
+  impairment: "A write-down: the company formally reduces what it carries an asset at because it judges the asset is now worth less. An acquired brand is tested for this at least once a year.",
+  "trade-name": "A brand name the company owns and records as an asset, usually because it bought the business that built it.",
 } as const;
 
 export type TermId = keyof typeof TERM_DEFINITIONS;

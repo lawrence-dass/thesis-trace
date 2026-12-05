@@ -25,10 +25,13 @@ export function SensitivityDetails({
   title,
   teaser,
   children,
+  // Story 13.7b reuses this accordion on the same page; ids must stay unique.
+  anchor = SENSITIVITY_ANCHOR,
 }: {
   title: string;
   teaser: string;
   children: React.ReactNode;
+  anchor?: string;
 }) {
   const ref = useRef<HTMLDetailsElement>(null);
 
@@ -36,12 +39,12 @@ export function SensitivityDetails({
     const el = ref.current;
     if (!el) return;
     const openFromHash = () => {
-      if (window.location.hash === `#${SENSITIVITY_ANCHOR}`) el.open = true;
+      if (window.location.hash === `#${anchor}`) el.open = true;
     };
     openFromHash();
     window.addEventListener("hashchange", openFromHash);
     return () => window.removeEventListener("hashchange", openFromHash);
-  }, []);
+  }, [anchor]);
 
   const onToggle = () => {
     const el = ref.current;
@@ -55,7 +58,7 @@ export function SensitivityDetails({
   return (
     <details
       ref={ref}
-      id={SENSITIVITY_ANCHOR}
+      id={anchor}
       onToggle={onToggle}
       className="group -mx-5 -mb-5 border-t border-[var(--color-border)]"
     >
