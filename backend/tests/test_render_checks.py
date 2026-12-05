@@ -5,6 +5,7 @@ import importlib.util
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -165,3 +166,30 @@ def test_latest_qsr_and_its_reverse_dcf_are_checked(golden_check, pages, monkeyp
     output = capsys.readouterr().out
     assert "FAIL QSR FY2025 altman" in output
     assert "FAIL QSR FY2025 reverse_dcf" in output
+
+
+def test_missing_switch_year_baseline_cannot_silently_shrink(golden_check, pages, monkeypatch, capsys, tmp_path):
+    data = yaml.safe_load(golden_check.GOLDEN.read_text())
+    data["render_checks"] = [c for c in data["render_checks"] if (c["ticker"], c["fiscal_year"]) != ("CPB", 2024)]
+    incomplete = tmp_path / "incomplete.yaml"
+    incomplete.write_text(yaml.safe_dump(data))
+    monkeypatch.setattr(golden_check, "GOLDEN", incomplete)
+    install_pages(monkeypatch, golden_check, pages)
+    assert golden_check.main("unused") == 1
+    assert "FAIL golden coverage: missing required model years [('CPB', 2024)]" in capsys.readouterr().out
+
+
+def test_latest_reverse_dcf_cannot_skip_a_year(golden_check, pages, monkeypatch, capsys):
+    pages["QSR"]["reverse_dcf"]["fiscal_year"] = 2024
+    install_pages(monkeypatch, golden_check, pages)
+    assert golden_check.main("unused") == 1
+    assert "FAIL QSR FY2025 reverse_dcf: API serves FY2024" in capsys.readouterr().out
+
+
+def test_latest_score_year_requires_a_baseline(golden_check, pages, monkeypatch, capsys):
+    future = deepcopy(pages["QSR"]["scores"][0])
+    future["fiscal_year"] = 2026
+    pages["QSR"]["scores"].append(future)
+    install_pages(monkeypatch, golden_check, pages)
+    assert golden_check.main("unused") == 1
+    assert "FAIL QSR: latest score year has no golden baseline" in capsys.readouterr().out

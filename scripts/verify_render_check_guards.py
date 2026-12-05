@@ -4,6 +4,7 @@
 
 Each mutation is restored in finally. Run sequentially with other test/audit runs.
 Only guarded make test-one targets are used; no API/provider/database sweep occurs.
+The two zero-score guards overlap; removing just one is not a meaningful mutation.
 """
 
 from __future__ import annotations
@@ -25,8 +26,6 @@ CASES = [
      "test_subject_read_failures_are_named_and_do_not_stop_the_sweep"),
     ("empty_subject_guard_removed", SUBJECTS, "if read == 0:", "if False:", TESTS,
      "test_empty_subject_sweep_has_a_named_failure"),
-    ("empty_score_guard_removed", PAGE, "if scores_read == 0:", "if False:", TESTS,
-     "test_empty_golden_sweep_has_a_named_failure"),
     ("display_unchecked", PAGE, "and shown == display", "", TESTS,
      "test_a_wrong_served_display_cannot_pass"),
     ("missing_null_score_accepted", PAGE, "s is not None and same(got, want)",
@@ -40,6 +39,16 @@ CASES = [
      "test_a_dimensioned_source_fails_even_when_the_api_member_would_be_null"),
     ("empty_sources_accepted", SOURCES, "if not direct:", "if False:", SOURCE_TESTS,
      "test_an_empty_source_check_fails"),
+    ("switch_years_unchecked", PAGE,
+     'checks = [golden[ticker], *(c for c in extra if c["ticker"] == ticker)]',
+     'checks = [golden[ticker]]', TESTS, "test_a_corrupted_switch_year_cannot_pass"),
+    ("missing_baseline_accepted", PAGE, "if missing:", "if False:", TESTS,
+     "test_missing_switch_year_baseline_cannot_silently_shrink"),
+    ("latest_reverse_dcf_skipped", PAGE, 'elif g.get("require_reverse_dcf"):', "elif False:", TESTS,
+     "test_latest_reverse_dcf_cannot_skip_a_year"),
+    ("latest_year_baseline_unchecked", PAGE,
+     'if max(s["fiscal_year"] for s in body["scores"]) not in {c["fiscal_year"] for c in checks}:',
+     "if False:", TESTS, "test_latest_score_year_requires_a_baseline"),
 ]
 
 
