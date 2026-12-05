@@ -97,9 +97,13 @@ SUBJECTS: dict[str, Callable[[dict], list[str]]] = {
 
 
 def main(api: str) -> int:
-    companies = get(api, "/companies")
-    rows = companies if isinstance(companies, list) else companies["companies"]
-    universe = {c["ticker"] for c in rows}
+    try:
+        companies = get(api, "/companies")
+        rows = companies if isinstance(companies, list) else companies["companies"]
+        universe = {c["ticker"] for c in rows}
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        print(f"FAIL subjects /companies: {type(error).__name__}: {error}")
+        return 1
     failed = 0
     read = 0
     for ticker, check in SUBJECTS.items():
@@ -107,18 +111,23 @@ def main(api: str) -> int:
             print(f"FAIL {ticker:5s} not in /companies")
             failed += 1
             continue
-        ab = get(api, f"/companies/{ticker}/overview")["acquired_brands"]
-        read += 1
-        problems = check(ab)
+        try:
+            ab = get(api, f"/companies/{ticker}/overview")["acquired_brands"]
+            problems = check(ab)
+            detail = ab["reason_code"] or f"{len(ab['brands'])} series, FY{ab['latest_fiscal_year']}"
+            read += 1
+        except (OSError, KeyError, TypeError, ValueError) as error:
+            print(f"FAIL {ticker:5s} overview: {type(error).__name__}: {error}")
+            failed += 1
+            continue
         if problems:
             failed += 1
             print(f"FAIL {ticker:5s} " + "; ".join(problems))
         else:
-            detail = ab["reason_code"] or f"{len(ab['brands'])} series, FY{ab['latest_fiscal_year']}"
             print(f"PASS {ticker:5s} {ab['status']} ({detail})")
 
     if read == 0:
-        print("no subject was read; the check proves nothing")
+        print("FAIL subjects: no subject was read; the check proves nothing")
         return 1
     print(f"\n{read}/{len(SUBJECTS)} subjects read, {failed} failed")
     return 1 if failed else 0

@@ -48,50 +48,66 @@ def same(a, b) -> bool:
     return round(float(a), 6) == round(float(b), 6)
 
 
+def check_company(t: str, g: dict, body: dict) -> tuple[int, int]:
+    fy = g["fiscal_year"]
+    scores = body["scores"]
+    if not isinstance(scores, list) or not scores:
+        print(f"FAIL {t} scores: expected a non-empty list")
+        return 1, 0
+    failed = 0
+    by_model = {(s["model"], s["fiscal_year"]): s for s in scores}
+    for model, field in MODELS.items():
+        want = g["expected"][model][field]
+        s = by_model.get((model, fy))
+        got = None if s is None else s["aggregate_value"]
+        shown = None if s is None else s["display_value"]
+        ok = same(got, want) and (s is not None or want is None)
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'} {t} FY{fy} {model:9s} golden {want} api {got} (page shows {shown})")
+
+    rdcf = body["reverse_dcf"]
+    want = g["expected"]["reverse_dcf"]["implied_growth"]
+    if rdcf["fiscal_year"] == fy:
+        ok = round(float(rdcf["implied_growth"]), 6) == round(float(want), 6)
+        failed += not ok
+        print(f"{'PASS' if ok else 'FAIL'} {t} FY{fy} reverse_dcf golden {want} api {rdcf['implied_growth']}")
+    else:
+        print(f"SKIP {t} reverse_dcf: API serves FY{rdcf['fiscal_year']}, golden pins FY{fy}")
+
+    leaks = [
+        (s["model"], s["fiscal_year"], p["canonical_concept"], p["member"])
+        for s in scores
+        for sig in s["signals"]
+        for p in sig["provenance"]
+        if p["member"] is not None
+    ]
+    years = sorted({s["fiscal_year"] for s in scores})
+    failed += bool(leaks)
+    print(
+        f"{'FAIL' if leaks else 'PASS'} {t} no member behind a consolidated score, "
+        f"FY{years[0]}-FY{years[-1]}" + (f": {leaks[:5]}" if leaks else "")
+    )
+    return failed, len(scores)
+
+
 def main(api: str) -> int:
-    golden = {c["ticker"]: c for c in yaml.safe_load(GOLDEN.read_text())["companies"]}
+    try:
+        golden = {c["ticker"]: c for c in yaml.safe_load(GOLDEN.read_text())["companies"]}
+    except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as error:
+        print(f"FAIL golden: {type(error).__name__}: {error}")
+        return 1
     failed = scores_read = 0
-    for t in FILERS:
-        g = golden[t]
-        fy = g["fiscal_year"]
-        body = get(api, f"/companies/{t}/overview")
-        scores = body["scores"]
-        scores_read += len(scores)
-        by_model = {(s["model"], s["fiscal_year"]): s for s in scores}
-        for model, field in MODELS.items():
-            want = g["expected"][model][field]
-            s = by_model.get((model, fy))
-            got = None if s is None else s["aggregate_value"]
-            shown = None if s is None else s["display_value"]
-            ok = same(got, want) and (s is not None or want is None)
-            failed += not ok
-            print(f"{'PASS' if ok else 'FAIL'} {t} FY{fy} {model:9s} golden {want} api {got} (page shows {shown})")
-
-        rdcf = body["reverse_dcf"]
-        want = g["expected"]["reverse_dcf"]["implied_growth"]
-        if rdcf["fiscal_year"] == fy:
-            ok = round(float(rdcf["implied_growth"]), 6) == round(float(want), 6)
-            failed += not ok
-            print(f"{'PASS' if ok else 'FAIL'} {t} FY{fy} reverse_dcf golden {want} api {rdcf['implied_growth']}")
-        else:
-            print(f"SKIP {t} reverse_dcf: API serves FY{rdcf['fiscal_year']}, golden pins FY{fy}")
-
-        leaks = [
-            (s["model"], s["fiscal_year"], p["canonical_concept"], p["member"])
-            for s in scores
-            for sig in s["signals"]
-            for p in sig["provenance"]
-            if p["member"] is not None
-        ]
-        years = sorted({s["fiscal_year"] for s in scores})
-        failed += bool(leaks)
-        print(
-            f"{'FAIL' if leaks else 'PASS'} {t} no member behind a consolidated score, "
-            f"FY{years[0]}-FY{years[-1]}" + (f": {leaks[:5]}" if leaks else "")
-        )
-
+    for ticker in FILERS:
+        try:
+            failures, read = check_company(ticker, golden[ticker], get(api, f"/companies/{ticker}/overview"))
+        except (OSError, KeyError, TypeError, ValueError, IndexError) as error:
+            print(f"FAIL {ticker} overview: {type(error).__name__}: {error}")
+            failed += 1
+            continue
+        failed += failures
+        scores_read += read
     if scores_read == 0:
-        print("no scores were read; the check proves nothing")
+        print("FAIL scores: no scores were read; the check proves nothing")
         return 1
     print(f"\n{scores_read} scores read, {failed} failed")
     return 1 if failed else 0

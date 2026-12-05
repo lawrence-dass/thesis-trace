@@ -1,0 +1,102 @@
+"""Verification scripts need failure witnesses; these tests make no HTTP/DB calls."""
+
+from copy import deepcopy
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def load(name):
+    spec = importlib.util.spec_from_file_location(name, ROOT / "scripts" / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.fixture
+def golden_check():
+    return load("check_page_against_golden")
+
+
+@pytest.fixture
+def pages():
+    # Independent literals from the hand-verified consolidated golden entries.
+    values = {
+        "CPB": (2025, [("piotroski", 7, "7"), ("altman", 1.850072, "1.85"),
+                       ("beneish", -2.704602, "-2.70"), ("sloan", -0.035113, "-0.04")], 0.148864),
+        "QSR": (2023, [("piotroski", 6, "6"), ("altman", 1.47166, "1.47"),
+                       ("beneish", None, None), ("sloan", 0.017123, "0.02")], 0.222282633),
+        "ZTS": (2025, [("piotroski", 5, "5"), ("altman", 5.61532, "5.62"),
+                       ("beneish", -2.447666, "-2.45"), ("sloan", -0.015553, "-0.02")], 0.18750233948230743),
+    }
+    return {ticker: {
+        "scores": [{"model": model, "fiscal_year": year, "aggregate_value": value, "display_value": shown,
+                    "signals": [{"provenance": [{"canonical_concept": "total_assets", "member": None}]}]}
+                   for model, value, shown in scores],
+        "reverse_dcf": {"fiscal_year": year, "implied_growth": growth},
+    } for ticker, (year, scores, growth) in values.items()}
+
+
+def install_pages(monkeypatch, module, pages):
+    monkeypatch.setattr(module, "get", lambda _api, path: deepcopy(pages[path.split("/")[2]]))
+
+
+def test_golden_control_matches_literal_values(golden_check, pages, monkeypatch, capsys):
+    install_pages(monkeypatch, golden_check, pages)
+    assert golden_check.main("unused") == 0
+    assert "12 scores read, 0 failed" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("broken", [[], None, "missing"])
+def test_bad_scores_produce_a_named_verdict(golden_check, pages, monkeypatch, capsys, broken):
+    if broken == "missing":
+        del pages["CPB"]["scores"]
+    else:
+        pages["CPB"]["scores"] = broken
+    install_pages(monkeypatch, golden_check, pages)
+    failure = None
+    try:
+        result = golden_check.main("unused")
+    except (KeyError, TypeError, IndexError) as error:
+        failure = type(error).__name__
+    assert failure is None, f"A crash is not a verdict: {failure}"
+    assert result == 1
+    assert "FAIL CPB" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("broken", [{}, {"acquired_brands": None}, "http_error"])
+def test_subject_read_failures_are_named_and_do_not_stop_the_sweep(monkeypatch, capsys, broken):
+    module = load("verify_render_subjects")
+    monkeypatch.setattr(module, "SUBJECTS", {"CPB": module.cpb, "KO": module.absent("not_reviewed")})
+
+    def get(_api, path):
+        if path == "/companies":
+            return [{"ticker": "CPB"}, {"ticker": "KO"}]
+        if "CPB" in path:
+            if broken == "http_error":
+                raise OSError("HTTP 404")
+            return broken
+        return {"acquired_brands": {"status": "insufficient_data", "reason_code": "not_reviewed", "brands": []}}
+
+    monkeypatch.setattr(module, "get", get)
+    failure = None
+    try:
+        result = module.main("unused")
+    except (KeyError, TypeError, OSError) as error:
+        failure = type(error).__name__
+    assert failure is None, f"A crash is not a verdict: {failure}"
+    assert result == 1
+    output = capsys.readouterr().out
+    assert "FAIL CPB" in output
+    assert "PASS KO" in output
+
+
+def test_empty_subject_sweep_has_a_named_failure(monkeypatch, capsys):
+    module = load("verify_render_subjects")
+    monkeypatch.setattr(module, "SUBJECTS", {})
+    monkeypatch.setattr(module, "get", lambda *_: [])
+    assert module.main("unused") == 1
+    assert "FAIL" in capsys.readouterr().out
