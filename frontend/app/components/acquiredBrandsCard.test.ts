@@ -142,6 +142,18 @@ describe("acquiredBrandsSentence", () => {
     expect(acquiredBrandsSentence({ status: "insufficient_data", brands: [] }, "Open Text Corporation")).toEqual([]);
   });
 
+  it("keeps an honest answer when every carrying value is withheld", () => {
+    const withhold = (payload: AcquiredBrands): AcquiredBrands => ({ ...payload, brands: payload.brands.map((s) => ({
+      ...s, years: s.years.map((y) => ({ ...y, carrying: { value: null, reason: "provenance_unresolvable" } })),
+    })) });
+    expect(sentenceText(acquiredBrandsSentence(withhold(QSR), "Restaurant Brands International Inc."))).toContain(
+      "No cited brand carrying value is shown for Restaurant Brands International in FY2025.",
+    );
+    expect(sentenceText(acquiredBrandsSentence(withhold(ZTS), "Zoetis Inc."))).toBe(
+      "No cited combined brand value is shown for Zoetis in FY2025.",
+    );
+  });
+
   it("marks only amounts as figures", () => {
     const figures = acquiredBrandsSentence(ZTS, "Zoetis Inc.").filter((p) => p.figure).map((p) => p.text);
     expect(figures).toEqual(["$67.0M", "$104.0M"]);

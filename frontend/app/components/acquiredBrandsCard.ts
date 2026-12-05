@@ -190,7 +190,7 @@ export function acquiredBrandsSentence(payload: AcquiredBrands, displayName: str
   if (isAggregateOnly(payload)) {
     const series = payload.brands[0];
     const shown = series.years.filter((y) => cited(y.carrying) && !isPre(y));
-    if (!shown.length) return [];
+    if (!shown.length) return [txt(`No cited combined brand value is shown for ${name} in FY${year}.`)];
     const first = shown[0], last = shown[shown.length - 1];
     const parts: SentencePart[] = [
       txt(`${name} files one combined figure for its brands: `), fig(last.carrying!),
@@ -208,9 +208,12 @@ export function acquiredBrandsSentence(payload: AcquiredBrands, displayName: str
 
   if (levels.size === 1 && levels.has("filer_only")) {
     return [
-      txt(`${name} carries `),
-      ...joinList(withValue.map((b) => [txt(`${b.label} at `), fig(yearValue(b, year)!)])),
-      txt(` (FY${year}). It reports write-downs only for the company as a whole, so this page cannot say whether any one brand was written down.`),
+      ...(withValue.length ? [
+        txt(`${name} carries `),
+        ...joinList(withValue.map((b) => [txt(`${b.label} at `), fig(yearValue(b, year)!)])),
+        txt(` (FY${year}).`),
+      ] : [txt(`No cited brand carrying value is shown for ${name} in FY${year}.`)]),
+      txt(" It reports write-downs only for the company as a whole, so this page cannot say whether any one brand was written down."),
     ];
   }
 
@@ -240,7 +243,7 @@ export function acquiredBrandsSentence(payload: AcquiredBrands, displayName: str
     const top = [...withValue].sort((a, b) => yearValue(b, year)!.value - yearValue(a, year)!.value)[0];
     parts.push(...largestBrandClause(top, year));
   }
-  return parts;
+  return parts.length ? parts : [txt(`No cited brand carrying value is shown for ${name} in FY${year}.`)];
 }
 
 export const sentenceText = (parts: SentencePart[]) => parts.map((p) => p.text).join("").trim();
