@@ -193,6 +193,98 @@ no mapping version, no formula spec, no rescore, no EDGAR fetch.
 - The full browser sweep across all six US-GAAP filers and an IFRS filer: 13.8a.
 - Any `data_quality_issues` row from this epic: 13.8b.
 
+## Codex review (2026-12-04)
+
+Reviewed head `6e50910` against `6b260ac`, following `docs/CODE_REVIEW.md`.
+The original code had four blocking correctness issues and four should-fix gaps.
+Each confirmed issue was reproduced before its fix; no settled decision changed.
+
+### Review Findings
+
+- [x] **F1, blocking — unknown impairment became a filed absence.**
+  `acquiredBrandsCard.ts:102`: set Snyder's latest impairment to
+  `{value: null, reason: "provenance_unresolvable"}`. `make web-test` exited 2:
+  `never turns an unresolved or missing impairment into a filed absence` failed,
+  receiving "filed no brand write-down ... with no write-down filed". Only the
+  explicit stored no-disclosure reason now permits that claim; other reasons or
+  missing rows remain explained absences in the sentence, status and table.
+  Fixed **872ac7e**.
+- [x] **F2, blocking — prose and disclosure amounts lost their filing links.**
+  `AcquiredBrands.tsx:57`: removing anchors from rendered CPB left visible money.
+  `make web-test` exited 2 at `links every displayed amount, including the
+  summary, statuses and disclosure`. The "every shown amount links" comment
+  expressed the right contract; the code and its one-link existence assertion
+  were wrong. Sentence/status parts now retain their individual source objects;
+  every visible amount, including both disclosure years, uses `CitedAmount`.
+  Distinct disclosure accessions have literal expectations. Fixed **4bbfea6**.
+- [x] **F3, blocking — bars concealed special measurement/missing-value states.**
+  `AcquiredBrands.tsx:132`: existing Allied Brands FY2024 showed $43M as ordinary
+  carrying value. `make web-test` exited 2 at `labels fair value and missing
+  separate carrying value in the visible bars`. The blanket carrying-value
+  caption was wrong; stored basis metadata was right. Visible/accessible bars
+  and the largest-brand clause now label fair value; Late July's "carrying value
+  not filed separately" is visible as well as accessible. Fixed **99ff0b6**.
+- [x] **F4, blocking — withheld acquisition-year value moved the acquisition.**
+  `acquiredBrandsCard.ts:90`: Rao's pre-FY2023, withheld FY2024, cited FY2025
+  incorrectly yielded "acquired in FY2025". `make web-test` exited 2 at
+  `dates acquisition from ownership even when that year's amount is withheld`.
+  Ownership now uses the first non-pre-acquisition row independently of whether
+  its amount can be cited. Fixed **730580e**.
+- [x] **F5, should-fix — a zero-width write-down stub passed every test.**
+  `acquiredBrandsCard.test.ts:214`: setting `lostPct: 0` left **301 tests passing**,
+  exit 0. Literal carrying/stub percentages and the rendered style are now
+  asserted, including a write-down that determines the scale. Fixed **7426283**.
+- [x] **F6, should-fix — deleting total/residual rows passed every test.**
+  `acquiredBrandsCard.test.ts:281`: deleting `extra.map(...)` left **301 tests
+  passing**, exit 0. A realistic render fixture now requires both analyst rows,
+  asserts row count, and keeps their amounts out of the bars. Fixed **20feecc**.
+- [x] **F7, should-fix — static rendering never exercised scroll effects.**
+  `ui/ScrollToNewest.test.tsx:12`: replacing the effect's scroll assignment with
+  zero left **301 tests passing**, exit 0. A mounted test now verifies initial
+  positioning and reopening; removing the toggle listener also fails it.
+  Fixed **8e0a81d**.
+- [x] **F8, should-fix — all-withheld values produced broken/empty summaries.**
+  `acquiredBrandsCard.ts:193`: withholding all QSR carrying values produced
+  "carries  (FY2025)"; the equivalent aggregate summary was empty.
+  `make web-test` exited 2 at `keeps an honest answer when every carrying value
+  is withheld`. Both now explain that no cited value is shown. Fixed **76e1111**.
+
+The three surviving mutations above were installed and run by
+`make py F=scripts/verify_acquired_brands_guards.py` before adding regressions:
+**0/3 killed**, exit 2. Each then failed its named assertion after the test fix.
+The durable audit contains **17 cases**, including all six story-required
+breakages, separate icon/words checks, the new correctness cases, and table
+reopening. A crash is not credited: a named assertion must fail. In particular,
+uncited-output corruption must produce a valid absence payload; the test turns
+a validation exception into an explicit assertion verdict. Every mutation is
+restored in `finally`; exact final counts are in the review report.
+
+### Browser evidence and boundaries
+
+- Independently rendered CPB, QSR, ZTS, OTEX, BCE and KO on isolated `make api
+  API_PORT=8017` / `make web WEB_PORT=3017 API_PORT=8017`. Real browser iframe
+  viewports exercised **360 and 390px, light and dark**: 24 combinations. No
+  overflow inside the new section. On CPB/QSR/ZTS, the analyst table opened and
+  reopened at its maximum scroll position, with sticky brand cells and 12/4/1
+  rows respectively. Term buttons toggled their actual client state. CPB's
+  disclosure has two filing links. No source filing links were followed.
+- The already-recorded Financial Health overflow remains outside this section:
+  360px page overflow was 151px for CPB and 122px for QSR/ZTS/KO. Thus AC11's
+  section behavior passes; the whole page still has that pre-existing limitation.
+  Citation batching and that overflow remain in `story_13_7b_render.deferred`;
+  neither was silently counted as fixed.
+- Positive paths, current-version filters and declared absence behavior remain
+  covered. No new figure, schema migration, mapping/spec version, pipeline write,
+  provider fetch, dev/production write, or settled-decision change was introduced.
+  Historical survey wording was not expanded into a new provider survey.
+- Rejected candidate: the coverage loader rejecting a newly mapped filer still
+  declared absent is a declaration-consistency check, not a failure of runtime
+  "rows win". A future survey must update its versioned declaration too; no such
+  contradictory mapping is introduced by this branch.
+- After the last edit: full backend suite/lint, frontend suite/types/lint, and
+  `make py F=scripts/verify_acquired_brands_guards.py`. Results are reported with
+  the pushed commit. Story and sprint status remain **review**; never merged here.
+
 ## Review focus
 
 - `acquiredBrandsSentence`: every clause must be implied by the payload; look for a claim that holds on

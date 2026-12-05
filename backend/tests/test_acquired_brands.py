@@ -12,6 +12,7 @@ from datetime import date
 from decimal import Decimal
 
 import pytest
+from pydantic import ValidationError
 
 import api.acquired_brands as acquired
 from api.acquired_brands import acquired_brands_for_issuer
@@ -81,7 +82,13 @@ async def test_an_uncited_value_is_withheld_and_caveats_and_basis_are_kept(db_se
     ])
     await db_session.flush()
 
-    out = await acquired_brands_for_issuer(db_session, CPB)
+    out = None
+    failure = None
+    try:
+        out = await acquired_brands_for_issuer(db_session, CPB)
+    except ValidationError as error:
+        failure = type(error).__name__
+    assert failure is None, f"An uncited input must produce a valid absence payload, got {failure}"
 
     by_key = {s.key: s for s in out.brands}
     raos, pop = by_key["raos"].years[0], by_key["pop_secret"].years[0]

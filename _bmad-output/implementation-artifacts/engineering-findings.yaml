@@ -7070,3 +7070,12 @@ story_13_7b_render:
     query count grows with brand-years on brand filers (CPB ~95 values, 118 ms).
     test_overview_query_count's fixture has no brand rows and cannot see it;
     batching member_figure_out is backlog work, not a 13.7b criterion.
+  codex_review_2026_12_04: >
+    The original render claim needed correction: summary/status/disclosure amounts
+    lacked individual links, and fair-value bars were not labelled until opening
+    the table. Both are fixed, as are unknown-impairment and acquisition-date
+    claims. Independently rendered six code paths at 360/390px in both themes;
+    section width, sticky cells, newest-year opening and Term interactions pass.
+    CPB has two cited disclosure amounts. The pre-existing whole-page overflow
+    and per-value citation queries remain deferred as above. No provider requests
+    or dev/production writes. See the story's dated Codex review for reproductions.
