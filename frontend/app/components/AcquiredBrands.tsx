@@ -27,6 +27,7 @@ import {
   disclosureFigures,
   isAggregateOnly,
   impairmentUnavailable,
+  unavailableWords,
   moneyText,
   segmentNote,
   writeDownStatus,
@@ -151,8 +152,8 @@ function YearCell({ year, cik, level }: { year: BrandYear | undefined; cik: stri
       <CitedAmount figure={imp} cik={cik} /> written down
     </span>
   ) : level === "brand" && impairmentUnavailable(year) ? (
-    <span className="block text-caption text-[var(--color-ink-faint)]">
-      ◌ Write-down not shown ({impairmentUnavailable(year)})
+    <span className="block text-caption text-[var(--color-ink-faint)]" title={impairmentUnavailable(year) ?? undefined}>
+      ◌ Write-down not shown ({unavailableWords(impairmentUnavailable(year))})
     </span>
   ) : null;
   let carrying: React.ReactNode = <span className="text-[var(--color-ink-faint)]">–</span>;

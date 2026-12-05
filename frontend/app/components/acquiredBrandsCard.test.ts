@@ -166,12 +166,14 @@ describe("acquiredBrandsSentence", () => {
     const summary = sentenceText(acquiredBrandsSentence(payload, "The Campbell's Company"));
     expect(summary).not.toContain("no brand write-down");
     expect(summary).not.toContain("with no write-down filed");
-    expect(writeDownStatus(broken).text).toContain("provenance_unresolvable");
+    expect(writeDownStatus(broken).text).toBe("Write-down not shown in FY2025 (its filing could not be cited)");
     expect(text(render(payload))).toContain("Write-down not shown");
-    expect(text(render(payload))).toContain("provenance_unresolvable");
+    expect(text(render(payload))).toContain("its filing could not be cited");
+    expect(text(render(payload))).not.toContain("provenance_unresolvable"); // a code is never prose
 
     broken.years[0].impairment = null;
     expect(writeDownStatus(broken).text).not.toBe("No write-down filed");
+    expect(writeDownStatus(broken).text).toBe("Write-down not shown in FY2025 (no figure on record for that year)");
     expect(sentenceText(acquiredBrandsSentence(payload, "The Campbell's Company"))).not.toContain("no brand write-down");
   });
 
@@ -180,7 +182,8 @@ describe("acquiredBrandsSentence", () => {
     broken.years[0].impairment = { value: null, reason: "ambiguous_member_facts" };
     const summary = sentenceText(acquiredBrandsSentence({ ...CPB, brands: [RAOS, broken] }, "The Campbell's Company"));
     expect(summary).not.toContain("filed no brand write-down");
-    expect(summary).toContain("ambiguous_member_facts");
+    expect(summary).toContain("Write-down not shown in FY2025 for Pace (the filing gives conflicting figures for it).");
+    expect(summary).not.toContain("ambiguous_member_facts");
   });
 });
 

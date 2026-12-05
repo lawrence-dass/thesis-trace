@@ -104,6 +104,16 @@ export function impairmentUnavailable(year: BrandYear | undefined): string | nul
   return year?.impairment?.reason ?? "impairment_not_recorded";
 }
 
+/** The reader sees words, never a stored reason code (the code stays in the table cell's title). */
+const UNAVAILABLE_WORDS: Record<string, string> = {
+  impairment_not_recorded: "no figure on record for that year",
+  provenance_unresolvable: "its filing could not be cited",
+  ambiguous_member_facts: "the filing gives conflicting figures for it",
+};
+export function unavailableWords(code: string | null): string {
+  return (code ? UNAVAILABLE_WORDS[code] : undefined) ?? "not available";
+}
+
 /** AD-16's floor: an icon AND words, never colour alone. */
 export function writeDownStatus(series: BrandSeries): WriteDownStatus {
   if (series.impairment_level !== "brand") {
@@ -113,7 +123,7 @@ export function writeDownStatus(series: BrandSeries): WriteDownStatus {
   }
   const downs = series.years.filter((y) => cited(y.impairment));
   const unavailable = series.years.filter((y) => impairmentUnavailable(y));
-  const missing = unavailable.map((y) => `Write-down not shown in FY${y.fiscal_year} (${impairmentUnavailable(y)})`).join("; ");
+  const missing = unavailable.map((y) => `Write-down not shown in FY${y.fiscal_year} (${unavailableWords(impairmentUnavailable(y))})`).join("; ");
   if (!downs.length && unavailable.length) return { tone: "not_per_brand", icon: "◌", text: missing };
   if (!downs.length) return { tone: "none", icon: "●", text: "No write-down filed" };
   const list = downs.map((y) => `${moneyText(y.impairment!)} in FY${y.fiscal_year}`).join(", ");
@@ -132,7 +142,7 @@ export function writeDownParts(series: BrandSeries): SentencePart[] {
     parts.push(fig(y.impairment!), txt(` in FY${y.fiscal_year}`));
   });
   const missing = series.years.filter((y) => impairmentUnavailable(y));
-  missing.forEach((y) => parts.push(txt(`; Write-down not shown in FY${y.fiscal_year} (${impairmentUnavailable(y)})`)));
+  missing.forEach((y) => parts.push(txt(`; Write-down not shown in FY${y.fiscal_year} (${unavailableWords(impairmentUnavailable(y))})`)));
   return parts;
 }
 
@@ -236,7 +246,7 @@ export function acquiredBrandsSentence(payload: AcquiredBrands, displayName: str
     }
     if (unavailable.length) {
       parts.push(txt(`Write-down not shown in FY${year} for ${unavailable.map((b) =>
-        `${b.label} (${impairmentUnavailable(b.years.find((y) => y.fiscal_year === year))})`).join(", ")}. `));
+        `${b.label} (${unavailableWords(impairmentUnavailable(b.years.find((y) => y.fiscal_year === year)))})`).join(", ")}. `));
     }
   }
   if (withValue.length) {
