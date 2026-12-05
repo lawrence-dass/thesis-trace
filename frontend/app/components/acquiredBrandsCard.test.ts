@@ -109,6 +109,15 @@ describe("acquiredBrandsSentence", () => {
     expect(text).not.toContain("unchanged");
   });
 
+  it("dates acquisition from ownership even when that year's amount is withheld", () => {
+    const raos = series("Rao's", { 2023: "pre", 2024: 1470, 2025: 1470 });
+    raos.years[1].carrying = { value: null, reason: "provenance_unresolvable" };
+    const summary = sentenceText(acquiredBrandsSentence({ ...CPB, brands: [raos] }, "The Campbell's Company"));
+    expect(summary).toContain("acquired in FY2024");
+    expect(summary).not.toContain("acquired in FY2025");
+    expect(summary).not.toContain("unchanged");
+  });
+
   it("says when no brand was written down in the latest year", () => {
     expect(sentenceText(acquiredBrandsSentence({ ...CPB, brands: [PACE, RAOS] }, "The Campbell's Company"))).toBe(
       "Campbell's filed no brand write-down in FY2025. Rao's, its largest brand, is carried at $1.47B, " +

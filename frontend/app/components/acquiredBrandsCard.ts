@@ -90,7 +90,8 @@ export function latestCarrying(series: BrandSeries): BrandYear | null {
 export function acquiredYear(series: BrandSeries): number | null {
   const pre = series.years.findIndex(isPre);
   if (pre < 0) return null;
-  const owned = series.years.slice(pre + 1).find((y) => cited(y.carrying));
+  // Ownership is recorded by the caveat, not by whether its amount can be cited.
+  const owned = series.years.slice(pre + 1).find((y) => !isPre(y));
   return owned ? owned.fiscal_year : null;
 }
 
