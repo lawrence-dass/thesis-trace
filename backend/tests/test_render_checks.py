@@ -67,6 +67,7 @@ def test_a_wrong_served_display_cannot_pass(golden_check, pages, monkeypatch, ca
 
 def test_display_expectations_preserve_boundaries_and_unsigned_zero(golden_check):
     assert golden_check.expected_display("altman", 1.814, "altman_v1") == "1.814"
+    assert golden_check.expected_display("altman", 1.845, "altman_v1") == "1.84"
     assert golden_check.expected_display("sloan", -0.000001, "sloan_v1") == "0.00"
 
 
@@ -127,3 +128,9 @@ def test_empty_subject_sweep_has_a_named_failure(monkeypatch, capsys):
     monkeypatch.setattr(module, "get", lambda *_: [])
     assert module.main("unused") == 1
     assert "FAIL" in capsys.readouterr().out
+
+
+def test_empty_golden_sweep_has_a_named_failure(golden_check, monkeypatch, capsys):
+    monkeypatch.setattr(golden_check, "FILERS", ())
+    assert golden_check.main("unused") == 1
+    assert "FAIL scores" in capsys.readouterr().out
