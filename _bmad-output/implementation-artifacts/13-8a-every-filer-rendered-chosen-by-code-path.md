@@ -314,6 +314,30 @@ and stopping rule. The "known under-citation finding" is `piotroski_signals_unde
 (Ops 17). Nit, left as is: the new baselines live in `phase1_golden.yaml`'s separate, labelled
 `render_checks` block rather than their own file.
 
+### Codex round 2 (2026-12-05)
+
+Reviewed `85cc781` against the first-round head `58b4cf6`. Only the story and findings record
+changed; scripts, baselines and product code are identical. Four independent review lenses found
+no new issue. Lawrence's recorded amendment to AC 5 is settled; no further acceptance decision
+is needed.
+
+- **F1–F4 remain fixed.** Re-ran `make py F=scripts/verify_render_check_guards.py`: all 12 mutations
+  are caught by named assertion failures, and every mutated file is restored. The final API and
+  read-only source sweeps, backend suite, lint and frontend checks are re-run after this record;
+  exact results are included in the review response.
+- **F5 is resolved.** Rendered CPB on the existing dev server. Opened the year table and compared
+  literal text: the table includes FY2025; Acquired Brands and Financial Health both read
+  `Reflects FY2025 data, as of 2025-08-03.` The localhost overview independently reports
+  `(latest_fiscal_year, latest_period_end) = (2025, 2025-08-03)` and all nine FY2025 brand rows
+  have that period end (`make py F=.review-r2-date.py`, exit 0, review-only scratch removed).
+- **ACs 1–8 are met.** Unchanged render evidence and settled deferrals from round 1 remain valid;
+  the amended AC 5 closes the remaining AC 8 disposition. No product change, provider request,
+  dev/production write, deployment or merge. Story and sprint remain `review` until merge.
+
+Verdict: **APPROVE**, subject to the final checks succeeding. No new findings or additional
+deferred work. Production rendering and fresh external source authentication remain unverified
+under the existing scope decisions.
+
 ## Review focus
 
 - `verify_render_subjects.py` / `check_page_against_golden.py`: does each assertion pin its value
