@@ -34,6 +34,7 @@ def pages():
     }
     return {ticker: {
         "scores": [{"model": model, "fiscal_year": year, "aggregate_value": value, "display_value": shown,
+                    "formula_version": f"{model}_v1",
                     "signals": [{"provenance": [{"canonical_concept": "total_assets", "member": None}]}]}
                    for model, value, shown in scores],
         "reverse_dcf": {"fiscal_year": year, "implied_growth": growth},
@@ -48,6 +49,32 @@ def test_golden_control_matches_literal_values(golden_check, pages, monkeypatch,
     install_pages(monkeypatch, golden_check, pages)
     assert golden_check.main("unused") == 0
     assert "12 scores read, 0 failed" in capsys.readouterr().out
+
+
+def test_a_missing_insufficient_model_is_not_a_verified_absence(golden_check, pages, monkeypatch, capsys):
+    pages["QSR"]["scores"] = [s for s in pages["QSR"]["scores"] if s["model"] != "beneish"]
+    install_pages(monkeypatch, golden_check, pages)
+    assert golden_check.main("unused") == 1
+    assert "FAIL QSR FY2023 beneish" in capsys.readouterr().out
+
+
+def test_a_wrong_served_display_cannot_pass(golden_check, pages, monkeypatch, capsys):
+    pages["CPB"]["scores"][1]["display_value"] = "999999 WRONG"
+    install_pages(monkeypatch, golden_check, pages)
+    assert golden_check.main("unused") == 1
+    assert "FAIL CPB FY2025 altman" in capsys.readouterr().out
+
+
+def test_display_expectations_preserve_boundaries_and_unsigned_zero(golden_check):
+    assert golden_check.expected_display("altman", 1.814, "altman_v1") == "1.814"
+    assert golden_check.expected_display("sloan", -0.000001, "sloan_v1") == "0.00"
+
+
+def test_duplicate_model_years_cannot_hide_another_value(golden_check, pages, monkeypatch, capsys):
+    pages["CPB"]["scores"].append(deepcopy(pages["CPB"]["scores"][0]))
+    install_pages(monkeypatch, golden_check, pages)
+    assert golden_check.main("unused") == 1
+    assert "FAIL CPB scores: duplicate" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("broken", [[], None, "missing"])

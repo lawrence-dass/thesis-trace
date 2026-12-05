@@ -22,7 +22,9 @@ from __future__ import annotations
 import json
 import sys
 import urllib.request
+from decimal import ROUND_HALF_EVEN, Decimal
 from pathlib import Path
+import re
 
 import yaml
 
@@ -35,6 +37,7 @@ MODELS = {
     "beneish": "m_score",
     "sloan": "accruals_ratio",
 }
+SPECS = GOLDEN.parents[2] / "formulas/specs"
 
 
 def get(api: str, path: str):
@@ -48,6 +51,32 @@ def same(a, b) -> bool:
     return round(float(a), 6) == round(float(b), 6)
 
 
+def expected_display(model: str, value, version: str) -> str | None:
+    """Independent rendering of the golden value, using published band edges.
+
+    Never call the formatter being checked or derive the expectation from the
+    API's aggregate/display. Two places (whole Piotroski count), half-even, with
+    additional places if rounding would land on an unequal band boundary.
+    """
+    if value is None:
+        return None
+    if not re.fullmatch(r"[a-z][a-z0-9_]*", version):
+        raise ValueError(f"invalid formula version {version!r}")
+    formula = yaml.safe_load((SPECS / f"{version}.yaml").read_text())
+    edges = [Decimal(str(rule[key])) for rule in formula["bands"]["classes"]
+             for key in ("min", "max", "above", "below") if isinstance(rule.get(key), (int, float))]
+    exact = Decimal(str(value))
+    if not exact.is_finite():
+        raise ValueError("golden value must be finite")
+    for places in range(0 if model == "piotroski" else 2, 7):
+        rounded = exact.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_EVEN)
+        if rounded in edges and rounded != exact:
+            continue
+        text = format(rounded, f".{places}f")
+        return text.removeprefix("-") if rounded == 0 else text
+    raise ValueError("golden value exceeds stored score precision")
+
+
 def check_company(t: str, g: dict, body: dict) -> tuple[int, int]:
     fy = g["fiscal_year"]
     scores = body["scores"]
@@ -56,12 +85,16 @@ def check_company(t: str, g: dict, body: dict) -> tuple[int, int]:
         return 1, 0
     failed = 0
     by_model = {(s["model"], s["fiscal_year"]): s for s in scores}
+    if len(by_model) != len(scores):
+        print(f"FAIL {t} scores: duplicate model/year rows")
+        failed += 1
     for model, field in MODELS.items():
         want = g["expected"][model][field]
         s = by_model.get((model, fy))
         got = None if s is None else s["aggregate_value"]
         shown = None if s is None else s["display_value"]
-        ok = same(got, want) and (s is not None or want is None)
+        display = expected_display(model, want, s["formula_version"]) if s is not None else None
+        ok = s is not None and same(got, want) and shown == display
         failed += not ok
         print(f"{'PASS' if ok else 'FAIL'} {t} FY{fy} {model:9s} golden {want} api {got} (page shows {shown})")
 
