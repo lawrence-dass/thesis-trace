@@ -119,13 +119,29 @@ export function writeDownStatus(series: BrandSeries): WriteDownStatus {
   return { tone: "down", icon: "▼", text: `Written down ${list}${missing ? `; ${missing}` : ""}` };
 }
 
+/** Retain each amount's source through the prose layer, so its rendered instance
+ * links to that figure's filing rather than losing provenance inside a string. */
+export function writeDownParts(series: BrandSeries): SentencePart[] {
+  const status = writeDownStatus(series);
+  if (status.tone !== "down") return [txt(status.text)];
+  const downs = series.years.filter((y) => cited(y.impairment));
+  const parts = [txt("Written down ")];
+  downs.forEach((y, i) => {
+    if (i) parts.push(txt(", "));
+    parts.push(fig(y.impairment!), txt(` in FY${y.fiscal_year}`));
+  });
+  const missing = series.years.filter((y) => impairmentUnavailable(y));
+  missing.forEach((y) => parts.push(txt(`; Write-down not shown in FY${y.fiscal_year} (${impairmentUnavailable(y)})`)));
+  return parts;
+}
+
 export function isAggregateOnly(payload: AcquiredBrands): boolean {
   return payload.brands.length > 0 && payload.brands.every((b) => b.kind === "aggregate");
 }
 
-export type SentencePart = { text: string; figure?: boolean };
+export type SentencePart = { text: string; figure?: MemberFigure };
 
-const fig = (text: string): SentencePart => ({ text, figure: true });
+const fig = (figure: MemberFigure): SentencePart => ({ text: moneyText(figure)!, figure });
 const txt = (text: string): SentencePart => ({ text });
 
 function joinList(items: SentencePart[][]): SentencePart[] {
@@ -146,7 +162,7 @@ function largestBrandClause(series: BrandSeries, year: number): SentencePart[] {
   const latest = yearValue(series, year)!;
   const acquired = acquiredYear(series);
   const parts: SentencePart[] = [
-    txt(`${series.label}, its largest brand, is carried at `), fig(moneyText(latest)!),
+    txt(`${series.label}, its largest brand, is carried at `), fig(latest),
   ];
   if (acquired != null) {
     // Claimed only when EVERY owned year's stored value equals the latest one.
@@ -175,10 +191,10 @@ export function acquiredBrandsSentence(payload: AcquiredBrands, displayName: str
     if (!shown.length) return [];
     const first = shown[0], last = shown[shown.length - 1];
     const parts: SentencePart[] = [
-      txt(`${name} files one combined figure for its brands: `), fig(moneyText(last.carrying!)!),
+      txt(`${name} files one combined figure for its brands: `), fig(last.carrying!),
       txt(` in FY${last.fiscal_year}`),
     ];
-    if (first !== last) parts.push(txt(", against "), fig(moneyText(first.carrying!)!), txt(` in FY${first.fiscal_year}`));
+    if (first !== last) parts.push(txt(", against "), fig(first.carrying!), txt(` in FY${first.fiscal_year}`));
     parts.push(txt(". It does not break this out by brand"));
     parts.push(txt(series.impairment_level === "filer_only"
       ? ", and it reports write-downs only for the company as a whole." : "."));
@@ -191,7 +207,7 @@ export function acquiredBrandsSentence(payload: AcquiredBrands, displayName: str
   if (levels.size === 1 && levels.has("filer_only")) {
     return [
       txt(`${name} carries `),
-      ...joinList(withValue.map((b) => [txt(`${b.label} at `), fig(moneyText(yearValue(b, year)!)!)])),
+      ...joinList(withValue.map((b) => [txt(`${b.label} at `), fig(yearValue(b, year)!)])),
       txt(` (FY${year}). It reports write-downs only for the company as a whole, so this page cannot say whether any one brand was written down.`),
     ];
   }
@@ -207,7 +223,7 @@ export function acquiredBrandsSentence(payload: AcquiredBrands, displayName: str
       parts.push(txt(`In FY${year} ${name} wrote down ${downs.length === 1 ? "one brand" : `${downs.length} brands`}: `));
       parts.push(...joinList(downs.map((b) => {
         const imp = b.years.find((y) => y.fiscal_year === year)!.impairment!;
-        return [txt(`${b.label} (`), fig(moneyText(imp)!), txt(")")];
+        return [txt(`${b.label} (`), fig(imp), txt(")")];
       })));
       parts.push(txt(". "));
     } else if (!unavailable.length) {

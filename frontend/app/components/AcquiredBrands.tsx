@@ -30,6 +30,7 @@ import {
   moneyText,
   segmentNote,
   writeDownStatus,
+  writeDownParts,
 } from "./acquiredBrandsCard";
 
 export const ACQUIRED_BRANDS_DETAIL_ANCHOR = "acquired-brands-detail";
@@ -86,14 +87,16 @@ function TermRow({ ids }: { ids: [TermId, string][] }) {
   );
 }
 
-function StatusLine({ series }: { series: BrandSeries }) {
+function StatusLine({ series, cik }: { series: BrandSeries; cik: string }) {
   const status = writeDownStatus(series);
   return (
     <span className={`block text-caption font-normal ${STATUS_CLASS[status.tone]}`}>
       <span aria-hidden="true" className={`mr-1 inline-block w-[1.1em] text-center ${ICON_CLASS[status.tone]}`}>
         {status.icon}
       </span>
-      {status.text}
+      {writeDownParts(series).map((part, i) => part.figure
+        ? <CitedAmount key={i} figure={part.figure} cik={cik} />
+        : <span key={i}>{part.text}</span>)}
     </span>
   );
 }
@@ -105,7 +108,7 @@ function Bars({ rows, cik }: { rows: BarRow[]; cik: string }) {
         <div key={r.series.key} className="contents">
           <div className="col-span-2 -mb-2 sm:col-span-1 sm:mb-0">
             <span className="block text-label font-semibold text-[var(--color-ink)]">{r.series.label}</span>
-            <StatusLine series={r.series} />
+            <StatusLine series={r.series} cik={cik} />
           </div>
           <div role="img" aria-label={barAriaLabel(r)} className="relative h-5 rounded-[2px] bg-[var(--color-canvas)]">
             <div
@@ -226,7 +229,7 @@ function YearTable({ data, cik }: { data: AcquiredBrands; cik: string }) {
   );
 }
 
-function DisclosureCallout({ series, name }: { series: BrandSeries | null | undefined; name: string }) {
+function DisclosureCallout({ series, name, cik }: { series: BrandSeries | null | undefined; name: string; cik: string }) {
   const d = disclosureFigures(series);
   if (!d) return null;
   const whose = possessive(name);
@@ -241,9 +244,9 @@ function DisclosureCallout({ series, name }: { series: BrandSeries | null | unde
       </p>
       <p className="mt-1 text-[var(--color-ink)]">
         Trade names carried at{" "}
-        <span className="font-semibold text-[var(--color-brand-link)]">{moneyText(d.latest.carrying!)}</span> have an
+        <CitedAmount figure={d.latest.carrying!} cik={cik} className="font-semibold text-[var(--color-brand-link)]" /> have an
         estimated fair value no more than 10% above what they are carried at.
-        {d.first !== d.latest ? ` That figure was ${moneyText(d.first.carrying!)} in FY${d.first.fiscal_year}.` : ""}
+        {d.first !== d.latest ? <> That figure was <CitedAmount figure={d.first.carrying!} cik={cik} /> in FY{d.first.fiscal_year}.</> : null}
       </p>
       <p className="mt-1 text-caption text-[var(--color-ink-faint)]">
         The 10% line is {whose}, not ThesisTrace&apos;s. The filing does not say which brands these are.
@@ -294,9 +297,7 @@ export function AcquiredBrandsSection({
         <p className="mt-2.5 max-w-[66ch] text-lg leading-relaxed text-[var(--color-ink)]">
           {sentence.map((part, i) =>
             part.figure ? (
-              <span key={i} className="font-semibold text-[var(--color-brand-link)]">
-                {part.text}
-              </span>
+              <CitedAmount key={i} figure={part.figure} cik={cik} className="font-semibold text-[var(--color-brand-link)]" />
             ) : (
               <span key={i}>{part.text}</span>
             ),
@@ -326,7 +327,7 @@ export function AcquiredBrandsSection({
           </SensitivityDetails>
         </div>
       </Card>
-      <DisclosureCallout series={data.disclosure} name={name} />
+      <DisclosureCallout series={data.disclosure} name={name} cik={cik} />
     </div>
   );
 }

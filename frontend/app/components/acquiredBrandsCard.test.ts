@@ -247,6 +247,28 @@ describe("AcquiredBrandsSection", () => {
     expect(html.slice(0, callout)).not.toContain("$2.59B");
   });
 
+  it("links every displayed amount, including the summary, statuses and disclosure", () => {
+    const html = render(CPB);
+    // Remove links and accessibility metadata: any remaining dollar amount is an
+    // uncited visible amount. Require actual links first, so an empty render fails.
+    const links = html.match(/<a\b[^>]*>[\s\S]*?<\/a>/g) ?? [];
+    expect(links.length).toBeGreaterThan(10);
+    expect(text(html.replace(/<a\b[^>]*>[\s\S]*?<\/a>/g, ""))).not.toMatch(/\$\d/);
+    const aside = html.slice(html.indexOf("<aside"));
+    expect(aside).toMatch(/<a\b[^>]*>\$2\.59B<\/a>/);
+    expect(aside).toMatch(/<a\b[^>]*>\$434\.0M<\/a>/);
+  });
+
+  it("preserves the disclosure's separate sources through formatting", () => {
+    const disclosure = structuredClone(CPB.disclosure!);
+    disclosure.years[0].carrying!.provenance!.accession_number = "0000016732-22-000099";
+    disclosure.years[0].carrying!.provenance!.member!.member = "cpb:OriginalDisclosureMember";
+    const aside = render({ ...CPB, disclosure }).split("<aside")[1];
+    expect(aside).toContain("/000001673222000099/");
+    expect(aside).toMatch(/<a\b[^>]*OriginalDisclosureMember[^>]*>\$434\.0M<\/a>/);
+    expect(aside).toMatch(/<a\b[^>]*000001673225000112[^>]*>\$2\.59B<\/a>/);
+  });
+
   it("withholds a value with no citation instead of printing it", () => {
     const uncited = series("Pace", { 2025: 292 });
     uncited.years[0].carrying = { value: null, reason: "provenance_unresolvable" };
