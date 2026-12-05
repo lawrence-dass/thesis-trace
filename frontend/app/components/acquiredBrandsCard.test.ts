@@ -266,6 +266,22 @@ describe("AcquiredBrandsSection", () => {
     expect(html.slice(0, callout)).not.toContain("$2.59B");
   });
 
+  it("keeps the filer total and residual in the table and out of the bars", () => {
+    const payload = {
+      ...CPB,
+      filer_total: series("All trademarks (filer's total)", { 2025: 4000 }, { kind: "aggregate" }),
+      residual: series("Other trade names", { 2025: 40 }, { kind: "residual" }),
+    };
+    const html = render(payload);
+    const [bars, table] = html.split("<details");
+    expect(html.match(/<tr\b/g)).toHaveLength(8); // header + five brands + two extras
+    expect(table).toContain("All trademarks (filer&#x27;s total)");
+    expect(table).toContain("Other trade names");
+    expect(bars).not.toContain("$4.00B");
+    expect(bars).not.toContain("$40.0M");
+    expect(barRows(payload)).toHaveLength(5);
+  });
+
   it("links every displayed amount, including the summary, statuses and disclosure", () => {
     const html = render(CPB);
     // Remove links and accessibility metadata: any remaining dollar amount is an
