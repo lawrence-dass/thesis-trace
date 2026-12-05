@@ -7,10 +7,9 @@ dev API rather than on the trimmed golden fixtures:
 1. For CPB, QSR and ZTS, each model's score at the golden fiscal year equals the
    hand-verified value in phase1_golden.yaml (6 dp), and the reverse DCF's implied
    growth does too when the API's latest year is the golden year.
-2. For the same filers, NO provenance entry behind any consolidated score, in any
-   year, cites a member. A segment fact leaking into a consolidated figure (CPB's
-   two segment tag switches, FY2023->24 and FY2024->25, are the live risk) would
-   show up as a member here.
+Actual source dimensions are checked separately by check_consolidated_sources.py.
+Scalar API provenance always defaults member to null, so it cannot establish
+whether a consolidated fact's selected raw source is dimensioned.
 
 Every check prints a named PASS/FAIL line; reading no scores fails.
 
@@ -107,19 +106,6 @@ def check_company(t: str, g: dict, body: dict) -> tuple[int, int]:
     else:
         print(f"SKIP {t} reverse_dcf: API serves FY{rdcf['fiscal_year']}, golden pins FY{fy}")
 
-    leaks = [
-        (s["model"], s["fiscal_year"], p["canonical_concept"], p["member"])
-        for s in scores
-        for sig in s["signals"]
-        for p in sig["provenance"]
-        if p["member"] is not None
-    ]
-    years = sorted({s["fiscal_year"] for s in scores})
-    failed += bool(leaks)
-    print(
-        f"{'FAIL' if leaks else 'PASS'} {t} no member behind a consolidated score, "
-        f"FY{years[0]}-FY{years[-1]}" + (f": {leaks[:5]}" if leaks else "")
-    )
     return failed, len(scores)
 
 
