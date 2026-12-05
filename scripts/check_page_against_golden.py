@@ -4,9 +4,10 @@ Epic 13 added dimensioned (per-segment, per-brand) facts beside the consolidated
 ones. Story 13.1's guard keeps them apart; this checks the result on the running
 dev API rather than on the trimmed golden fixtures:
 
-1. For CPB, QSR and ZTS, each model's score at the golden fiscal year equals the
-   hand-verified value in phase1_golden.yaml (6 dp), and the reverse DCF's implied
-   growth does too when the API's latest year is the golden year.
+The companies and render_checks blocks of phase1_golden.yaml cover CPB's switch
+years FY2022-FY2025 and every filer's latest served year, including QSR FY2025.
+Each value and display is compared independently; missing model/year rows fail.
+Historical reverse-DCF references may skip, but the latest year's cannot.
 Actual source dimensions are checked separately by check_consolidated_sources.py.
 Scalar API provenance always defaults member to null, so it cannot establish
 whether a consolidated fact's selected raw source is dimensioned.
@@ -37,6 +38,7 @@ MODELS = {
     "sloan": "accruals_ratio",
 }
 SPECS = GOLDEN.parents[2] / "formulas/specs"
+REQUIRED_CHECKS = {("CPB", year) for year in range(2022, 2026)} | {("QSR", 2025), ("ZTS", 2025)}
 
 
 def get(api: str, path: str):
@@ -97,28 +99,54 @@ def check_company(t: str, g: dict, body: dict) -> tuple[int, int]:
         failed += not ok
         print(f"{'PASS' if ok else 'FAIL'} {t} FY{fy} {model:9s} golden {want} api {got} (page shows {shown})")
 
-    rdcf = body["reverse_dcf"]
-    want = g["expected"]["reverse_dcf"]["implied_growth"]
-    if rdcf["fiscal_year"] == fy:
-        ok = round(float(rdcf["implied_growth"]), 6) == round(float(want), 6)
-        failed += not ok
-        print(f"{'PASS' if ok else 'FAIL'} {t} FY{fy} reverse_dcf golden {want} api {rdcf['implied_growth']}")
-    else:
-        print(f"SKIP {t} reverse_dcf: API serves FY{rdcf['fiscal_year']}, golden pins FY{fy}")
+    if "reverse_dcf" in g["expected"]:
+        rdcf = body["reverse_dcf"]
+        want = g["expected"]["reverse_dcf"]["implied_growth"]
+        if rdcf["fiscal_year"] == fy:
+            ok = same(rdcf["implied_growth"], want)
+            failed += not ok
+            print(f"{'PASS' if ok else 'FAIL'} {t} FY{fy} reverse_dcf golden {want} api {rdcf['implied_growth']}")
+        elif g.get("require_reverse_dcf"):
+            failed += 1
+            print(f"FAIL {t} FY{fy} reverse_dcf: API serves FY{rdcf['fiscal_year']}")
+        else:
+            print(f"SKIP {t} historical reverse_dcf reference: API serves FY{rdcf['fiscal_year']}, golden pins FY{fy}")
 
     return failed, len(scores)
 
 
 def main(api: str) -> int:
+    if not FILERS:
+        print("FAIL scores: no subjects selected; the check proves nothing")
+        return 1
     try:
-        golden = {c["ticker"]: c for c in yaml.safe_load(GOLDEN.read_text())["companies"]}
+        data = yaml.safe_load(GOLDEN.read_text())
+        golden = {c["ticker"]: c for c in data["companies"]}
+        extra = data["render_checks"]
+        checked = {(c["ticker"], c["fiscal_year"]) for c in [*golden.values(), *extra] if c["ticker"] in FILERS}
+        missing = REQUIRED_CHECKS - checked
+        if missing:
+            print(f"FAIL golden coverage: missing required model years {sorted(missing)}")
+            return 1
     except (OSError, KeyError, TypeError, ValueError, yaml.YAMLError) as error:
         print(f"FAIL golden: {type(error).__name__}: {error}")
         return 1
     failed = scores_read = 0
     for ticker in FILERS:
         try:
-            failures, read = check_company(ticker, golden[ticker], get(api, f"/companies/{ticker}/overview"))
+            body = get(api, f"/companies/{ticker}/overview")
+            checks = [golden[ticker], *(c for c in extra if c["ticker"] == ticker)]
+            failures = 0
+            read = 0
+            for check in checks:
+                bad, count = check_company(ticker, {**check, "require_reverse_dcf": check["fiscal_year"] == max(
+                    s["fiscal_year"] for s in body["scores"]
+                )}, body)
+                failures += bad
+                read = count
+            if max(s["fiscal_year"] for s in body["scores"]) not in {c["fiscal_year"] for c in checks}:
+                print(f"FAIL {ticker}: latest score year has no golden baseline")
+                failures += 1
         except (OSError, KeyError, TypeError, ValueError, IndexError) as error:
             print(f"FAIL {ticker} overview: {type(error).__name__}: {error}")
             failed += 1

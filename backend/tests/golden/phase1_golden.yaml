@@ -1103,3 +1103,52 @@ dimensioned:
       segment_kind_reason: no_segment_axis
       segment_members: []
       dimensioned_facts: 52
+
+# Story 13.8a review: additional READ-ONLY page-regression baselines. Independently
+# calculated from retained, undimensioned raw filing observations and stored Tiingo
+# inputs before reading any aggregate. These do not claim a fresh provider survey
+# or that the trimmed XML fixtures contain every operand. See render_cpb_evidence.md
+# and render_qsr_evidence.md for operands, source accessions, equations and limits.
+# The earlier companies/dimensioned fixture-based goldens above are unchanged.
+render_checks:
+  - ticker: CPB
+    fiscal_year: 2022
+    fye_date: "2022-07-31"
+    source_accessions: ["0000016732-21-000103", "0000016732-22-000093"]
+    market: {source: tiingo, date: "2022-07-29", close: 49.35, currency: USD}
+    expected:
+      piotroski: {f_score: 5}
+      altman: {z_score: 2.466500}
+      beneish: {m_score: -2.700457}
+      sloan: {accruals_ratio: -0.035893}
+  - ticker: CPB
+    fiscal_year: 2023
+    fye_date: "2023-07-30"
+    source_accessions: ["0000016732-22-000093", "0000016732-23-000109"]
+    market: {source: tiingo, date: "2023-07-28", close: 46.25, currency: USD}
+    expected:
+      piotroski: {f_score: 7}
+      altman: {z_score: 2.624182}
+      beneish: {m_score: -2.589791}
+      sloan: {accruals_ratio: -0.023800}
+  - ticker: CPB
+    fiscal_year: 2024
+    fye_date: "2024-07-28"
+    source_accessions: ["0000016732-23-000109", "0000016732-24-000130"]
+    market: {source: tiingo, date: "2024-07-26", close: 46.75, currency: USD}
+    expected:
+      piotroski: {f_score: 4}
+      altman: {z_score: 1.890526}
+      beneish: {m_score: -2.498133}
+      sloan: {accruals_ratio: -0.045286}
+  - ticker: QSR
+    fiscal_year: 2025
+    fye_date: "2025-12-31"
+    source_accessions: ["0001618756-25-000087", "0001618756-26-000017"]
+    market: {source: tiingo, date: "2025-12-31", close: 68.23, currency: USD}
+    expected:
+      piotroski: {f_score: 6}
+      altman: {z_score: 1.440319}
+      beneish: {m_score: null}
+      sloan: {accruals_ratio: -0.025434}
+      reverse_dcf: {implied_growth: 0.1702800542}

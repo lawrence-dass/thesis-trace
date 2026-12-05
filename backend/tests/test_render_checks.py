@@ -32,13 +32,25 @@ def pages():
         "ZTS": (2025, [("piotroski", 5, "5"), ("altman", 5.61532, "5.62"),
                        ("beneish", -2.447666, "-2.45"), ("sloan", -0.015553, "-0.02")], 0.18750233948230743),
     }
-    return {ticker: {
+    result = {ticker: {
         "scores": [{"model": model, "fiscal_year": year, "aggregate_value": value, "display_value": shown,
                     "formula_version": f"{model}_v1",
                     "signals": [{"provenance": [{"canonical_concept": "total_assets", "member": None}]}]}
                    for model, value, shown in scores],
         "reverse_dcf": {"fiscal_year": year, "implied_growth": growth},
     } for ticker, (year, scores, growth) in values.items()}
+    for year, values in {
+        2022: [("piotroski", 5, "5"), ("altman", 2.466500, "2.47"), ("beneish", -2.700457, "-2.70"), ("sloan", -0.035893, "-0.04")],
+        2023: [("piotroski", 7, "7"), ("altman", 2.624182, "2.62"), ("beneish", -2.589791, "-2.59"), ("sloan", -0.023800, "-0.02")],
+        2024: [("piotroski", 4, "4"), ("altman", 1.890526, "1.89"), ("beneish", -2.498133, "-2.50"), ("sloan", -0.045286, "-0.05")],
+    }.items():
+        result["CPB"]["scores"].extend({"model": model, "fiscal_year": year, "aggregate_value": value,
+            "display_value": shown, "formula_version": f"{model}_v1", "signals": []} for model, value, shown in values)
+    result["QSR"]["scores"].extend({"model": model, "fiscal_year": 2025, "aggregate_value": value,
+        "display_value": shown, "formula_version": f"{model}_v1", "signals": []} for model, value, shown in [
+            ("piotroski", 6, "6"), ("altman", 1.440319, "1.44"), ("beneish", None, None), ("sloan", -0.025434, "-0.03")])
+    result["QSR"]["reverse_dcf"] = {"fiscal_year": 2025, "implied_growth": 0.1702800542}
+    return result
 
 
 def install_pages(monkeypatch, module, pages):
@@ -48,11 +60,11 @@ def install_pages(monkeypatch, module, pages):
 def test_golden_control_matches_literal_values(golden_check, pages, monkeypatch, capsys):
     install_pages(monkeypatch, golden_check, pages)
     assert golden_check.main("unused") == 0
-    assert "12 scores read, 0 failed" in capsys.readouterr().out
+    assert "28 scores read, 0 failed" in capsys.readouterr().out
 
 
 def test_a_missing_insufficient_model_is_not_a_verified_absence(golden_check, pages, monkeypatch, capsys):
-    pages["QSR"]["scores"] = [s for s in pages["QSR"]["scores"] if s["model"] != "beneish"]
+    pages["QSR"]["scores"] = [s for s in pages["QSR"]["scores"] if (s["model"], s["fiscal_year"]) != ("beneish", 2023)]
     install_pages(monkeypatch, golden_check, pages)
     assert golden_check.main("unused") == 1
     assert "FAIL QSR FY2023 beneish" in capsys.readouterr().out
@@ -134,3 +146,22 @@ def test_empty_golden_sweep_has_a_named_failure(golden_check, monkeypatch, capsy
     monkeypatch.setattr(golden_check, "FILERS", ())
     assert golden_check.main("unused") == 1
     assert "FAIL scores" in capsys.readouterr().out
+
+
+def test_a_corrupted_switch_year_cannot_pass(golden_check, pages, monkeypatch, capsys):
+    row = next(s for s in pages["CPB"]["scores"] if (s["model"], s["fiscal_year"]) == ("altman", 2024))
+    row["aggregate_value"] = 999999
+    install_pages(monkeypatch, golden_check, pages)
+    assert golden_check.main("unused") == 1
+    assert "FAIL CPB FY2024 altman" in capsys.readouterr().out
+
+
+def test_latest_qsr_and_its_reverse_dcf_are_checked(golden_check, pages, monkeypatch, capsys):
+    row = next(s for s in pages["QSR"]["scores"] if (s["model"], s["fiscal_year"]) == ("altman", 2025))
+    row["aggregate_value"] = 999999
+    pages["QSR"]["reverse_dcf"]["implied_growth"] = 999999
+    install_pages(monkeypatch, golden_check, pages)
+    assert golden_check.main("unused") == 1
+    output = capsys.readouterr().out
+    assert "FAIL QSR FY2025 altman" in output
+    assert "FAIL QSR FY2025 reverse_dcf" in output
