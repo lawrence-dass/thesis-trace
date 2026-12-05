@@ -199,6 +199,16 @@ describe("barRows", () => {
     expect(firehouse.year!.fiscal_year).toBe(2025);
   });
 
+  it("keeps carrying values and write-down stubs on the same literal scale", () => {
+    const only = { ...CPB, brands: [series("Snyder's of Hanover", { 2025: 470 }, { imp: { 2025: 150 } })] };
+    const [row] = barRows(only);
+    expect(barRows(only)).toHaveLength(1);
+    expect(row.widthPct).toBeCloseTo(75.80645161290323, 10);
+    expect(row.lostPct).toBeCloseTo(24.193548387096776, 10);
+    const html = render(only);
+    expect(html).toContain("left:75.80645161290323%;width:24.193548387096776%");
+  });
+
   it("gives the stub a text equivalent", () => {
     const [, snyders] = barRows(CPB);
     expect(barAriaLabel(snyders)).toBe("Snyder's of Hanover: $470.0M in FY2025, after a $150.0M write-down that year");
