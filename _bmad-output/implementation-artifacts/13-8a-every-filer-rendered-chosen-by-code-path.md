@@ -39,8 +39,10 @@ surface this epic built.
   segment figures. The Acquired Brands section reads only `segment_kind`. So the browser can't show
   them. What it can show is that the switches did not leak into **consolidated** figures (Story 13.1's
   contamination guard): CPB's Past Performance and Financial Health figures for FY2022-FY2025 must
-  equal the golden values. The per-era mapping itself is already pinned by 13.5a/13.6b's golden
-  entries. Record it this way rather than claiming a render of something the page does not show.
+  equal the golden values. Evidence correction (Codex, 2026-12-04): the existing `dimensioned`
+  golden entries pin segment revenue, not these operating-income/capex switches. The switches
+  have literal old/new-tag and canonicalization tests in `test_segment_mapping.py`, plus the
+  earlier 13.5a spot-check record. Record those limits rather than claiming a segment render.
 
 ## Acceptance Criteria
 
@@ -68,7 +70,8 @@ surface this epic built.
    the same fiscal year for the same period end, with no off-by-one against the period-end date.
 6. **CPB's tag switches are checked per D-af.** The consolidated figures across the switch years
    (FY2022-FY2025) match golden values. The finding records that segment figures are not a rendered
-   surface, citing the golden entries that pin the per-era mapping.
+   surface. Cite the actual mapping tests and earlier spot-check record; do not attribute these
+   two switches to the revenue-only golden entries (evidence correction above).
 7. **Defects are routed by where they live.** A defect in a surface this epic built (the Acquired
    Brands section, 13.7a citations, `brand_coverage_v1`) is fixed in this story, with a test that
    fails without the fix. A defect in a pre-existing surface is recorded in
@@ -104,10 +107,11 @@ surface this epic built.
       every nav link once. For CPB, QSR and ZTS, compare the latest-year Past Performance and
       Financial Health figures on the page with `phase1_golden.yaml` (literal values, written into
       the findings record).
-- [x] **6. CPB year end and tag switches** (AC 5, 6): check the fiscal-year labels against
+- [ ] **6. CPB year end and tag switches** (AC 5, 6): check the fiscal-year labels against
       `period_end` in CPB's overview payload in the three places named in AC 5. Compare CPB's
       consolidated FY2022-FY2025 figures with golden. Write the D-af record, citing the 13.5a/13.6b
-      golden entry names (grep `phase1_golden.yaml` for them; do not cite from memory).
+      evidence names (the golden `dimensioned` block covers revenue, not the two switches).
+      AC 6 now passes; AC 5's Past Performance date comparison is pending Lawrence's decision.
 - [x] **7. Fix any epic-built defect** (none found; no product code changed) (AC 7): one commit each, with a test that fails without the fix
       (mutate the fix, confirm the failure, restore). If a fix needs a second spec/mapping version or
       grows past half a day, stop and propose a split (story workflow rule 2).
@@ -119,7 +123,7 @@ surface this epic built.
 - [x] **9. Records:** sprint-status `13-7b: done  # merged #201, 2026-12-04, #188` and
       `13-8a: review` when the PR opens. PR body says `Closes #189`. Fill in "Review focus" below if
       the render changed it.
-- [ ] **10. Pre-review checks** after the last edit: `make test`, `make lint`, frontend tests and
+- [x] **10. Pre-review checks** after the last edit: `make test`, `make lint`, frontend tests and
       `tsc`, and task 1's script once more. If no product code changed, say so in the PR body and
       skip mutations. Otherwise mutate each fix as in task 7. Results go in the PR body.
 - [ ] **11. Live-data DoD** (a figure is rendered to a user; this story is the DoD for Epic 13):
@@ -127,13 +131,14 @@ surface this epic built.
         `acquisition_epic_scoped_to_us_gaap_filers` and `cpb_segment_members_stable_but_tags_switch`
         before rendering.
   - [x] 11.2 Per-year coverage against live `data.sec.gov`: **not applicable.** There is no new
-        concept and no EDGAR fetch. Every value is a stored value already pinned by 13.6b's golden
-        entries. Record that, with the entry names.
+        concept and no EDGAR fetch. Missing consolidated-year expectations were independently
+        derived from retained raw observations; see the review section for the source limits.
   - [x] 11.3 Before calling any gap a defect, grep the mapping spec's `note` and
         `brand_coverage_v1.yaml` (Allied Brands / Pop Secret FY2024 fair values are filed facts;
         BCE/SU/CCJ out of scope by decision).
-  - [x] 11.4 Golden fixture: **not applicable**, no golden entries are added.
-  - [x] 11.5 Render: tasks 3-6, subjects chosen by code path (AC 1).
+  - [x] 11.4 Golden fixture: additional consolidated `render_checks` baselines, source operands
+        and limitations are recorded in `backend/tests/golden/render_{cpb,qsr}_evidence.md`.
+  - [ ] 11.5 Render: tasks 3-6, subjects chosen by code path (AC 1); AC 5 is unresolved as written.
   - [x] 11.6 Record: task 8.
   - [x] 11.7 Triage: task 7/8, blocking only if it contradicts these ACs or shows a wrong figure.
 
@@ -164,7 +169,8 @@ surface this epic built.
 - **Verification scripts fail loudly** (2026-12-01 learnings): a check counts only if it prints a
   named FAIL line. An empty read is a failure, and a crash is not a catch.
 - **Files:** NEW `scripts/verify_render_subjects.py`, `scripts/check_page_against_golden.py` (task 5/6:
-  golden-year scores and the no-member-behind-a-consolidated-score check). UPDATE `engineering-findings.yaml`,
+  golden-year scores), `scripts/check_consolidated_sources.py` (SELECT-only raw-source dimension
+  check), `scripts/verify_render_check_guards.py` (assertion-only mutations). UPDATE `engineering-findings.yaml`,
   `sprint-status.yaml`, this story file. Product code only per task 7.
 
 ### Out of scope / deferred
@@ -214,14 +220,86 @@ Claude Opus 5.5 (Claude Code), 2026-12-04.
 
 - `scripts/verify_render_subjects.py` (new)
 - `scripts/check_page_against_golden.py` (new)
+- `scripts/check_consolidated_sources.py` (new, review)
+- `scripts/verify_render_check_guards.py` (new, review)
+- `backend/tests/test_render_checks.py` (new, review)
+- `backend/tests/test_consolidated_source_check.py` (new, review)
+- `backend/tests/golden/phase1_golden.yaml` (`render_checks` baselines, review)
+- `backend/tests/golden/render_cpb_evidence.md` (new, review)
+- `backend/tests/golden/render_qsr_evidence.md` (new, review)
 - `_bmad-output/implementation-artifacts/engineering-findings.yaml`
 - `_bmad-output/implementation-artifacts/sprint-status.yaml`
 - `_bmad-output/implementation-artifacts/13-8a-every-filer-rendered-chosen-by-code-path.md`
+
+## Codex review (2026-12-04)
+
+Reviewed original head `62d44ca` against `104147e`, following `docs/CODE_REVIEW.md`, with
+independent read-only review lenses. No product defect was reproduced and no product code changed.
+The original verification did not establish AC 4/6, and AC 5 remains unresolved as written.
+
+Confirmed findings and fixes:
+
+- **F1, should-fix — crashes/empty checks were not verdicts.** `{}`, null scores, an HTTP error
+  and zero subjects either raised or lacked a FAIL line. The first negative-test run was
+  `make test-one T=tests/test_render_checks.py`: 9 failed, 1 passed (exit 2), including
+  `test_subject_read_failures_are_named_and_do_not_stop_the_sweep` and
+  `test_bad_scores_produce_a_named_verdict`. Fixed in `cb9f996`: report named failures and continue
+  to the other subjects, with literal offline regression fixtures.
+- **F2, should-fix — omitted null-score rows and wrong displayed scores passed.** Removing QSR
+  FY2023 Beneish still matched null; changing CPB's Altman `display_value` to `999999 WRONG` was
+  unchecked. The same red run failed `test_a_missing_insufficient_model_is_not_a_verified_absence`
+  and `test_a_wrong_served_display_cannot_pass`. Fixed in `7e1b97f`: require each row and compare
+  display strings independently from golden values and published spec band edges.
+- **F3, should-fix — the source-dimension check could never observe its defect.** Scalar API
+  provenance does not populate `member`; its all-null scan could pass a dimensioned raw source.
+  The comment's claim was wrong, not the scalar API's established contract. Fixed in `50dde35`:
+  replace that scan with a localhost-only, server-enforced read-only raw-source join. Literal
+  dimensioned/empty/missing-source regressions fail correctly. The dev sweep checks 15,459 rows,
+  including explicitly counted derivations, with zero failures and `transaction_read_only=on`.
+- **F4, blocking — required years were untested.** The original script checked CPB FY2025 and
+  QSR FY2023, not CPB FY2022–24 or the latest QSR FY2025. A payload with those years corrupted to
+  999999 still returned exit 0, `28 scores read, 0 failed`
+  (`make py F=.review_missing_years.py`, review-only scratch). Fixed in `25a8c07`: independent
+  literal baselines now cover all four CPB switch years and QSR FY2025, including its latest
+  reverse DCF. Re-running the corrupted payload returns checker exit 1 with named FY2022–24 CPB
+  and FY2025 QSR FAILs. Missing baselines and silently skipped latest-year reverse DCF also fail.
+  The original record's attribution of both segment switches to revenue goldens was false;
+  corrected to the actual mapping tests and earlier evidence without changing settled D-af.
+- **F5, blocking — AC 5 cannot be verified on its named third surface.** CPB's Acquired Brands
+  table contains FY2025 and its FreshnessNote says `FY2025 data, as of 2025-08-03`.
+  Past Performance shows `no_prior_state`/no earlier record and has no fiscal-year/date pair.
+  Financial Health has the matching FY2025/date, but substituting it silently would change the
+  criterion. Asked Lawrence to approve that substitution (recommended); pending an explicit
+  answer, AC 5 and task 6 remain open. No product feature or acceptance change was invented.
+
+Additional review evidence:
+
+- All eight subjects re-rendered at 1280px; all six sections have content, six nav targets each,
+  zero duplicate IDs and no desktop overflow. SHOP and CP absence cards are 312px wide in a
+  360px viewport in both themes, retain their wording and show no money. Native Tab x9/Enter
+  reaches/activates Acquired Brands on both with a 2px outline and correct `aria-current`.
+- Next's development browser log channel was checked with a labelled positive-control warning;
+  the sweep produced no error/hydration entries. CP's existing 151px phone overflow disappears
+  when Financial Health alone is hidden; SHOP has none. No prior six-subject mobile sweep repeated.
+- The consolidated comparison reads 188 stored score rows, checks 28 model/year pairs and three
+  matching-year reverse-DCF values, with zero failures. Historical QSR FY2023 reverse DCF is
+  explicitly skipped; its FY2025 value is checked. The 12-case mutation audit requires named
+  assertion failures, rejects crashes and restores each changed file (`997ca4d`, `8be6893`).
+- Added expectations are independent arithmetic from retained undimensioned raw observations and
+  stored market prices, derived before selecting aggregates. Source tags, periods, units and
+  accessions are recorded beside the literals. This is not fresh external filing authentication
+  or an assertion that the trimmed XML fixtures contain every operand. No provider fetches,
+  dev/production writes, deployment or merge. Existing phone overflow and per-value citation
+  query deferrals remain in `story_13_7b_render`; data-quality dispositions remain 13.8b's.
+
+Final checks after this record's last edit: backend suite, lint, frontend tests/types/lint,
+both API checks, the read-only source check and all 12 mutations. Exact outputs are reported
+in the review response. Status remains `review`; AC 5 prevents claiming all criteria complete.
 
 ## Review focus
 
 - `verify_render_subjects.py` / `check_page_against_golden.py`: does each assertion pin its value
   literally, and does each fail on an empty or missing subject rather than passing?
-- D-af: is "no member behind any consolidated score, every year" plus FY2025 = golden enough for
-  the tag-switch clause, given the page does not render segment figures?
+- AC 5: approve Financial Health as the third fiscal-year/date surface (recommended), or retain
+  the current wording and leave this acceptance check unfulfilled. No implicit amendment made.
 - Not verified: production (D-ad). Mobile for the six subjects 13.7b already covered was not repeated.

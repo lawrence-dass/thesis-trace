@@ -14,7 +14,7 @@ Stored-score comparison after independent derivation: 12 of 12 exact matches.
 
 Source validation: each direct source is undimensioned, matches the mapping's declared source tag and unit, and matches the canonical period end; every flow has an annual 350–380 day duration. All monetary operands are USD, all share counts shares. The complete stored GrossProfit inventory for period ends in 2021–2024 is empty; no annual gross-profit input is invented.
 
-Each Piotroski run omits prior-year total_assets, current_assets, current_liabilities and revenue from its ScoreInput links. These necessary operands were obtained from the same concepts_v21 mapping version's raw-source links; they are explicitly marked supplemental in the JSON.
+Each Piotroski run omits prior-year total_assets, current_assets, current_liabilities and revenue from its ScoreInput links. These necessary operands were obtained from the same concepts_v21 mapping version's raw-source links and are included in the table below; the known under-citation finding is unchanged.
 
 Offline limits: these are independently calculated expectations from stored as-filed raw observations, not a new external SEC filing verification. Source selection follows the existing run links; source tags, annual periods, units and absence of dimensions are checked independently. No fresh provider access was performed.
 

@@ -29,8 +29,8 @@ Executed:
 make py F=.review_qsr_baseline.py
 ```
 
-The scratch script is at:
-`/Users/lawrence/Documents/projects/ThesisTrace/.worktrees/pr13-8a-review/.review_qsr_baseline.py`.
+This was a review-only scratch script, removed after verification. Its independent
+operands, equations, results and source limits are recorded below.
 
 It creates its own SQLAlchemy async engine. Before connecting, it restricts
 `URL.host` to `localhost`, `127.0.0.1` or `::1`. It sets

@@ -7081,7 +7081,7 @@ story_13_7b_render:
     or dev/production writes. See the story's dated Codex review for reproductions.
 
 story_13_8a_render:
-  status: done
+  status: open
   found: 2026-12-04
   found_by: >
     Story 13.8a, Epic 13's closing browser verification, on make api (:8001) /
@@ -7093,7 +7093,8 @@ story_13_8a_render:
     correctly, did the rest of the page survive Epic 13, and where does every
     defect found go?
   finding: >
-    YES, with no new defect. Subjects chosen by code path and CHECKED, not
+    Browser paths pass; AC 5's named date comparison is unresolved (see Codex
+    review below). No product defect reproduced. Subjects chosen by code path and CHECKED, not
     assumed: scripts/verify_render_subjects.py asserts each subject's payload
     path literally and printed 8/8 PASS (CPB ok, 10 series, brand-level
     impairment + disclosure; QSR ok, 4 named brands, filer_only, segment kind
@@ -7110,12 +7111,14 @@ story_13_8a_render:
     SHOP's "technology and customer relationships" wording matches its survey
     (acquisition_epic_scoped_to_us_gaap_filers).
   regression_check: >
-    scripts/check_page_against_golden.py, 188 scores read, 0 failed. Golden year
-    values equal the API at 6 dp, and the rendered page shows them: CPB FY2025
+    scripts/check_page_against_golden.py, 188 scores read, 0 failed. Review fixes
+    require every model/year row, independent display strings, CPB FY2022-25 and
+    latest QSR FY2025. Golden values equal the API at 6 dp: CPB FY2025
     Altman 1.85, Piotroski 7, Beneish -2.70, Sloan -0.04, reverse DCF 0.148864;
     QSR FY2023 Altman 1.47, Piotroski 6, Beneish INSUFFICIENT (golden null),
-    Sloan 0.02 (reverse DCF skipped: the API serves only FY2025, golden pins
-    FY2023); ZTS FY2025 Altman 5.62, Piotroski 5, Beneish -2.45, Sloan -0.02,
+    Sloan 0.02 (historical reverse DCF skipped); QSR FY2025 Altman 1.44,
+    Piotroski 6, Beneish INSUFFICIENT, Sloan -0.03, reverse DCF 0.1702800542;
+    ZTS FY2025 Altman 5.62, Piotroski 5, Beneish -2.45, Sloan -0.02,
     reverse DCF 0.187502. Past Performance holds only WhatChanged; it reads "No
     earlier record" for seven subjects because the API says no_prior_state for
     each, and OTEX (comparison_state changes) renders 5,715 characters of it.
@@ -7126,15 +7129,49 @@ story_13_8a_render:
     switches (us-gaap:OperatingIncomeLoss -> cpb:SegmentOperatingEarnings at
     FY2025; segment capex at FY2024, cpb_segment_members_stable_but_tags_switch)
     live in segment figures, which no page surface renders. Checked where they
-    could do harm instead: no provenance entry behind any consolidated score cites
-    a member, CPB FY2008-FY2025, QSR and ZTS FY2011-FY2025 (inverting that
-    predicate printed 3 FAILs), and FY2025 equals golden. The per-era mapping
-    itself is pinned by phase1_golden.yaml's `dimensioned` block (13.6b).
+    could do harm instead: CPB FY2022-25 consolidated figures match independent
+    literal baselines. In Piotroski/Altman/Beneish/Sloan order: FY2022
+    5/2.466500/-2.700457/-0.035893; FY2023 7/2.624182/-2.589791/-0.023800;
+    FY2024 4/1.890526/-2.498133/-0.045286; FY2025
+    7/1.850072/-2.704602/-0.035113. The original provenance.member scan was
+    unobservable (the scalar API always leaves member null); replaced by
+    check_consolidated_sources.py, a server-enforced read-only raw-source join:
+    15,459 retained canonical rows, zero dimensioned/missing direct sources.
+    Correction: phase1_golden.yaml's dimensioned block pins segment revenue,
+    not the two operating-income/capex switches. Those have literal old/new-tag
+    and canonicalization tests in test_segment_mapping.py
+    (test_both_eras_of_each_switch_resolve_to_one_concept,
+    test_canonicalization_lands_each_segment_year_once_across_the_switch,
+    test_segment_capex_is_the_annual_flow_never_a_quarter), plus the earlier
+    13.5a spot-check record. No new live SEC check or segment UI is claimed.
   coverage: >
-    No new concept, so no per-year EDGAR check; values are those 13.6b's golden
-    entries pin. 13.7b's 360/390 px renders of CPB, QSR, ZTS, OTEX, BCE and KO
+    No new concept, so no per-year EDGAR check. Additional consolidated baselines
+    and operand evidence are in phase1_golden.yaml's render_checks and
+    backend/tests/golden/render_cpb_evidence.md / render_qsr_evidence.md.
+    They independently derive scores from retained raw observations and stored
+    market prices before comparing stored aggregates; they do not authenticate
+    remote filings or claim complete trimmed-XML coverage. 13.7b's 360/390 px
+    renders of CPB, QSR, ZTS, OTEX, BCE and KO
     (story_13_7b_render, its Codex review) were not repeated (D-ae).
   defects:
+    - item: Verification scripts crashed or accepted empty/missing/wrong output
+      reachability: Review/release checks, not production product code.
+      disposition: >
+        Fixed cb9f996 (named failures), 7e1b97f (required rows and displays),
+        50dde35 (observable raw-source check); assertion-only mutation coverage
+        in 997ca4d and 8be6893, 12/12 killed.
+    - item: Required CPB FY2022-24 and latest QSR FY2025 were not compared
+      reachability: AC 4/6 could be reported passing with those figures corrupted.
+      disposition: >
+        Fixed 25a8c07; added independent baselines, complete required-year
+        coverage, latest reverse-DCF comparison and literal negative tests.
+    - item: AC 5 names Past Performance, which has no fiscal-year/date pair
+      reachability: >
+        CPB's Past Performance shows no_prior_state. Acquired Brands and Financial
+        Health agree on FY2025 / 2025-08-03, but the latter is not the named surface.
+      disposition: >
+        Needs Lawrence's decision. Recommended replace Past Performance with
+        Financial Health in AC 5. No implicit acceptance amendment or new UI.
     - item: Whole page scrolls sideways at 360 px (CP 151 px; SHOP 0)
       reachability: >
         Every phone visitor of a filer with many citation chips. Hiding the
@@ -7150,3 +7187,13 @@ story_13_8a_render:
     ZTS 0, OTEX 1, SHOP 19, CP 9, BCE 2, KO 3. The three brand filers carry
     none, so no consolidated-concept ambiguity is visible from 13.1's guard.
     Not dispositioned here (13.8b's AC).
+  codex_review_2026_12_04: >
+    Review of 62d44ca against 104147e confirmed the subject/browser paths but
+    found gaps in verification, fixed as above. SHOP and CP native Tab x9/Enter
+    were independently repeated, with a visible 2px outline and correct section
+    aria-current. Re-rendered all eight at 1280px and both gap subjects at 360px
+    in both themes. Confirmed browser-log capture with a labelled positive
+    control; no error/hydration entries from the sweep. Existing overflow and
+    per-value SELECT deferrals remain. No provider requests, deployment or
+    dev/production writes. Status stays open until AC 5 has a disposition;
+    the story and sprint status stay review, not done.
