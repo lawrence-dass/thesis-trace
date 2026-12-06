@@ -1,0 +1,143 @@
+# Story 13.8b: one disposition per open data-quality row on Epic 13's eight filers.
+#
+# Read by scripts/disposition_data_quality.py, which matches each entry to exactly one
+# row by CONTENT (ticker, issue_type, concept, fiscal_year, values), because production
+# row ids differ from dev's, and REFUSES any verdict the evidence does not support:
+#   resolved   the concept-year resolves at the current mapping version to `resolves_to`
+#   dismissed  one figure at two precisions AND the concept-year resolves
+#   accepted   everything else: stays needs_review and visible, `cause` shown on the page
+#
+# `cause` is READER-FACING: the page renders it under the warning (Ops 8). Plain
+# language, no story numbers, and "cause not established" where it was not (Ops 4 rule).
+# `evidence` is for maintainers.
+#
+# Measured on the dev store 2026-12-05 (make dq-dispositions ARGS=--report): 34 rows.
+# No entry is `dismissed`. Every precision pair's concept-year is still unresolved at
+# concepts_v21, because AD-3's precision tiebreak has never had data
+# (engineering-findings.yaml#ad3_decimals_tiebreak_has_never_had_data), so each warning
+# is the only explanation of a figure missing from the page.
+
+_precision: &precision >-
+  The same figure was filed at two precisions, one rounded to the million. ThesisTrace
+  does not yet choose between them, so this figure is left out rather than picked
+  arbitrarily.
+_precision_evidence: &precision_evidence >-
+  is_precision_pair true (the finer value lies within half a million of the coarser);
+  no canonical row at concepts_v21, so the year is unresolved and the warning explains
+  the gap. Fixed at the source only by ad3_decimals_tiebreak_has_never_had_data.
+
+dispositions:
+  OTEX:
+    - concept: shares_outstanding
+      fiscal_year: 2008
+      values: ["50780", "50780000"]
+      verdict: resolved
+      resolves_to: "50780000"
+      cause: >-
+        OpenText's first XBRL filing stated this share count in thousands. That filing is
+        now excluded for this figure, and 50,780,000 shares is used.
+      evidence: >-
+        otex_shares_outstanding_scale_error_fy2007_fy2009 (excludes_accessions,
+        2026-09-02). Resolves to 50,780,000 at concepts_v21. The row was raised
+        2026-07-29, before the fix, and nothing retracts it (write-only issues).
+
+  BCE:
+    - concept: ppe_net
+      fiscal_year: 2016
+      values: ["22341000000", "22346000000"]
+      verdict: accepted
+      cause: >-
+        BCE's 2017 annual report gives 22,346 million; its 2018 report restates the same
+        year-end as 22,341 million. Cause of the restatement not established.
+      evidence: >-
+        PropertyPlantAndEquipment 22,346M in 40-F 0000718940-18-000012 (2018-03-14);
+        22,341M in 40-F 0000718940-19-000015 (2019-03-13), which also files it as a
+        2017-01-01 opening balance. 5M apart: not a precision pair.
+    - concept: stockholders_equity
+      fiscal_year: 2016
+      values: ["17854000000", "18916000000"]
+      verdict: accepted
+      cause: >-
+        BCE's 2017 annual report gives 17,854 million; its 2018 report restates the same
+        year-end as 18,916 million. Cause of the restatement not established.
+      evidence: >-
+        Equity 17,854M in 40-F 0000718940-18-000012 (2018-03-14); 18,916M in 40-F
+        0000718940-19-000015 (2019-03-13), also filed as a 2017-01-01 opening balance,
+        the shape of a retrospective adoption. The standard is not named by stored data.
+
+  CP:
+    - {concept: cash_and_equivalents, fiscal_year: 2008, values: ["117000000", "117500000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: stockholders_equity, fiscal_year: 2008, values: ["4275000000", "4275100000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: capex, fiscal_year: 2009, values: ["703000000", "703500000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: cash_and_equivalents, fiscal_year: 2009, values: ["679000000", "679100000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: cash_from_operations, fiscal_year: 2009, values: ["450900000", "451000000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: depreciation, fiscal_year: 2009, values: ["483000000", "483200000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: ebit, fiscal_year: 2009, values: ["830000000", "830100000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: revenue, fiscal_year: 2009, values: ["4402000000", "4402200000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: stockholders_equity, fiscal_year: 2009, values: ["4658000000", "4658100000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+
+  KO:
+    - concept: profit_before_tax
+      fiscal_year: 2010
+      values: ["14207000000", "14243000000"]
+      verdict: accepted
+      cause: >-
+        Coca-Cola's 2011 annual report gives 14,243 million; its 2012 report gives 14,207
+        million for the same year. Cause not established.
+      evidence: >-
+        IncomeLossFromContinuingOperationsBeforeIncomeTaxes...NoncontrollingInterest
+        14,243M in 10-K 0000021344-12-000007 (2012-02-23); 14,207M in 10-K
+        0000021344-13-000007 (2013-02-27). Ops 4 also left it "cause not established".
+    - concept: cogs
+      fiscal_year: 2017
+      values: ["13255000000", "13721000000"]
+      verdict: accepted
+      cause: >-
+        Coca-Cola's 2018 annual report gives 13,255 million; its 2019 report gives 13,721
+        million for the same year. Cause not established.
+      evidence: >-
+        CostOfGoodsAndServicesSold 13,255M in 10-K 0000021344-19-000014 (2019-02-21);
+        13,721M in 10-K 0000021344-20-000006 (2020-02-24), the same filing that moves
+        FY2017 revenue. Points to a recast; the filing text was not read.
+    - concept: revenue
+      fiscal_year: 2017
+      values: ["35410000000", "36212000000"]
+      verdict: accepted
+      cause: >-
+        Coca-Cola's 2017 and 2018 annual reports give 35,410 million; its 2019 report
+        gives 36,212 million for the same year. Cause not established.
+      evidence: >-
+        35,410M in 10-Ks 0000021344-18-000008 (SalesRevenueGoodsNet) and
+        0000021344-19-000014 (Revenues); 36,212M in 10-K 0000021344-20-000006
+        (Revenues, and RevenueforReportableSegments). The filing text was not read.
+
+  SHOP:
+    - concept: depreciation
+      fiscal_year: 2022
+      values: ["90520000", "93000000"]
+      verdict: accepted
+      cause: >-
+        Shopify's 2022 annual report gives 90.52 million; its 2023 and 2024 reports give
+        93 million for the same year. Cause not established.
+      evidence: >-
+        DepreciationDepletionAndAmortization 90.52M in 40-F 0001594805-23-000011
+        (2023-02-16); 93M in 40-F 0001594805-24-000007 and 10-K 0001594805-25-000012.
+        2.48M apart, five times the half-million rounding tolerance: not a precision pair.
+    - {concept: capex, fiscal_year: 2022, values: ["50000000", "50018000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: cash_and_equivalents, fiscal_year: 2022, values: ["1649000000", "1649328000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: cash_from_operations, fiscal_year: 2022, values: ["-136000000", "-136448000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: cogs, fiscal_year: 2022, values: ["2845745000", "2846000000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: current_assets, fiscal_year: 2022, values: ["6050000000", "6050473000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: current_liabilities, fiscal_year: 2022, values: ["856000000", "856008000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: ebit, fiscal_year: 2022, values: ["-822000000", "-822299000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: general_and_administrative, fiscal_year: 2022, values: ["707765000", "708000000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: gross_profit, fiscal_year: 2022, values: ["2754000000", "2754119000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: long_term_debt, fiscal_year: 2022, values: ["913000000", "913312000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: net_income, fiscal_year: 2022, values: ["-3460000000", "-3460418000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: ppe_net, fiscal_year: 2022, values: ["130821000", "131000000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: receivables, fiscal_year: 2022, values: ["273000000", "273055000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: retained_earnings, fiscal_year: 2022, values: ["-522000000", "-522276000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: revenue, fiscal_year: 2022, values: ["5599864000", "5600000000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: selling_and_marketing, fiscal_year: 2022, values: ["1230000000", "1230490000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: stockholders_equity, fiscal_year: 2022, values: ["8238889000", "8239000000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+    - {concept: total_assets, fiscal_year: 2022, values: ["10757000000", "10757151000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}

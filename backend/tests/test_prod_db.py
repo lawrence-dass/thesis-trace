@@ -85,6 +85,20 @@ def test_a_write_refuses_without_yes_before_reading_any_credential(
     assert str(stop.value) == f"'{action}' writes to PRODUCTION. Re-run with YES=1."
 
 
+@pytest.mark.parametrize(("argv", "applies"), [(["dq-dispositions"], False), (["dq-dispositions", "--yes"], True)])
+def test_dq_dispositions_lists_by_default_and_writes_only_with_yes(
+    argv: list[str], applies: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr(prod_db, "parts", lambda: (REF, PASSWORD))
+    monkeypatch.setattr(prod_db, "run", lambda cmd, cwd, ref, pw: calls.append(cmd) or 0)
+    with pytest.raises(SystemExit) as stop:
+        prod_db.main(argv)
+    assert stop.value.code == 0
+    assert calls[0][1].endswith("scripts/disposition_data_quality.py")
+    assert ("--apply" in calls[0]) is applies
+
+
 _ROOT = _PATH.parents[1]
 
 
