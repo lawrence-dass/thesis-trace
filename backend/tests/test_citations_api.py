@@ -155,10 +155,14 @@ async def test_citation_map_entries_are_literal(client) -> None:
 async def test_rules_carry_each_declared_operand_list(client) -> None:
     async with client as c:
         rules = (await c.get("/api/companies/KO/citations")).json()["rules"]
-    assert rules["assets_minus_equity"] == ["total_assets", "stockholders_equity"]
-    assert rules["fundamentals_v1.gross_profit_from_revenue_minus_cogs"] == ["revenue", "cogs"]
-    assert rules["fundamentals_v1.other_from_gross_profit_minus_earnings"] == ["gross_profit", "net_income"]
-    assert rules["fundamentals_v1.other_from_revenue_minus_earnings"] == ["revenue", "net_income"]
+    assert rules["assets_minus_equity"] == {"operation": "subtract", "operands": ["total_assets", "stockholders_equity"]}
+    assert rules["cash_plus_cash_equivalents"]["operation"] == "add"
+    assert rules["fundamentals_v1.gross_profit_from_revenue_minus_cogs"] == {
+        "operation": "subtract", "operands": ["revenue", "cogs"]}
+    assert rules["fundamentals_v1.other_from_gross_profit_minus_earnings"] == {
+        "operation": "subtract", "operands": ["gross_profit", "net_income"]}
+    assert rules["fundamentals_v1.other_from_revenue_minus_earnings"] == {
+        "operation": "subtract", "operands": ["revenue", "net_income"]}
 
 
 @requires_db
