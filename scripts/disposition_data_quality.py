@@ -41,7 +41,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import yaml
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -280,7 +280,8 @@ async def apply(session: AsyncSession, plans: list[Plan], today: date) -> int:
 
 EVIDENCE = text(
     """
-    select r.concept, r.value, r.dimensions, r.accession_number
+    select r.taxonomy, r.concept, r.value, r.dimensions, r.accession_number,
+           r.period_start, r.period_end
     from raw_facts r join filings f on f.accession_number = r.accession_number
     where f.issuer_cik = :cik and r.value = cast(:value as numeric)
       and extract(year from r.period_end) = :fy
@@ -292,18 +293,38 @@ EVIDENCE = text(
 async def evidence(session: AsyncSession, since: date) -> int:
     """AC 7: the raw facts behind each value of every row raised since Epic 13 began.
     Reads the stored source, not a field the API always sets to null (2026-12-05)."""
+    from app.models import Filing
+    from canonicalization.canonicalize import _is_full_year_duration, _issuer_fye_day, _matches_fiscal_year_end
+    from canonicalization.mappings.engine import MAPPING_RULES
+
     rows = [r for r in await load_rows(session) if r.created >= since]
     if not rows:
         print(f"FAIL evidence: no rows raised since {since}; the check proves nothing")
         return 1
     failed = 0
     for row in rows:
-        for value in row.detail.get("values") or ():
+        concept = row.detail["canonical_concept"]
+        values = row.detail.get("values") or ()
+        if len(values) < 2:
+            print(f"FAIL {row.ticker} FY{row.detail['fiscal_year']} {concept}: fewer than two candidate values")
+            failed += 1
+            continue
+        rules = [r for r in MAPPING_RULES if r.canonical_concept == concept and row.cik not in r.excludes_issuers]
+        filings = (await session.execute(select(Filing).where(Filing.issuer_cik == row.cik))).scalars().all()
+        fye = _issuer_fye_day({f.accession_number: f for f in filings})
+        for value in values:
             facts = (await session.execute(EVIDENCE, {"cik": row.cik, "value": value,
                                                       "fy": int(row.detail["fiscal_year"])})).all()
+            # Equal numbers are not provenance: require a mapped source tag and an
+            # eligible annual period. Deliberately DO NOT filter dimensions here:
+            # that is the property this check must be able to falsify.
+            facts = [f for f in facts if any(
+                (f.taxonomy, f.concept) == (r.source_taxonomy, r.source_concept)
+                and f.accession_number not in r.excludes_accessions for r in rules
+            ) and _is_full_year_duration(f) and _matches_fiscal_year_end(f, fye)]
             label = f"{row.ticker} FY{row.detail['fiscal_year']} {row.detail['canonical_concept']} {_norm(value)}"
             if not facts:
-                print(f"FAIL {label}: no raw fact carries this value")
+                print(f"FAIL {label}: no eligible mapped annual raw fact carries this value")
                 failed += 1
             for f in facts:
                 dimensioned = bool(f.dimensions)
