@@ -28,7 +28,8 @@ from ingestion.company_facts import ParsedFact, parse_company_facts
 from ingestion.inline_xbrl import parse_instance
 from raw_store.fx_rates import upsert_fx_rate
 from raw_store.market_prices import get_fye_close, upsert_fye_close
-from raw_store.repository import persist_company_facts, persist_inline_facts
+from ingestion.submissions import FilingDocument, parse_submissions
+from raw_store.repository import apply_filing_documents, persist_company_facts, persist_inline_facts
 from scoring.facts import load_facts
 from scoring.runner import score_altman, score_beneish, score_piotroski, score_sloan
 from validation.checks import run_validation
@@ -101,6 +102,7 @@ async def run_issuer(
     inline_facts: list[ParsedFact] | None = None,
     inline_accession_number: str | None = None,
     inline_filings: list[tuple[str, list[ParsedFact]]] | None = None,
+    filing_documents: dict[str, FilingDocument] | None = None,
 ) -> dict:
     """Full write-path pipeline for one issuer from a Company Facts payload.
 
@@ -138,6 +140,13 @@ async def run_issuer(
         inline_filings = [(inline_accession_number, inline_facts)]
     for accession_number, facts in inline_filings or []:
         await persist_inline_facts(session, facts, accession_number=accession_number)
+    # Each filing's main document (Ops 18a): applied right after the filings exist, so a
+    # filing first seen in this run gets its document in the same run. None = not fetched.
+    documents = (
+        await apply_filing_documents(session, parsed.cik, filing_documents)
+        if filing_documents is not None
+        else None
+    )
     await seed_concept_mappings(session)
     await canonicalize_issuer(session, parsed.cik)
 
@@ -217,7 +226,23 @@ async def run_issuer(
         "brand_disclosures": brand_disclosures,
         "segments": segments,
         "segment_kind": segment_kind,
+        "documents": documents,
     }
+
+
+async def _filing_documents_for(cik: str, ticker: str, fetch=None) -> dict[str, FilingDocument] | None:
+    """Each filing's main document from EDGAR submissions (Ops 18a), or None.
+
+    Never raises: like the Inline XBRL fetch, a failure here must not block the filer's
+    primary ingestion. None (not {}) so run_issuer skips the write entirely and leaves
+    any documents already stored untouched. `fetch` is injectable for tests."""
+    if fetch is None:
+        from ingestion.edgar import fetch_submissions as fetch
+    try:
+        return parse_submissions(await fetch(cik))
+    except Exception as exc:  # noqa: BLE001 — primary ingestion still proceeds
+        print(f"WARN {ticker}: submissions fetch skipped: {exc}")
+        return None
 
 
 async def _fye_prices_for(payload: dict, ticker: str) -> dict[int, tuple[date, float]]:
@@ -451,6 +476,7 @@ async def main(entries=None) -> None:  # pragma: no cover — live path, gated
                     )
                 except Exception as exc:  # noqa: BLE001 — primary ingestion still proceeds
                     print(f"WARN {entry.ticker}: Inline XBRL fetch skipped: {exc}")
+            filing_documents = await _filing_documents_for(entry.cik, entry.ticker)
             async with sessionmaker() as session:
                 summary = await run_issuer(
                     session,
@@ -462,6 +488,7 @@ async def main(entries=None) -> None:  # pragma: no cover — live path, gated
                     fx_rates=fx_rates,
                     reporting_currency=reporting_currency,
                     inline_filings=inline_filings,
+                    filing_documents=filing_documents,
                 )
         except Exception as exc:  # noqa: BLE001 — one filer's failure must not stop the run
             # parse_company_facts can now fail closed (ValueError) rather than guess a

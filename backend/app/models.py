@@ -104,6 +104,9 @@ class Filing(Base):
     filing_date: Mapped[date] = mapped_column(Date)
     fiscal_year: Mapped[int] = mapped_column()
     fiscal_year_end: Mapped[date] = mapped_column(Date)
+    # EDGAR submissions' primaryDocument / isInlineXBRL (Ops 18a). None = not yet known.
+    primary_document: Mapped[str | None] = mapped_column(String(256))
+    is_inline_xbrl: Mapped[bool | None] = mapped_column()
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     issuer: Mapped["Issuer"] = relationship(back_populates="filings")

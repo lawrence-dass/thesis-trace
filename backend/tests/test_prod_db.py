@@ -99,6 +99,22 @@ def test_dq_dispositions_lists_by_default_and_writes_only_with_yes(
     assert ("--apply" in calls[0]) is applies
 
 
+@pytest.mark.parametrize(("argv", "applies"), [(["filing-documents"], False), (["filing-documents", "--yes"], True)])
+def test_filing_documents_lists_by_default_and_writes_only_with_yes(
+    argv: list[str], applies: bool, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    calls: list[list[str]] = []
+    monkeypatch.setattr(prod_db, "parts", lambda: (REF, PASSWORD))
+    monkeypatch.setattr(prod_db, "run", lambda cmd, cwd, ref, pw: calls.append(cmd) or 0)
+    with pytest.raises(SystemExit) as stop:
+        prod_db.main(argv)
+    assert stop.value.code == 0
+    assert calls[0][1].endswith("scripts/filing_documents.py")
+    assert ("--apply" in calls[0]) is applies
+    # Production never fetches EDGAR itself: it applies the snapshot verified on dev.
+    assert "--fetch" not in calls[0]
+
+
 _ROOT = _PATH.parents[1]
 
 

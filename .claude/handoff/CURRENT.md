@@ -1,52 +1,49 @@
-# Handover — 2026-12-05 19:15 | Claude Code (Opus 5.5)
+# Handover — 2026-12-06 08:01 | Claude Code (Opus 5.5)
 
 ## Mode
 Task complete
 
 ## Focus
-- **Task**: Story 13.8a "Every filer rendered, chosen by code path" (#189)
-- **Branch**: main (story branch merged and its worktree removed)
-- **State**: complete. PR #202 merged 2026-12-06 00:11Z as 333dbc0
-- **Progress**: Epic 13 has 17 of 18 stories done; 13.8b is the only one left
+- **Task**: Ops 18a — every filing knows its main document (part of #207, M2)
+- **Branch**: claude/207-citation-card-2026-12-05 (worktree .worktrees/207-citations)
+- **State**: complete-pending-review (PR #208, awaiting Codex)
+- **Progress**: all ACs met except AC 9 (production backfill, after merge)
 
 ## Resume Point
-Start Story 13.8b, "every data-quality row this epic raised, dispositioned" (#190, milestone M2
-Jan 8). Create a worktree from origin/main and write the story file first. Start from the counts
-recorded in engineering-findings.yaml `story_13_8a_render.for_13_8b`: OTEX 1, SHOP 19, CP 9,
-BCE 2, KO 3, and none for CPB, QSR or ZTS.
+When Codex's review of PR #208 lands: check each Codex commit one by one (CLAUDE.md
+story rule 6), re-run `make test`, `make lint`, `make py F=scripts/verify_filing_document_guards.py`,
+then tell Lawrence "safe to merge" or what is wrong. Never merge. After he merges and deploys:
+`make prod-check` (expect e5b9a3c7d214) → `make prod-filing-documents` (dry run, expect 211)
+→ YES=1 only after his explicit yes → dry run again (expect 0). Then start Ops 18b.
 
 ## Uncommitted Files
-- .claude/handoff/CURRENT.md and its archive copy (the first PR of the next session carries them)
-- .claude/context/project-context.md (adds Learnings 2026-12-05; carried the same way)
-- .claude/settings.local.json.bak-2026-10-08: NEVER commit
+None in this worktree. Main checkout: `frontend/next-env.d.ts` (Next.js regenerates it; harmless).
 
 ## What Happened This Session
-- Built 13.8a: an 8-subject check, one subject per code path (scripts/verify_render_subjects.py),
-  and a comparison of the served scores against golden (scripts/check_page_against_golden.py).
-- Codex round 1 found F1–F5 and fixed F1–F4 itself, adding check_consolidated_sources.py and
-  verify_render_check_guards.py with 12 mutations. F5 was settled by Lawrence amending AC 5:
-  Past Performance replaced by Financial Health.
-- Codex round 2 approved with no new findings. I re-ran: subjects 8/8, scores 188/0 failed,
-  backend suite 1034 passed.
+- 13.8b merged (#203) and deployed (034829b); Epic 13 done; M1 + M2 issues closed early.
+- Mockups chosen: Fundamentals "out of every $1" + breakdown (#204, #205), score trend cards (#206), citation card (#207). All four pulled INTO v1.0 M2 by Lawrence.
+- #207 split: Ops 18a (this PR) stores filings.primary_document / is_inline_xbrl; Ops 18b serves a per-page citation map + builds the card and closes #207.
+- Live EDGAR submissions fetched for 14 filers (approved); 211/211 annual filings covered; recorded `ops_18a_filing_documents`.
 
 ## Decisions Made
-- D-af (A): CPB's segment tag switches are checked where they could do harm (the consolidated
-  figures), not shown on the page.
-- AC 5 amended by Lawrence on 2026-12-04, recorded in the story file.
-- Deferred to the backlog, not 13.8b: phone-width overflow, and one SELECT per brand.
+- Card data = ONE citation map per page (new /api/companies/{ticker}/citations, fetched server-side, client provider). Do NOT extend the 7 provenance shapes. No CORS exists; no click-time fetch.
+- Production applies the committed snapshot backend/ingestion/snapshots/filing_documents.json; never re-fetches EDGAR.
+- 40-F card note says statements MAY be in an exhibit (BCE FY2025 yes, CP FY2014 no).
+- Viewer link only when is_inline_xbrl is true; no date heuristic. EDGAR paths use the COMPANY CIK, never the accession prefix.
+- Build order after 18b: #204 → #205 → #206, then M3 (#191-#194).
 
 ## Context Needed
-- None beyond the references below; all worktrees are removed.
+- Approved card design: .mockups/citations/index.html (4 paths: filed, derived, 40-F, comparative-year filing). .mockups is NOT in .gitignore — don't commit it.
+- Derived inputs come from derivations spec operands (canonicalization/mappings/specs/derivations_v6.yaml); fundamentals_v1.* rules separately.
+- Chip call sites: grep `<CitationChip` in frontend/app (WhatChanged, Fundamentals, SignalBreakdown, ReverseDcf, MaturityProfile, AcquiredBrands, ProvenanceFooter, page.tsx).
 
 ## Next Action
-In the first 13.8b commit, set sprint-status.yaml 13-8a to `done  # merged #202, 2026-12-06, #189`
-(it still reads `review`). Then run bmad-create-story for 13.8b.
+Codex had already pushed 9 commits (a1cc8e3..083acbb) when this handover was written; get its written verdict from Lawrence, then check those commits one by one as in Resume Point.
 
 ## References
-- _bmad-output/implementation-artifacts/sprint-status.yaml
-- _bmad-output/implementation-artifacts/engineering-findings.yaml (story_13_8a_render)
-- _bmad-output/implementation-artifacts/13-8a-every-filer-rendered-chosen-by-code-path.md
-- project-context.md: .claude/context/project-context.md
+- _bmad-output/implementation-artifacts/ops-18a-every-filing-knows-its-main-document.md
+- GitHub issue #207 (spec + split comment), PR #208
+- project-context.md: .claude/context/project-context.md (Learnings — 2026-12-06 added)
 
 ---
-*Generated by /session-end — 2026-12-05 19:15*
+*Generated by /session-end — 2026-12-06 08:01*
