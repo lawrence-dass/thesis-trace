@@ -26,6 +26,14 @@ def _columns(page: dict) -> dict:
     return recent if recent is not None else page
 
 
+def parse_filing_document(document, inline) -> FilingDocument:
+    """Shared normalization for submissions and their saved snapshot."""
+    return FilingDocument(
+        primary_document=(document.strip() or None) if isinstance(document, str) else None,
+        is_inline_xbrl=_flag(inline),
+    )
+
+
 def _flag(raw) -> bool | None:
     if raw in (1, "1", True):
         return True
@@ -44,8 +52,5 @@ def parse_submissions(pages: list[dict]) -> dict[str, FilingDocument]:
         inline = cols.get("isInlineXBRL") or []
         for i, accession in enumerate(accessions):
             document = documents[i] if i < len(documents) else None
-            out[accession] = FilingDocument(
-                primary_document=(document.strip() or None) if isinstance(document, str) else None,
-                is_inline_xbrl=_flag(inline[i]) if i < len(inline) else None,
-            )
+            out[accession] = parse_filing_document(document, inline[i] if i < len(inline) else None)
     return out

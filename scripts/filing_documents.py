@@ -33,11 +33,11 @@ ANNUAL_FORMS = ("10-K", "10-K/A", "40-F", "40-F/A")
 
 
 def load_snapshot(path: Path = SNAPSHOT) -> dict[str, dict[str, object]]:
-    from ingestion.submissions import FilingDocument
+    from ingestion.submissions import parse_filing_document
 
     raw = json.loads(path.read_text())
     return {
-        cik: {accn: FilingDocument(d["primary_document"], d["is_inline_xbrl"]) for accn, d in docs.items()}
+        cik: {accn: parse_filing_document(d["primary_document"], d["is_inline_xbrl"]) for accn, d in docs.items()}
         for cik, docs in raw["issuers"].items()
     }
 
