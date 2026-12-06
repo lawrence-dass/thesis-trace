@@ -109,6 +109,11 @@ async def run(argv: list[str]) -> int:
     do_apply = "--apply" in argv
     async with get_sessionmaker()() as session:
         issuers = (await session.execute(select(Issuer.cik, Issuer.ticker).order_by(Issuer.ticker))).all()
+        if not issuers or not (await session.execute(select(Filing.accession_number).where(
+            Filing.form_type.in_(ANNUAL_FORMS)
+        ).limit(1))).first():
+            print("FAIL filing documents: no stored annual filings; the check proves nothing")
+            return 1
         if "--fetch" in argv:
             from ingestion.edgar import fetch_submissions
             from ingestion.submissions import parse_submissions
