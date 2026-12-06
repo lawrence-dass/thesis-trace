@@ -5361,7 +5361,7 @@ story_13_3_first_live_pipeline_run:
     deliberately, rather than dismissed.
 
 story_13_3_data_quality_issues_are_write_only:
-  status: parked
+  status: decided
   decided: 2026-12-05
   decision: >
     NO RETRACTION MECHANISM IN v1.0 (Lawrence, Story 13.8b, D-ai). The rows on
@@ -7283,7 +7283,7 @@ story_13_8b_dispositions:
     prod-dq-dispositions YES=1 -> 34 rows dispositioned, 34 written; the dry run
     re-run afterwards -> 34 matched, 0 would change.
   deferred: >
-    Retraction (story_13_3_data_quality_issues_are_write_only, parked). AD-3's
+    Retraction (story_13_3_data_quality_issues_are_write_only, decided; implementation deferred). AD-3's
     decimals tiebreak, which would resolve the 27 precision pairs at the source
     (ad3_decimals_tiebreak_has_never_had_data). The 48 open rows on AAPL, MSFT,
     NKE, NVDA (not Epic 13's pages). Reading KO's, BCE's and SHOP's filing text to

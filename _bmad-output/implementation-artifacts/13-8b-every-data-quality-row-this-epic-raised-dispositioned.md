@@ -293,7 +293,7 @@ Claude Opus 5.5 (Claude Code), 2026-12-05.
 - UPDATE `scripts/prod_db.py`, `backend/tests/test_prod_db.py`, `Makefile`
 - UPDATE `backend/tests/test_sprint_status.py` (`CURATED_SECTIONS`)
 - UPDATE `_bmad-output/implementation-artifacts/engineering-findings.yaml`
-  (`story_13_8b_dispositions` new; `story_13_3_data_quality_issues_are_write_only` → parked)
+  (`story_13_8b_dispositions` new; `story_13_3_data_quality_issues_are_write_only` → decided)
 - UPDATE `_bmad-output/implementation-artifacts/sprint-status.yaml`, this file
 
 ## Review focus
