@@ -7288,3 +7288,16 @@ story_13_8b_dispositions:
     (ad3_decimals_tiebreak_has_never_had_data). The 48 open rows on AAPL, MSFT,
     NKE, NVDA (not Epic 13's pages). Reading KO's, BCE's and SHOP's filing text to
     establish the six causes. All backlog.
+  codex_review_2026_12_05: >
+    Fixed evidence that could borrow an unrelated concept's or quarter's value,
+    empty-value vacuity, commit-before-evidence failure, overwritten later manual
+    resolutions and stale/moved issue snapshots. Added actual command dry-run/apply
+    and old/superseded canonical-evidence tests plus a 17-case assertion-only
+    mutation audit. Retraction status now matches AC 8 (decided); completed missing
+    filing dates in maintainer evidence without changing any stored cause/verdict.
+    Forced-read-only dev witness: 34 unchanged dispositions, five epic-window rows,
+    twelve eligible undimensioned candidate observations. Production API footer
+    confirms deployed concepts_v21; production dry-run confirms 34 matched, zero
+    changes. Rendered SHOP 19, KO 3 warnings, each explained; OTEX and CPB zero.
+    No provider requests, dev/production writes, deploy or merge in this review.
+    Historical application approval is the author's record, not a review-time write.

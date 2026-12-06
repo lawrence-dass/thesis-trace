@@ -290,11 +290,61 @@ Claude Opus 5.5 (Claude Code), 2026-12-05.
 - NEW `scripts/disposition_data_quality.py`
 - NEW `backend/data_quality/dispositions_v1.yaml`
 - NEW `backend/tests/test_disposition_data_quality.py`
+- NEW review regressions: `backend/tests/test_disposition_{evidence,preservation,command,spec,current_version}.py`
+- NEW `scripts/verify_disposition_guards.py` (17 assertion-only mutations)
 - UPDATE `scripts/prod_db.py`, `backend/tests/test_prod_db.py`, `Makefile`
 - UPDATE `backend/tests/test_sprint_status.py` (`CURATED_SECTIONS`)
 - UPDATE `_bmad-output/implementation-artifacts/engineering-findings.yaml`
   (`story_13_8b_dispositions` new; `story_13_3_data_quality_issues_are_write_only` → decided)
 - UPDATE `_bmad-output/implementation-artifacts/sprint-status.yaml`, this file
+
+## Codex review (2026-12-05)
+
+Reviewed `cd4aefc` against `333dbc0` following `docs/CODE_REVIEW.md`, with independent blind,
+edge-case, verification-gap and acceptance reviewers. The original command had blocking evidence
+and write-safety defects. Fixed the confirmed issues without changing any verdict, cause shown to
+a reader, scoring formula, API, frontend or provider data. Status remains `review` until merge.
+
+| ID | Severity | Original location | Reproduction | Fix |
+|---|---|---|---|---|
+| F1 | Blocking | `scripts/disposition_data_quality.py:285` | KO revenue evidence passed using only `Assets` facts, quarterly facts, or zero candidate values. | `7c59b7d`: require a mapped source, annual/fiscal-year-end eligibility and a nonempty pair; retain the dimension check as a falsifiable check. |
+| F2 | Blocking | `scripts/disposition_data_quality.py:351` | `run(["--apply", "--evidence"])` returned 1 after persisting four test rows when evidence failed. | `adbf415`: evidence before updates; apply refusals roll back the transaction and print a named FAIL. |
+| F3 | Blocking | `scripts/disposition_data_quality.py:246,272` | A later manual resolution was overwritten; a stale plan overwrote a changed status. A follow-up probe moved a row to an out-of-scope issuer after planning and it was still updated. | `f7b9612`, `0560467`: refuse changed applied records; update only matching status/detail/issue-type/ownership snapshots. Batch rollback is tested. |
+| F4 | Should-fix | `scripts/disposition_data_quality.py:97` | A whitespace-only cause and evidence loaded successfully for a resolved entry. | `ea10052`: nonempty explanations, finite decimal evidence and malformed-spec refusals. |
+| F5 | Should-fix | `backend/tests/test_disposition_data_quality.py:172` | Forcing `do_apply = True` still passed all 32 original tests (exit 0); the new command-path test fails (exit 2). Old-version and superseded evidence were also absent from fixtures. | `fbf3ebc`, `69671b7`: actual dry-run/apply command tests and independent stale-version negative controls; reusable mutation audit. |
+| F6 | Blocking | `engineering-findings.yaml:5364` | AC 8 required `decided`, but the record said `parked`; no schema requires the latter. The record was wrong; D-ai was already decided. | `09e15a9`: record `decided`, retaining the reason, remaining cost and deferred implementation. |
+| F7 | Nit | `backend/data_quality/dispositions_v1.yaml:110,124` | KO revenue and later SHOP depreciation accessions lacked the filed dates required by task 2.3. | `4d4a277`: add the dates verified from stored filing metadata. No reader-facing cause changed. |
+
+The first negative regression run (`make test-one T=tests/test_disposition_data_quality.py`) was
+**7 failed, 32 passed**, exit 2: unrelated/quarterly/empty evidence, overwritten manual resolution,
+stale plan, post-commit evidence failure, and blank explanations. The issuer-move regression also
+failed by `DID NOT RAISE`, exit 2, before the ownership guard. All are restored as passing tests.
+The audit requires a named assertion failure (including pytest's `DID NOT RAISE` assertion), never
+credits a crash, and restores the source in `finally`. Run it sequentially with other DB tests.
+
+Independent live evidence, all read-only:
+
+- Dev connection forced `default_transaction_read_only=on` and verified `SHOW transaction_read_only`.
+  All 34 rows match the declaration and need zero changes. The tightened AC 7 check reads the five
+  epic-window rows and all twelve eligible candidate-source observations are dimensionless.
+  Six disputed pairs' tags, values, accessions and filing dates agree with the retained records.
+- Production's running CPB overview reports `footer.mapping_version = concepts_v21`, equal to the
+  local code. `make prod-check` alone proves schema parity, not deployed mapping parity; the API
+  footer supplies the missing evidence. `make prod-dq-dispositions` (NO `YES`, NO apply) returns
+  `34 rows matched, 0 would change`, exit 0. No dev or production write was performed in review;
+  the author's earlier approved applies were not repeated.
+- Re-rendered SHOP, KO, OTEX and CPB at 1280px on the existing dev servers. SHOP has 19 warnings
+  and 19 explanations, KO has 3 and 3, OTEX and CPB have zero. Values/causes are unchanged.
+- Deliberately left: automatic retraction and AD-3 precision ingestion (D-ai), out-of-scope filers
+  (D-ag), and establishing the six restatement causes from external filing text. No SEC, Tiingo or
+  Bank-of-Canada request. The bounded score-input check remains recorded as existing model debt;
+  no mapping/scoring change or production deployment was made here.
+
+After this record's last edit, run `make test`, `make lint` and
+`make py F=scripts/verify_disposition_guards.py`, plus the read-only dev evidence and production
+dry-run checks. Exact final counts are reported in the review response. All ten ACs are met after
+the fixes; historical application/approval remains the author's recorded evidence, corroborated
+by the current read-only state. The story and sprint remain `review`.
 
 ## Review focus
 
