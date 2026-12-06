@@ -7279,7 +7279,9 @@ story_13_8b_dispositions:
   production: >
     make prod-check: revision d7a2f5b8c316 = repo head. make prod-dq-dispositions
     (dry run): the same 34 rows and verdicts as dev, OTEX resolving to 50,780,000
-    at concepts_v21. Write pending Lawrence's explicit yes (AC 9).
+    at concepts_v21. Written 2026-12-05 on Lawrence's explicit yes (AC 9): make
+    prod-dq-dispositions YES=1 -> 34 rows dispositioned, 34 written; the dry run
+    re-run afterwards -> 34 matched, 0 would change.
   deferred: >
     Retraction (story_13_3_data_quality_issues_are_write_only, parked). AD-3's
     decimals tiebreak, which would resolve the 27 precision pairs at the source

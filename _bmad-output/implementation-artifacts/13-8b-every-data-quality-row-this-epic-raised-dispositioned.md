@@ -173,8 +173,8 @@ than being dismissed. See AC 3.
   - [x] 8.6 Record `story_13_8b_dispositions` in `engineering-findings.yaml`: the 34 verdicts by
         filer, the contamination result, task 7's answer, and the production result.
   - [x] 8.7 Triage: blocking only if a finding contradicts these ACs or shows a wrong figure.
-- [ ] **9. Apply** (AC 9). Dev applied (34 written, re-apply 0); production dry run matched dev
-      exactly; **production write awaits Lawrence's yes.** Dev `make dq-dispositions APPLY=1`, then
+- [x] **9. Apply** (AC 9). Dev applied (34 written, re-apply 0); production dry run matched dev
+      exactly; production written 2026-12-05 on Lawrence's yes (34 written, re-check 0 to change). Dev `make dq-dispositions APPLY=1`, then
       `make prod-dq-dispositions` (dry
       run). Compare with dev, ask Lawrence, and only then `YES=1`. Production must already run code
       whose current mapping version equals dev's, or AC 3's resolution test means something different
