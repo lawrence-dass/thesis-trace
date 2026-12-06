@@ -5361,7 +5361,28 @@ story_13_3_first_live_pipeline_run:
     deliberately, rather than dismissed.
 
 story_13_3_data_quality_issues_are_write_only:
-  status: open
+  status: decided
+  decided: 2026-12-05
+  decision: >
+    NO RETRACTION MECHANISM IN v1.0 (Lawrence, Story 13.8b, D-ai). The rows on
+    Epic 13's pages were closed out once, by evidence, with a declarative and
+    idempotent script (scripts/disposition_data_quality.py +
+    backend/data_quality/dispositions_v1.yaml, story_13_8b_dispositions). Why not
+    build it now: the v1.0 list is frozen (only a wrong figure, a security problem
+    or a broken page may join), M2 is 2027-01-08, and retraction touches every
+    writer (three in canonicalize.py, one in raw_store) and every consumer of
+    `data_quality`. A stale row is a wrong WARNING, never a wrong figure: an
+    ambiguous concept-year writes no canonical row, so scores do not use it.
+  what_the_gap_still_costs: >
+    The next fix to a mapping or tiebreak will leave stale rows again, exactly as
+    OTEX FY2008 shares sat open for four months after its 2026-09-02 fix. Until
+    retraction exists, any story whose fix removes a warning's cause must also
+    add an entry to a dispositions spec (dispositions_v1.yaml, or a v2) in the
+    same change.
+  backlog: >
+    Auto-retract a data-quality row when its cause no longer reproduces (e.g. a
+    re-canonicalization that resolves the concept-year marks the row `resolved`
+    with the mapping version that resolved it). Not on the frozen v1.0 list.
   found: 2026-09-15
   found_by: >
     Fixing finding 1 of story_13_3_first_live_pipeline_run. Mapping CPB's
@@ -7207,3 +7228,76 @@ story_13_8a_render:
     original leak check and its inverted-predicate mutation could not
     discriminate (a constant input makes a check and its mutation agree for the
     wrong reason). Safe to merge.
+
+story_13_8b_dispositions:
+  status: done
+  found: 2026-12-05
+  found_by: >
+    Story 13.8b, closing out the data-quality rows on Epic 13's eight filers
+    (CPB, QSR, ZTS, OTEX, SHOP, CP, BCE, KO; D-ag). Dev store, then production
+    read-only. No EDGAR fetch: every cause below comes from stored raw_facts and
+    filings, and where they do not explain a change the text says so.
+  question: >
+    Is every open row on these pages examined, and did any come from a
+    dimensioned candidate (Story 13.1's contamination guard)?
+  finding: >
+    34 OPEN ROWS, ALL ambiguous_selection: OTEX 1, SHOP 19, CP 9, BCE 2, KO 3,
+    none for CPB, QSR or ZTS. NONE WAS RAISED BY EPIC 13's OWN MECHANISMS: 29
+    date from 2026-07-29 to 2026-08-21, 5 from 2026-11-24 (Ops 4's KO x3, Ops 5's
+    SHOP G&A and S&M), and none is a brand or segment concept.
+    Verdicts, enforced by the script rather than set by hand:
+    1 RESOLVED (OTEX FY2008 shares: the 2026-09-02 excludes_accessions fix,
+    resolves to 50,780,000 at concepts_v21; the row was stale for four months).
+    0 DISMISSED. 33 ACCEPTED and kept visible with a reader-facing cause in
+    detail.resolution: 27 precision pairs (all 9 CP FY2008-09, 18 of SHOP's 19
+    FY2022) whose concept-year does NOT resolve at concepts_v21, so the warning is
+    the only explanation of a missing figure; and 6 genuine disagreements, each
+    named with both filings: KO FY2010 PBT and FY2017 revenue/cogs, BCE FY2016
+    PP&E and equity (restated in the 2019 40-F, also filed as a 2017-01-01 opening
+    balance), SHOP FY2022 depreciation (90.52M v 93M). Causes "not established"
+    where stored data shows WHEN a figure changed but not WHY.
+  contamination: >
+    PASS. For the 5 rows raised since Epic 13 began (2026-09-08), every value is
+    carried by at least one raw fact, and every such fact is dimensionless (make
+    dq-dispositions ARGS=--evidence: 0 failures). The check reads raw_facts, not
+    a provenance field the API always nulls (2026-12-05 learning), and a test
+    shows it FAILS on a dimensioned source and on a value with no source.
+  bounded_check_score_versions: >
+    Task 7: SHOP FY2022 and KO FY2017 score runs read only concepts_v21 inputs, so
+    no score uses a stale mapping version. SHOP FY2022 revenue resolved under
+    concepts_v3/v7/v8 and not since; the flagged concepts are absent from the
+    runs' inputs. Recorded, not investigated: SHOP FY2022 Piotroski aggregates 0
+    from 2 resolvable signals and CP FY2009 1 from 4 (pre-existing partial-signal
+    behaviour, historical years, not a figure this story changes). Backlog.
+  rendered: >
+    make api :8001 (worktree) + make web :3001 (main checkout: the worktree has
+    no node_modules and Turbopack rejects a symlinked one; main's frontend is
+    identical to 333dbc0). OTEX: no open warning, and "What changed" lists the
+    row as CLOSED. KO: 3 warnings, each with its cause. SHOP: 19, each with its
+    cause, depreciation's naming both reports. CPB: no warnings list. No console
+    errors.
+  production: >
+    make prod-check: revision d7a2f5b8c316 = repo head. make prod-dq-dispositions
+    (dry run): the same 34 rows and verdicts as dev, OTEX resolving to 50,780,000
+    at concepts_v21. Written 2026-12-05 on Lawrence's explicit yes (AC 9): make
+    prod-dq-dispositions YES=1 -> 34 rows dispositioned, 34 written; the dry run
+    re-run afterwards -> 34 matched, 0 would change.
+  deferred: >
+    Retraction (story_13_3_data_quality_issues_are_write_only, decided; implementation deferred). AD-3's
+    decimals tiebreak, which would resolve the 27 precision pairs at the source
+    (ad3_decimals_tiebreak_has_never_had_data). The 48 open rows on AAPL, MSFT,
+    NKE, NVDA (not Epic 13's pages). Reading KO's, BCE's and SHOP's filing text to
+    establish the six causes. All backlog.
+  codex_review_2026_12_05: >
+    Fixed evidence that could borrow an unrelated concept's or quarter's value,
+    empty-value vacuity, commit-before-evidence failure, overwritten later manual
+    resolutions and stale/moved issue snapshots. Added actual command dry-run/apply
+    and old/superseded canonical-evidence tests plus a 17-case assertion-only
+    mutation audit. Retraction status now matches AC 8 (decided); completed missing
+    filing dates in maintainer evidence without changing any stored cause/verdict.
+    Forced-read-only dev witness: 34 unchanged dispositions, five epic-window rows,
+    twelve eligible undimensioned candidate observations. Production API footer
+    confirms deployed concepts_v21; production dry-run confirms 34 matched, zero
+    changes. Rendered SHOP 19, KO 3 warnings, each explained; OTEX and CPB zero.
+    No provider requests, dev/production writes, deploy or merge in this review.
+    Historical application approval is the author's record, not a review-time write.

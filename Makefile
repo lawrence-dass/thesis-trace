@@ -67,6 +67,9 @@ reverse-dcf:  ## Materialize every issuer's reverse DCF from stored facts (no ne
 rescore:  ## Re-score every issuer from stored facts (no network fetch); ARGS="<cik> ..." for some
 	@cd backend && $(LOADENV) && uv run python -m scoring.rescore $(ARGS)
 
+dq-dispositions:  ## Data-quality dispositions on dev (13.8b): dry run; APPLY=1 writes; ARGS=--report|--evidence
+	@$(MAKE) --no-print-directory py F=scripts/disposition_data_quality.py ARGS="$(if $(filter 1,$(APPLY)),--apply) $(ARGS)"
+
 py:  ## Run a script with the backend env: make py F=scripts/recanonicalize.py
 	@$(call safe,$(F) $(ARGS))
 	@if [ ! -f "$(ROOT)/$(F)" ]; then echo "no such script: $(F)"; exit 1; fi
@@ -121,6 +124,9 @@ prod-migrate:  ## PRODUCTION: alembic upgrade head (YES=1)
 prod-rescore:  ## PRODUCTION: rescore every issuer from stored facts (YES=1)
 	@$(REQUIRE_YES)
 	@$(PROD_DB) ARGS="rescore --yes"
+
+prod-dq-dispositions:  ## PRODUCTION data-quality dispositions (13.8b): dry run; YES=1 writes
+	@$(PROD_DB) ARGS="dq-dispositions $(if $(filter 1,$(YES)),--yes)"
 
 prod-github-secret:  ## PRODUCTION URL into the nightly pipeline's DATABASE_URL secret (YES=1)
 	@$(REQUIRE_YES)

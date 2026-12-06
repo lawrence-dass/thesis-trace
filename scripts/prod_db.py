@@ -5,6 +5,8 @@
     make prod-migrate YES=1    # alembic upgrade head on PRODUCTION
     make prod-rescore YES=1    # scoring.rescore on PRODUCTION
     make prod-github-secret YES=1  # the URL into the nightly pipeline's DATABASE_URL secret
+    make prod-dq-dispositions      # read-only: which data-quality rows 13.8b would change
+    make prod-dq-dispositions YES=1  # write those dispositions on PRODUCTION
 
 Reads SUPABASE_PROJECT_REF and SUPABASE_DB_PASSWORD from .env (make loads it). Every line
 this prints, including a child process's output and errors, has the password and project
@@ -29,7 +31,9 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parent.parent
 HOST = "aws-0-us-east-1.pooler.supabase.com"
 PORT = 5432  # the session pooler: migrations need it, not the transaction pooler (6543)
-ACTIONS = ("check", "url", "migrate", "rescore", "github-secret")
+ACTIONS = ("check", "url", "migrate", "rescore", "github-secret", "dq-dispositions")
+# dq-dispositions is a dry run unless --yes is passed, so it is not in WRITES: the
+# read-only listing must run without YES=1, and only --yes turns on --apply.
 WRITES = ("migrate", "rescore", "github-secret")
 REPO = "lawrence-dass/thesis-trace"  # the nightly pipeline (.github/workflows/pipeline.yml) reads its secret
 
@@ -123,6 +127,9 @@ def main(argv: list[str]) -> None:
         for line in (proc.stdout + proc.stderr).splitlines():
             print(mask(line))
         sys.exit(proc.returncode)
+    elif action == "dq-dispositions":
+        script = [sys.executable, str(ROOT / "scripts" / "disposition_data_quality.py")]
+        sys.exit(run(script + (["--apply"] if "--yes" in argv else []), ROOT / "backend", ref, password))
     elif action == "migrate":
         sys.exit(run([sys.executable, "-m", "alembic", "-c", str(ROOT / "alembic.ini"), "upgrade", "head"], ROOT, ref, password))
     else:
