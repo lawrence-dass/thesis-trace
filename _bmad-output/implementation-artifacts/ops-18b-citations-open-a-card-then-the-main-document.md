@@ -178,8 +178,10 @@ inside a table row (MaturityProfile, Fundamentals' breakdown) can be clipped by
 
 ## Out of scope / deferred
 
-- AcquiredBrands' member-level links and ProvenanceFooter's "latest filing" link keep the folder
-  URL (they are not chips). Backlog, if wanted.
+- AcquiredBrands' member-level links, ProvenanceFooter's "latest filing" link and the
+  Fundamentals waterfall bars' links (`Fundamentals.tsx:230`) keep the folder URL: they are
+  not chips. The waterfall is redesigned by #204/#205 next; the other two go to the backlog,
+  if wanted.
 - ReverseDcf's API-derived operands (`free_cash_flow`, `market_cap`, `enterprise_value`)
   keep `derivation={null}` at the call site. Changing what they cite is a figure-provenance
   change, not a card change. Backlog.

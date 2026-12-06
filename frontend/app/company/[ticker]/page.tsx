@@ -33,6 +33,8 @@ import signalLabels from "../../lib/signalLabels.json";
 import type { DataQualityItem } from "../../components/ui/dataQuality";
 import { DataQualityWarnings } from "../../components/DataQualityWarnings";
 import { apiGet, apiGetAtBuild } from "../../lib/api";
+import { CitationProvider } from "../../components/ui/CitationContext";
+import type { CitationMap } from "../../components/ui/citations";
 import { exactScore, scoreText } from "../../components/ui/scoreFormat";
 import { isBackdated, newestVerdictYear, verdictYearLabel } from "../../components/ui/verdictYear";
 
@@ -309,6 +311,18 @@ async function getChanges(ticker: string): Promise<Changes> {
   }
 }
 
+// Ops 18b (#207): the citation map every chip's card reads. Supplementary, like
+// changes: a failure leaves every chip opening a card with its filing links only
+// (D-18b-3), and the rest of the page is unaffected.
+async function getCitations(ticker: string): Promise<CitationMap | null> {
+  try {
+    const body = await apiGet<CitationMap & { state: string }>(`/api/companies/${ticker}/citations`);
+    return body.state === "ok" ? body : null;
+  } catch {
+    return null;
+  }
+}
+
 /** One model-year card with its in-page breakdown (FR-10). Exported, like
  *  CompactVerdictCard, so a test can render the page's real wiring: Codex round 1
  *  of #178 found that dropping `cik` here removed every breakdown citation
@@ -379,7 +393,10 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
   // Story 10.7).
   const explanationByModel = new Map(explanations.map((e) => [`${e.model}-${e.fiscal_year}`, e]));
   const bandsByModel = data.state === "ok" ? await getAllBands() : {};
-  const changes = data.state === "ok" ? await getChanges(ticker) : { state: "skipped" };
+  const [changes, citations] =
+    data.state === "ok"
+      ? await Promise.all([getChanges(ticker), getCitations(ticker)])
+      : [{ state: "skipped" } as Changes, null];
 
   if (data.state !== "ok") {
     return (
@@ -421,6 +438,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
   const integrityFreshness = sectionFreshness(data.scores?.filter((l) => l.category === "integrity") ?? []);
 
   return (
+    <CitationProvider map={citations}>
     <main className="mx-auto w-full max-w-7xl space-y-10">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
@@ -557,5 +575,6 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
           question within it. */}
       <ProvenanceFooter footer={data.footer} cik={data.cik} />
     </main>
+    </CitationProvider>
   );
 }

@@ -6,6 +6,7 @@
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { SignalBreakdown, type BreakdownLens, type BreakdownSignal } from "./SignalBreakdown";
+import { chipButtons, chipCitations } from "./ui/citationChipTestUtils";
 
 afterEach(cleanup);
 
@@ -91,9 +92,9 @@ describe("condition table (Piotroski, Sloan)", () => {
 
   it("names each source in words, still linked to the filing", () => {
     const t = renderLens(PIOTROSKI);
-    const chips = [...t.row("roa_positive").querySelectorAll("a")];
-    expect(chips.map((a) => a.textContent)).toEqual(["Net income·FY2024", "Total assets·FY2024"]);
-    expect(chips[0].getAttribute("href")).toBe("https://www.sec.gov/Archives/edgar/data/16732/000001673224000012/");
+    const chips = chipCitations(t.row("roa_positive"));
+    expect(chips.map(([text]) => text)).toEqual(["Net income·FY2024", "Total assets·FY2024"]);
+    expect(chips[0][1]).toBe("https://www.sec.gov/Archives/edgar/data/16732/000001673224000012/");
   });
 
   it("shows Sloan's single ratio and no tally", () => {
@@ -296,9 +297,9 @@ describe("arithmetic table sources (Ops 17)", () => {
   it("adds a Sources column naming each fact, linked to its filing", () => {
     const t = renderLens(ALTMAN_SOURCED, CP_CIK);
     expect(headings(t)).toEqual(["Component", "Input ratio", "× Weight", "= Adds", "Sources"]);
-    const links = [...(sources(t, "x3_ebit")?.querySelectorAll("a") ?? [])];
-    expect(links.map((a) => a.textContent)).toEqual(["EBIT·FY2025derived", "Total assets·FY2025"]);
-    expect(links[1].getAttribute("href")).toBe("https://www.sec.gov/Archives/edgar/data/16875/000001687526000009/");
+    const links = chipCitations(sources(t, "x3_ebit"));
+    expect(links.map(([text]) => text)).toEqual(["EBIT·FY2025derived", "Total assets·FY2025"]);
+    expect(links[1][1]).toBe("https://www.sec.gov/Archives/edgar/data/16875/000001687526000009/");
   });
 
   it("cites the Tiingo close and the Bank of Canada rate on X4, not as links", () => {
@@ -313,7 +314,8 @@ describe("arithmetic table sources (Ops 17)", () => {
     expect(market[1].getAttribute("title")).toBe(
       "Exchange rate used to convert that price: 1 USD = 1.3706 CAD (Bank of Canada rate, 2025-12-31). Market data, not an SEC filing.",
     );
-    expect(cell?.querySelectorAll("a")).toHaveLength(2); // shares, liabilities
+    expect(chipButtons(cell)).toHaveLength(2); // shares, liabilities
+    expect(cell?.querySelectorAll("a")).toHaveLength(0); // market sources are never links
   });
 
   it("shows a dash for a component with no sources", () => {

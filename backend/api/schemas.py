@@ -668,6 +668,11 @@ class CitationFilingOut(BaseModel):
     is_inline_xbrl: bool | None
 
 
+class CitationRuleOut(BaseModel):
+    operation: Literal["add", "subtract"]
+    operands: list[str]
+
+
 class CitationMapOut(BaseModel):
     ticker: str
     cik: str
@@ -675,6 +680,6 @@ class CitationMapOut(BaseModel):
     facts: list[CitationFactOut]
     #: accession -> filing, for every accession a fact cites.
     filings: dict[str, CitationFilingOut]
-    #: rule name -> its operand concepts, first minus/plus second, for every rule a
-    #: page can show: the derivations spec and fundamentals_v1.
-    rules: dict[str, list[str]]
+    #: rule name -> how it combines its operand concepts, for every rule a page can
+    #: show: the derivations spec and fundamentals_v1.
+    rules: dict[str, CitationRuleOut]

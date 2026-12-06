@@ -11,16 +11,23 @@ from sqlalchemy import and_, func, literal, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.repository import get_issuer_by_ticker
-from api.schemas import CitationFactOut, CitationFilingOut, CitationMapOut
+from api.schemas import CitationFactOut, CitationFilingOut, CitationMapOut, CitationRuleOut
 from app.models import CanonicalFact, Filing, RawFact
 from canonicalization.mappings.engine import DERIVATION_RULES, MAPPING_VERSION
 from fundamentals.engine import FUNDAMENTALS_RULE_OPERANDS
 
 
-def citation_rules() -> dict[str, list[str]]:
-    """Operands per rule, from the declarations themselves (never retyped here)."""
-    rules = {rule.rule: list(rule.operands) for rule in DERIVATION_RULES}
-    rules.update({name: list(operands) for name, operands in FUNDAMENTALS_RULE_OPERANDS.items()})
+def citation_rules() -> dict[str, CitationRuleOut]:
+    """Operation and operands per rule, from the declarations themselves (never retyped
+    here). Every fundamentals_v1 rule is a subtraction (FUNDAMENTALS_RULE_OPERANDS)."""
+    rules = {
+        rule.rule: CitationRuleOut(operation=rule.operation, operands=list(rule.operands))
+        for rule in DERIVATION_RULES
+    }
+    rules.update({
+        name: CitationRuleOut(operation="subtract", operands=list(operands))
+        for name, operands in FUNDAMENTALS_RULE_OPERANDS.items()
+    })
     return rules
 
 

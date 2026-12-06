@@ -5,7 +5,7 @@
 // wording) — this component trusts the API to have already made that call
 // rather than re-deciding it from other fields.
 
-import { edgarFilingUrl } from "./ui/CitationChip";
+import { edgarFilingUrl } from "./ui/citations";
 import { ExternalLinkIcon } from "./ui/icons";
 
 export type DataSource = { name: string; detail: string | null };
