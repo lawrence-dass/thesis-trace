@@ -113,7 +113,7 @@ async def run(argv: list[str]) -> int:
 
         totals = Counter()
         for cik, ticker in issuers:
-            counts = await apply_filing_documents(session, cik, documents.get(cik, {}))
+            counts = await apply_filing_documents(session, cik, documents.get(cik, {}), dry_run=not do_apply)
             totals.update(counts)
             print(f"{ticker:5} {'updated' if do_apply else 'would update'}={counts['updated']} "
                   f"unchanged={counts['unchanged']} not_in_submissions={counts['not_in_submissions']}")

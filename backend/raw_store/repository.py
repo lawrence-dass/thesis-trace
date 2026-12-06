@@ -295,7 +295,7 @@ async def persist_inline_facts(
 
 
 async def apply_filing_documents(
-    session: AsyncSession, cik: str, documents: dict[str, FilingDocument]
+    session: AsyncSession, cik: str, documents: dict[str, FilingDocument], *, dry_run: bool = False
 ) -> dict[str, int]:
     """Each STORED filing of this issuer learns its main document (Ops 18a).
 
@@ -320,8 +320,10 @@ async def apply_filing_documents(
         if (primary, inline) == (filing.primary_document, filing.is_inline_xbrl):
             counts["unchanged"] += 1
             continue
-        filing.primary_document = primary
-        filing.is_inline_xbrl = inline
+        if not dry_run:
+            filing.primary_document = primary
+            filing.is_inline_xbrl = inline
         counts["updated"] += 1
-    await session.flush()
+    if not dry_run:
+        await session.flush()
     return counts
