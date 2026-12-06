@@ -10,7 +10,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { citationCard } from "./citations";
+import { citationCard, isDerivedCitation } from "./citations";
 import { useCitations } from "./CitationContext";
 import { ExternalLinkIcon } from "./icons";
 
@@ -47,8 +47,10 @@ export function CitationChip({
   const closeRef = useRef<HTMLButtonElement>(null);
   const cardId = `${id}-card`;
 
-  const card = citationCard(index, { cik, accessionNumber, canonicalConcept, fiscalYear, derivation, label });
-  const isDerived = Boolean(card.derivationLabel);
+  // A company page carries ~900 chips; only the open one builds its card.
+  const citation = { cik, accessionNumber, canonicalConcept, fiscalYear, derivation, label };
+  const isDerived = isDerivedCitation(index, citation);
+  const card = open ? citationCard(index, citation) : null;
 
   function close(returnFocus: boolean) {
     setOpen(false);
@@ -96,7 +98,7 @@ export function CitationChip({
         ) : null}
         <span aria-hidden className="text-[0.6rem]">▾</span>
       </button>
-      {open ? (
+      {card ? (
         <span
           id={cardId}
           role="dialog"
@@ -110,7 +112,7 @@ export function CitationChip({
               type="button"
               aria-label="Close"
               onClick={() => close(true)}
-              className="cursor-pointer border-0 bg-transparent p-0 text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]"
+              className="cursor-pointer rounded border-0 bg-transparent px-1 leading-none text-[var(--color-ink-faint)] hover:text-[var(--color-ink)]"
             >
               ✕
             </button>
@@ -132,7 +134,7 @@ export function CitationChip({
                   className="flex justify-between gap-2 border-b border-dashed border-[var(--color-border)] py-1"
                 >
                   <span>
-                    {input.concept}
+                    {input.label}
                     {input.derived ? <span className="ml-1 uppercase text-[var(--color-signal-caveat)]">derived</span> : null}
                     {input.sourceTag ? (
                       <code className="block text-[0.72rem] text-[var(--color-ink-faint)]">{input.sourceTag}</code>

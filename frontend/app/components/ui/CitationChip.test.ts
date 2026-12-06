@@ -3,11 +3,13 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 import {
+  CONCEPT_LABEL,
   DERIVATION_LABEL,
   citationCard,
   edgarDocumentUrl,
   edgarFilingUrl,
   indexCitations,
+  isDerivedCitation,
   type CitationMap,
 } from "./citations";
 
@@ -18,11 +20,15 @@ import {
 const BACKEND = resolve(process.cwd(), "../backend");
 const SPECS = resolve(BACKEND, "canonicalization/mappings/specs");
 
-function currentDerivationRules(): string[] {
+function currentSpecVersion(): string {
   const registry = readFileSync(resolve(SPECS, "registry.yaml"), "utf8");
   const version = registry.match(/^derivations:\s*(\S+)/m)?.[1];
   if (!version) throw new Error("registry.yaml names no derivations spec");
-  const spec = readFileSync(resolve(SPECS, `${version}.yaml`), "utf8");
+  return version;
+}
+
+function currentDerivationRules(): string[] {
+  const spec = readFileSync(resolve(SPECS, `${currentSpecVersion()}.yaml`), "utf8");
   return [...spec.matchAll(/^\s*- rule:\s*(\S+)/gm)].map((m) => m[1]);
 }
 
@@ -44,6 +50,23 @@ describe("DERIVATION_LABEL", () => {
     const rules = fundamentalsRules();
     expect(rules).toHaveLength(3); // the read must find the rules
     expect(rules.filter((r) => !(r in DERIVATION_LABEL))).toEqual([]);
+  });
+
+  it("names every operand of every rule, so a card never prints a raw key", () => {
+    const spec = readFileSync(resolve(SPECS, `${currentSpecVersion()}.yaml`), "utf8");
+    const specOperands = [...spec.matchAll(/^\s*operands:\s*\[([^\]]+)\]/gm)].flatMap((m) =>
+      m[1].split(",").map((s) => s.trim()),
+    );
+    const engine = readFileSync(resolve(BACKEND, "fundamentals/engine.py"), "utf8");
+    const constants = Object.fromEntries(
+      [...engine.matchAll(/^([A-Z_]+_CONCEPT) = "([a-z_]+)"/gm)].map((m) => [m[1], m[2]]),
+    );
+    const block = engine.slice(engine.indexOf("FUNDAMENTALS_RULE_OPERANDS"), engine.indexOf("}", engine.indexOf("FUNDAMENTALS_RULE_OPERANDS")));
+    const fundamentalsOperands = [...block.matchAll(/\b([A-Z_]+_CONCEPT)\b/g)].map((m) => constants[m[1]]);
+    expect(specOperands.length).toBeGreaterThanOrEqual(12); // the reads must find the operands
+    expect(fundamentalsOperands).toHaveLength(6);
+    const unnamed = [...new Set([...specOperands, ...fundamentalsOperands])].filter((c) => !c || !(c in CONCEPT_LABEL));
+    expect(unnamed).toEqual([]);
   });
 
   it("describes SG&A as both of its parts", () => {
@@ -151,10 +174,10 @@ describe("citationCard", () => {
     expect(card.sourceTag).toBeNull();
     expect(card.derivationLabel).toBe("total assets − shareholders' equity");
     expect(card.inputs).toEqual([
-      { concept: "total_assets", sourceTag: "us-gaap:Assets", value: "104,816,000,000 USD",
+      { concept: "total_assets", label: "Total assets", sourceTag: "us-gaap:Assets", value: "104,816,000,000 USD",
         derived: false, negated: false, missing: false },
-      { concept: "stockholders_equity", sourceTag: "us-gaap:StockholdersEquity", value: "32,169,000,000 USD",
-        derived: false, negated: true, missing: false },
+      { concept: "stockholders_equity", label: "Shareholders' equity", sourceTag: "us-gaap:StockholdersEquity",
+        value: "32,169,000,000 USD", derived: false, negated: true, missing: false },
     ]);
   });
 
@@ -202,9 +225,10 @@ describe("citationCard", () => {
     expect(card.value).toBeNull(); // computed at read time, never in the map
     expect(card.derivationLabel).toBe("revenue − cost of revenue");
     expect(card.inputs).toEqual([
-      { concept: "revenue", sourceTag: "us-gaap:Revenues", value: "47,941,000,000 USD",
+      { concept: "revenue", label: "Revenue", sourceTag: "us-gaap:Revenues", value: "47,941,000,000 USD",
         derived: false, negated: false, missing: false },
-      { concept: "cogs", sourceTag: null, value: null, derived: false, negated: true, missing: false },
+      { concept: "cogs", label: "Cost of revenue", sourceTag: null, value: null, derived: false, negated: true,
+        missing: false },
     ]);
     expect(card.notes.map((n) => n.kind)).toEqual(["inline"]);
   });
@@ -220,17 +244,27 @@ describe("citationCard", () => {
     expect(card.folderUrl).toBeNull();
   });
 
-  it("with no map at all, every chip still gets its filing link (D-18b-3)", () => {
+  it("with no map at all, every chip still gets its filing link and says why (D-18b-3)", () => {
     const card = citationCard(indexCitations(null), chip("revenue", 2025));
     expect(card.value).toBeNull();
     expect(card.documentUrl).toBe("https://www.sec.gov/Archives/edgar/data/21344/000162828026010047/");
-    expect(card.notes.map((n) => n.kind)).toEqual(["not_in_map"]);
+    expect(card.notes).toEqual([{
+      kind: "unavailable",
+      text: "This citation's details couldn't be loaded just now, so only its filing is shown.",
+    }]);
+  });
+
+  it("the DERIVED badge follows the map when the chip passes no derivation", () => {
+    expect(isDerivedCitation(index, chip("total_liabilities", 2025))).toBe(true);
+    expect(isDerivedCitation(index, chip("revenue", 2025))).toBe(false);
+    expect(isDerivedCitation(index, chip("total_liabilities", 2025, KO_2018))).toBe(false); // accession differs
+    expect(isDerivedCitation(indexCitations(null), chip("gross_profit", 2025, KO_2025, "fundamentals_v1.x"))).toBe(true);
   });
 
   it("an operand missing from this year's facts says so instead of disappearing", () => {
     const card = citationCard(indexCitations({ ...MAP, facts: MAP.facts.filter((f) => f.canonical_concept !== "stockholders_equity") }),
       chip("total_liabilities", 2025));
-    expect(card.inputs[1]).toEqual({ concept: "stockholders_equity", sourceTag: null, value: null,
-      derived: false, negated: true, missing: true });
+    expect(card.inputs[1]).toEqual({ concept: "stockholders_equity", label: "Shareholders' equity", sourceTag: null,
+      value: null, derived: false, negated: true, missing: true });
   });
 });

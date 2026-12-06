@@ -6,6 +6,24 @@
 // Everything the card says is decided here from stored provenance, by rule. Nothing is
 // phrased per figure, and no figure is ever originated.
 
+import conceptLabels from "../../lib/conceptLabels.json";
+
+// conceptLabels.json holds exactly the scored inputs (test_concept_labels.py). A rule's
+// operands reach further, so their other names live here; CitationChip.test.ts requires
+// a name for every operand of every rule the citation map can return.
+export const OPERAND_LABEL: Record<string, string> = {
+  stockholders_equity: "Shareholders' equity",
+  near_term_debt: "Debt due within a year",
+  general_and_administrative: "General & administrative",
+  selling_and_marketing: "Selling & marketing",
+  profit_before_tax: "Pre-tax profit",
+  interest_expense: "Interest expense",
+  cash: "Cash",
+  cash_equivalents: "Cash equivalents",
+};
+
+export const CONCEPT_LABEL: Record<string, string> = { ...OPERAND_LABEL, ...conceptLabels };
+
 export function edgarFilingUrl(cik: string, accessionNumber: string): string {
   const cikNoLeadingZeros = String(Number(cik));
   const accessionNoDashes = accessionNumber.replace(/-/g, "");
@@ -77,6 +95,8 @@ export type CitationMap = {
 };
 
 export type CitationIndex = {
+  /** false when the page has no map (its fetch failed): no chip can be looked up. */
+  loaded: boolean;
   facts: Map<string, CitationFact>;
   filings: Record<string, CitationFiling>;
   rules: Record<string, CitationRule>;
@@ -84,11 +104,12 @@ export type CitationIndex = {
 
 const key = (concept: string, fiscalYear: number) => `${concept}|${fiscalYear}`;
 
-export const EMPTY_CITATION_INDEX: CitationIndex = { facts: new Map(), filings: {}, rules: {} };
+export const EMPTY_CITATION_INDEX: CitationIndex = { loaded: false, facts: new Map(), filings: {}, rules: {} };
 
 export function indexCitations(map: CitationMap | null | undefined): CitationIndex {
   if (!map) return EMPTY_CITATION_INDEX;
   return {
+    loaded: true,
     facts: new Map(map.facts.map((f) => [key(f.canonical_concept, f.fiscal_year), f])),
     filings: map.filings ?? {},
     rules: map.rules ?? {},
@@ -108,6 +129,8 @@ export type ChipCitation = {
 
 export type CardInput = {
   concept: string;
+  /** The concept's readable name (lib/conceptLabels.json), or the key when none exists. */
+  label: string;
   /** null when the operand is not among this year's current facts. */
   sourceTag: string | null;
   value: string | null;
@@ -117,7 +140,7 @@ export type CardInput = {
   missing: boolean;
 };
 
-export type CardNote = "inline" | "forty_f" | "comparative" | "restated" | "not_in_map";
+export type CardNote = "inline" | "forty_f" | "comparative" | "restated" | "not_in_map" | "unavailable";
 
 export type CitationCardModel = {
   heading: string;
@@ -137,9 +160,19 @@ export type CitationCardModel = {
 
 /** A stored figure printed whole, with its unit: "47,941,000,000 USD". Never compacted:
  *  the card exists to show the figure as filed. */
+const FILED_DIGITS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 });
+
 export function formatFiledValue(value: number, unit: string | null): string {
-  const digits = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 }).format(value);
+  const digits = FILED_DIGITS.format(value);
   return unit ? `${digits} ${unit}` : digits;
+}
+
+/** Whether a chip's figure is computed rather than filed: its own derivation, or the
+ *  derivation of the map entry it matches. Cheap, so every closed chip can call it. */
+export function isDerivedCitation(index: CitationIndex, chip: ChipCitation): boolean {
+  if (chip.derivation) return true;
+  const candidate = index.facts.get(key(chip.canonicalConcept, chip.fiscalYear));
+  return Boolean(candidate && candidate.accession_number === chip.accessionNumber && candidate.derivation);
 }
 
 export function citationCard(index: CitationIndex, chip: ChipCitation): CitationCardModel {
@@ -156,6 +189,11 @@ export function citationCard(index: CitationIndex, chip: ChipCitation): Citation
     notes.push({
       kind: "restated",
       text: "This filing's figure was re-read after a restatement or mapping change, so the value isn't repeated here. Check the filing.",
+    });
+  } else if (!index.loaded) {
+    notes.push({
+      kind: "unavailable",
+      text: "This citation's details couldn't be loaded just now, so only its filing is shown.",
     });
   } else if (!fact && !derivation) {
     notes.push({
@@ -190,6 +228,7 @@ export function citationCard(index: CitationIndex, chip: ChipCitation): Citation
     const shown = operand && !operand.restated ? operand : null;
     return {
       concept,
+      label: CONCEPT_LABEL[concept] ?? concept,
       sourceTag: shown?.source_tag ?? null,
       value: shown ? formatFiledValue(shown.value, shown.unit) : null,
       derived: Boolean(operand?.derivation),
