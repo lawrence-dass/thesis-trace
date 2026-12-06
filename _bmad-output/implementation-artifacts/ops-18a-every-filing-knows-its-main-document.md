@@ -121,13 +121,6 @@ only (`raw_store/repository.py:50-74`).
 - Finding which 40-F exhibit holds the statements: the card states the limit (18b).
 - Quarterly filings: ThesisTrace stores annual filings only.
 
-## Review focus
-
-- The writer's guards (never create, never another issuer, never None-over-value) are what keep a
-  bad submissions payload from corrupting `filings`.
-- Pagination: a filer whose old 10-Ks live only in a `filings.files` page (AAPL/MSFT likely).
-- Not verifiable here: SEC changing `primaryDocument` semantics. Coverage is recorded as of the fetch date.
-
 ## Completion notes (2026-12-05)
 
 - **Coverage (AC 7):** 211 of 211 stored annual filings for the 14 filers have a main
@@ -147,3 +140,53 @@ only (`raw_store/repository.py:50-74`).
   present-but-null case. Behaviour grep (`Archives/edgar`, `primaryDocument`,
   `primary_document`): the only other URL builder is `CitationChip.tsx`, which 18b changes.
 - Golden fixtures: not applicable (no concept, mapping or formula change).
+
+## Codex review (2026-12-06)
+
+Reviewed `7194607` against `034829b` under `docs/CODE_REVIEW.md`, using independent blind,
+edge-case, verification-gap and acceptance reviewers. The original backfill's read-only claim was
+wrong: its dry run flushed UPDATEs and then rolled back. No API or UI code was changed in review.
+
+| ID | Severity | Original location | Reproduction | Fixed |
+|---|---|---|---|---|
+| F1 | Blocking | `scripts/filing_documents.py:116` | The default run emitted `SELECT, SELECT, UPDATE` on the test database despite being advertised read-only. | `a1cc8e3`: writer preview counts without assigning/flushing attributes; real SQL-write witness regression. |
+| F2 | Blocking | `scripts/filing_documents.py:120` | Default preflight printed no coverage or missing accession names; original record omitted form breakdown (AC 6/7). | `f97bc2c`: projected coverage in both modes, per ticker/form, named missing accessions; read-only per-form evidence recorded in findings. |
+| F3 | Should-fix | `scripts/filing_documents.py:126` | Empty store returned exit 0, `0 would change`; malformed input raised instead of reporting FAIL. | `74e2489`, `ca0c5eb`: no-empty-read guard and safe named failures, with regressions. |
+| F4 | Blocking | `scripts/filing_documents.py:39` | Loading a blank snapshot document overwrote `known.htm` with an empty string. | `fae85fd`: shared normalization at both input boundaries; blank remains unknown and never erases the stored value. |
+| F5 | Should-fix | `backend/tests/test_filing_documents.py:195` | Moving document application before filing creation still passed the old same-run test (exit 0); it failed the new first-ingestion test (exit 2). | `6bcad07`: literal SHOP filing expectations on the first ingestion, plus the ordering mutation. |
+| F6 | Should-fix | `scripts/verify_filing_document_guards.py:61` | Original audit reported `KILLED fetch_failure_raises` and exit 0 even though the test crashed with RuntimeError before asserting. | `7872778`: structured JUnit assertion verdicts, rejection of execution/setup errors, six literal classifier tests; WARN test explicitly asserts a raised fetch failure is wrong. |
+
+Initial negative probes (`make test-one T=tests/test_filing_document_review.py`, review file later
+split by finding) produced **4 failed**, exit 2, for SQL writes, missing preflight coverage, empty
+success and blank overwrite. The invalid-input witness also failed by assertion before its fix.
+Every mutation is restored in `finally`; the final audit covers 18 cases, including all 12 original
+cases and the new boundaries. No exception-only failure is counted as a kill.
+
+Additional verification:
+
+- `e770dc6` replays the full migration graph through this feature in an empty test schema, checks
+  its declared parent, one graph head, the two nullable column types, preservation of existing
+  columns and downgrade. It does not pin the repository's latest migration head.
+- A review-only SELECT witness forced `default_transaction_read_only=on`, verified
+  `SHOW transaction_read_only`, compared every stored annual row with the committed snapshot and
+  ran the preview successfully. **211/211, 14 issuers, 105 true / 106 false / 0 unknown, 0 missing,
+  0 to change.** Per-form counts are in `ops_18a_filing_documents.form_distribution_2026_12_06`.
+- Stored ownership checked for all four AC 8 accessions, including agent-prefixed KO/BCE/CP:
+  the company CIKs are 0000021344, 0000718940 and 0000016875 respectively. No SEC request was made
+  in review; browser page contents remain the author's recorded check, not independently re-opened.
+- The nightly workflow migrates before running the new pipeline. AC 9 remains deliberately
+  post-merge: deploy/migrate the backend, inspect the production dry run, obtain the separate yes,
+  apply, then inspect a zero-change dry run. Review neither deploys nor performs that write.
+- No new concept/formula or frontend surface. No score changes, provider fetches or dev/production
+  writes. Ops 18b's URL/card/exhibit design and source semantics remain outside this story.
+
+After the last edit, run `make test`, `make lint`, `make py F=scripts/verify_filing_document_guards.py`
+and the offline snapshot preview. Exact final counts are in the review response. The story stays
+`review`; AC 9 is not claimed complete before merge.
+
+## Review focus
+
+- Preview must issue no SQL writes, and must report projected per-form coverage and each missing accession.
+- First-seen filings must get metadata on their first run; audit kills must be named assertions.
+- Source authenticity/SEC browser contents were not re-fetched in review; author evidence is retained.
+- AC 9 remains the separately approved production rollout after merge; Ops 18b serves the metadata.

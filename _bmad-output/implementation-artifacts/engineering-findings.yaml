@@ -7341,3 +7341,32 @@ ops_18a_filing_documents:
     (the existing _fetch_json throttle, backoff and User-Agent). The snapshot keeps
     only accessions ThesisTrace stores. Dev written with APPLY=1; a second run
     changed 0.
+  form_distribution_2026_12_06:
+    # [annual filings, inline true, inline false, unknown]; unlisted forms have zero rows.
+    AAPL: {10-K: [18, 8, 10, 0], 10-K/A: [1, 0, 1, 0]}
+    BCE: {40-F: [9, 6, 3, 0]}
+    CCJ: {40-F: [9, 5, 4, 0]}
+    CP: {10-K: [11, 9, 2, 0], 10-K/A: [7, 7, 0, 0], 40-F: [4, 0, 4, 0], 40-F/A: [1, 0, 1, 0]}
+    CPB: {10-K: [16, 6, 10, 0]}
+    KO: {10-K: [17, 7, 10, 0]}
+    MSFT: {10-K: [17, 7, 10, 0]}
+    NKE: {10-K: [17, 7, 10, 0]}
+    NVDA: {10-K: [17, 7, 10, 0]}
+    OTEX: {10-K: [18, 8, 10, 0], 10-K/A: [3, 0, 3, 0]}
+    QSR: {10-K: [12, 7, 5, 0]}
+    SHOP: {10-K: [2, 2, 0, 0], 10-K/A: [2, 2, 0, 0], 40-F: [8, 5, 3, 0]}
+    SU: {40-F: [9, 5, 4, 0]}
+    ZTS: {10-K: [13, 7, 6, 0]}
+  codex_review_2026_12_06: >
+    Fixed a dry run that executed UPDATE then rolled back: preview now issues no
+    writes and works in a server-enforced read-only transaction. Added projected
+    coverage before apply, named missing accessions, and the per-form distribution
+    above. Empty stores and input failures now emit named FAIL verdicts. Snapshot
+    loading shares submissions normalization, so blank values cannot erase a known
+    document. Added first-ingestion regression and an assertion-only JUnit mutation
+    classifier: unexpected runtime/setup exceptions are not credited as kills.
+    Migration tested from an empty schema and through upgrade/downgrade. Independent
+    read-only dev witness: 211 rows for 14 issuers equal the committed snapshot,
+    105 true / 106 false / zero unknown or missing, zero changes. No EDGAR/provider
+    requests, dev/production writes, merge or deployment in this review. The author's
+    SEC browser verification is retained; not repeated under CODE_REVIEW.md's limit.
