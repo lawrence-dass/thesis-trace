@@ -95,7 +95,7 @@ only (`raw_store/repository.py:50-74`).
   - [x] (7) Triage: anything that is not a missing document or a wrong URL is deferred to 18b or the backlog.
 - [x] Pre-review checks after the last edit: full suite, lint, behaviour grep (`Archives/edgar`,
       `primaryDocument`), mutations, results in the PR body.
-- [ ] PR (`Part of #207`), then the one-line Codex prompt.
+- [x] PR #208 (`Part of #207`), then the one-line Codex prompt.
 - [ ] After merge, AC 9 in production.
 
 ## Dev Notes
