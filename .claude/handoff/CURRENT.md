@@ -1,62 +1,49 @@
-# Handover — 2026-12-03 11:27 | Claude Code (Opus 5.5)
+# Handover — 2026-12-04 18:16 | Claude Code (Opus 5.5)
 
 ## Mode
 Task complete
 
 ## Focus
-- **Task**: Story 13.6b, golden entries for every filer (#186, M1). MERGED as PR #198 (8d6c366).
-- **Branch**: none open. Worktree `.worktrees/13-6b` still exists; remove it.
-- **State**: complete. Next story 13.6c (#197) not started.
-- **Progress**: M1 (due 2026-12-18): 13.6c, 13.7a, 13.8b remain. No open PRs.
+- **Task**: Story 13.7b — the acquisition-performance section (#188)
+- **Branch**: claude/story-13-7b-acquisition-performance-2026-12-04 — merged as #201 (104147e)
+- **State**: complete — merged, NOT deployed (Render auto-deploy is off)
+- **Progress**: M1 5/5 closed. M2 (due 2027-01-08) 1/3: 13.7b done; 13.8a #189, 13.8b #190 open
 
 ## Resume Point
-Start Story 13.6c (#197, `13-6c-qsr-s-impairment-reason-matches-what-it-files`, backlog in
-sprint-status). QSR files `us-gaap:GoodwillAndIntangibleAssetImpairment` (undimensioned, 0, every
-year 2013-2025), so `backend/formulas/specs/brand_impairment_v1.yaml` declaring QSR `none`
-("tags no impairment concept") is wrong. Write the story file first (`bmad-create-story`). The fix
-needs a new spec version (frozen once stamped), so expect decisions to ask Lawrence. Also add
-13.6c's golden entry for QSR's impairment, which 13.6b deliberately left out (D-w).
+Start Story 13.8a "Every filer rendered, chosen by code path" (#189): run `bmad-create-story`
+for 13-8a and write its story file under _bmad-output/implementation-artifacts/ before any code.
+Choose subjects by code path, as 13.7b's render did (`story_13_7b_render` in engineering-findings.yaml).
 
 ## Uncommitted Files
-Main checkout (1 commit behind origin/main): CURRENT.md and archive/2026-12-03-10-08.md (both now
-merged via #198, so the local copies are stale), this handover and its archive copy, and
-`.claude/settings.local.json.bak-2026-10-08` (not ours, leave it).
+Main checkout: .claude/handoff/CURRENT.md + archive/2026-12-04-18-16.md, and the older
+archive/2026-12-04-07-00.md. Never commit .claude/settings.local.json.bak-2026-10-08.
 
 ## What Happened This Session
-- 13.6b: harness gained a `context` map, `insufficient_data` figures and a filer-level `absent`
-  block; CPB/QSR/ZTS pinned, OTEX/SHOP/CP absences pinned; 53 mutations, later 56.
-- Codex round 1 found 3 blocking harness gaps (F1-F3), fixed in its own commits; checked one by
-  one and declared safe. F4/F5 (trim script) deferred:
-  `engineering-findings.yaml#instance_fixture_trim_loses_qname_bindings_and_nil_facts`.
-- Found: QSR's citation `member_as_filed` is the class member (TradeNamesMember); the brand is
-  only in `dimensions`. 13.7a must read it there (recorded in the golden_harness finding).
-- CI frontend failed once on a Google Fonts download in `next build`; unrelated to the code.
-  Lawrence merged anyway; not to be chased.
-- Wrote a reusable playbook outside this repo: ~/Documents/projects/dev-playbook/PLAYBOOK.md.
+- Built 13.7b to mockup C: new "Acquired Brands" nav section; backend api/acquired_brands.py,
+  declared absence backend/brands/specs/brand_coverage_v1.yaml; frontend AcquiredBrands.tsx + acquiredBrandsCard.ts.
+- Codex round 1: 8 findings, all fixed by Codex; each commit checked. F1's fix printed raw reason
+  codes into the headline — fixed in fcd9748 (codes map to plain words).
+- Overview query budget 10 -> 12 (fixed cost; per-year slope still 0).
 
 ## Decisions Made
-- Ralph/AFK loop: adopt for the NEXT project per the playbook (Docker Desktop sandbox, staged
-  Codex: manual first, then `codex exec`). Not on ThesisTrace now unless Lawrence asks.
-- Self-hosting the font (`next/font/local`) is backlog, not v1.0 (frozen list).
+- Layout mockup C; absence reasons declared per company, never inferred; nav section `acquired-brands`.
+- Deferred to backlog (NOT the frozen list): (1) phone-width page scrolls sideways because of
+  Financial Health's citation chips; (2) 13.7a's builder runs one SELECT per brand value (CPB ~95, 118 ms).
 
 ## Context Needed
-- Approved, still to do: read-only production count (see archive/2026-12-03-10-08.md, Context
-  Needed) — confirm a nightly run succeeded on a commit including #195 first.
-- Friday 2026-12-04: ten-minute schedule check. Reviews using the guide so far: 13.6a, 13.6b
-  (ask after three whether it helps).
-- sprint-status still says 13.6b `review` on main; set it to `done # merged #198, 2026-12-03`
-  in the next PR.
+- sprint-status still says 13.7b `review` — set `done  # merged #201, 2026-12-04, #188` in the next PR.
+- scripts/verify_acquired_brands_guards.py is a reusable mutation audit (`make py F=`).
+- Worktree .worktrees/13-7b can be removed (`git worktree remove`); its scratch_13_7b/ is throwaway.
 
 ## Next Action
-1. In the main checkout, discard the stale handover copies, then `git pull origin main`
-   (carry THIS handover across). `git worktree remove .worktrees/13-6b`.
-2. New worktree for 13.6c, copy this handover in, then `bmad-create-story` for 13.6c.
+/session-start, then `git worktree add .worktrees/13-8a -b claude/story-13-8a-<slug>-<date> origin/main`,
+copy this handover into it, then run bmad-create-story for 13.8a.
 
 ## References
-- `_bmad-output/implementation-artifacts/sprint-status.yaml` (Epic 13 block)
-- `backend/formulas/specs/brand_impairment_v1.yaml`
-- `docs/CODE_REVIEW.md`
-- project-context.md: .claude/context/project-context.md
+- _bmad-output/implementation-artifacts/sprint-status.yaml
+- _bmad-output/implementation-artifacts/13-7b-the-acquisition-performance-section.md
+- _bmad-output/implementation-artifacts/engineering-findings.yaml (story_13_7b_render)
+- .claude/context/project-context.md
 
 ---
-*Generated by /session-end — 2026-12-03 11:27*
+*Generated by /session-end — 2026-12-04 18:16*
