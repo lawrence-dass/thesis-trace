@@ -73,7 +73,10 @@ async def _seed(s) -> None:
     rev16_old = _raw(ACC_2018, "SalesRevenueNet", "41800000000")
     rev16_new = _raw(ACC_2018, "Revenues", "41863000000")
     other = _raw(ACC_OTHER, "Revenues", "1", taxonomy="ifrs-full")
-    s.add_all([revenue, cogs_old, cogs_new, rev16_old, rev16_new, other])
+    # Same tag, different value (an amendment's figure): restated by VALUE alone.
+    ni_old = _raw(ACC_2025, "NetIncomeLoss", "13000000000")
+    ni_new = _raw(ACC_2025, "NetIncomeLoss", "13108000000")
+    s.add_all([revenue, cogs_old, cogs_new, rev16_old, rev16_new, other, ni_old, ni_new])
     await s.flush()
     s.add_all([
         # Filed, unchanged across versions: not restated.
@@ -89,6 +92,8 @@ async def _seed(s) -> None:
         # facts, but it makes the key restated.
         _fact(ACC_2018, "revenue", 2016, "41800000000", raw=rev16_old, superseded=True),
         _fact(ACC_2018, "revenue", 2016, "41863000000", raw=rev16_new),
+        _fact(ACC_2025, "net_income", 2025, "13000000000", raw=ni_old, version=OLD),
+        _fact(ACC_2025, "net_income", 2025, "13108000000", raw=ni_new),
         # Only an OLD version: not a current fact, so not in the map.
         _fact(ACC_2018, "net_income", 2016, "6527000000", version=OLD),
         # Another issuer: never in KO's map, and never affects KO's restated set.
@@ -131,6 +136,9 @@ async def test_citation_map_entries_are_literal(client) -> None:
         {"canonical_concept": "cogs", "fiscal_year": 2025, "accession_number": ACC_2025,
          "value": 18324000000.0, "unit": "USD", "derivation": None,
          "source_tag": "us-gaap:CostOfGoodsAndServicesSold", "restated": True},
+        {"canonical_concept": "net_income", "fiscal_year": 2025, "accession_number": ACC_2025,
+         "value": 13108000000.0, "unit": "USD", "derivation": None,
+         "source_tag": "us-gaap:NetIncomeLoss", "restated": True},
         {"canonical_concept": "revenue", "fiscal_year": 2016, "accession_number": ACC_2018,
          "value": 41863000000.0, "unit": "USD", "derivation": None,
          "source_tag": "us-gaap:Revenues", "restated": True},

@@ -1,6 +1,6 @@
 # Ops 18b: Citations open a card, then the filing's main document
 
-Status: ready-for-dev
+Status: review
 Date: 2026-12-06
 Issue: closes #207 (M2: Page ready, due 2027-01-08). Ops 18a (#208, merged and in production
 2026-12-06) stored each filing's main document and Inline XBRL flag.
@@ -117,31 +117,32 @@ Made while writing this story (2026-12-06). Each follows from "never show a wron
 
 ## Tasks
 
-- [ ] AC 1-2: `api/citations.py` (query + restated set) and a route in `routes.py`; schemas in
+- [x] AC 1-2: `api/citations.py` (query + restated set) and a route in `routes.py`; schemas in
       `schemas.py`; backend tests.
-- [ ] AC 3: `edgarDocumentUrl` + literal tests in `CitationChip.test.ts`.
-- [ ] AC 4-5: `CitationProvider` (context) + `CitationCard`; `CitationChip` becomes a client
-      button that opens the card; derived rows; notes; a11y; component tests.
-- [ ] AC 6: `page.tsx` fetch + provider; failure path; payload measured.
-- [ ] Live-data DoD:
-  - [ ] (1) `engineering-findings.yaml`: `ops_18a_filing_documents` already answers
-        coverage (211/211 dev, 194 prod + CPB `0000016732-26-000026` pending the nightly
-        run). Re-check that CPB row in production: `make prod-filing-documents` should now
-        show 0 missing. If not, record it, but it doesn't block (D-18b-3 covers it).
-  - [ ] (2) No live data.sec.gov fetch is needed: no concept, tag or coverage changes. Say so
-        in the PR.
-  - [ ] (3) Not applicable: no mapping change.
-  - [ ] (4) Golden fixtures: not applicable (no figure changes). Say so in the PR.
-  - [ ] (5) AC 8's seven subjects + keyboard check, in Chrome.
-  - [ ] (6) Record `ops_18b_citation_card` in `engineering-findings.yaml` (+ `CURATED_SECTIONS`),
-        with the restated-key count on dev and the payload measurement.
-  - [ ] (7) Triage: anything that is not a wrong card, a wrong link or a broken page goes to
-        the backlog.
+- [x] AC 3: `edgarDocumentUrl` + literal tests in `CitationChip.test.ts`.
+- [x] AC 4-5: `CitationProvider` (context); `CitationChip` becomes a client button that renders
+      its card (the card lives in the chip file; its content is decided in `citations.ts`);
+      derived rows; notes; a11y; component tests.
+- [x] AC 6: `page.tsx` fetch + provider; failure path; payload measured (+129,655 bytes on KO).
+- [x] Live-data DoD:
+  - [x] (1) CPB `0000016732-26-000026` re-checked 2026-12-06 23:55Z: production shows 0
+        missing, filled by the 18:48Z nightly run (`production_recheck_2026_12_06`).
+  - [x] (2) No live data.sec.gov fetch was needed or made.
+  - [x] (3) Not applicable: no mapping change.
+  - [x] (4) Golden fixtures: not applicable (no figure changes).
+  - [x] (5) Rendered in Chrome: six of seven subjects plus the keyboard check. A
+        fundamentals_v1 chip does not exist on any page (`not_reachable`); unit-tested only.
+  - [x] (6) `ops_18b_citation_card` recorded (+ `CURATED_SECTIONS`).
+  - [x] (7) Triage: three defects found in the browser were fixed on the branch (a failed map
+        read as "earlier run"; raw operand keys; a restated derived key listed today's inputs).
+        Nothing deferred beyond the out-of-scope list.
 - [x] Carry 18a's records in the first commit: tick 18a's AC 9 (production 2026-12-06: deploy
       `dep-dcanl7s0916s73crdqe0`, 194 updated, re-check 0 to change, CPB FY2026 pending the
       nightly run) and add the production evidence to `ops_18a_filing_documents`.
-- [ ] Pre-review checks after the last edit: backend + frontend suites, lint, `tsc`, behaviour
-      grep (`Archives/edgar`, `sec.gov`, `title={`), mutations, results in the PR body.
+- [x] Pre-review checks after the last edit: backend 1,118 passed; frontend 327 passed; ruff,
+      eslint and `tsc` clean; behaviour grep (`Archives/edgar`, `sec.gov`: only `citations.ts`;
+      "Derived, not filed": only the out-of-scope waterfall bar); mutations 19/19
+      (`scripts/verify_citation_card_guards.py`). Results in the PR body.
 - [ ] PR (`Closes #207`), then the one-line Codex prompt.
 
 ## Dev Notes

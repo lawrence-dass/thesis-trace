@@ -7382,3 +7382,54 @@ ops_18a_filing_documents:
     re-checks it. NOTE: prod-check compares against the checkout it runs from; run from
     a checkout that has not pulled the merge, it reported a false "BEHIND: run make
     prod-migrate".
+  production_recheck_2026_12_06: >
+    Ops 18b re-check, 23:55Z: make prod-filing-documents shows 195 annual filings, 0
+    without a main document, 0 would change. The Nightly pipeline run at 18:48Z (after
+    the 15:10Z deploy) filled CPB 0000016732-26-000026, the first production run of
+    18a's pipeline hook.
+
+ops_18b_citation_card:
+  status: done
+  found: 2026-12-06
+  found_by: >
+    Ops 18b (closes #207): every citation chip opens a card from a per-page citation map
+    (/api/companies/{ticker}/citations). No live EDGAR fetch: the map reads stored facts
+    and 18a's stored documents only.
+  question: >
+    Can a card show a cited figure's value and filed tag without ever printing a value
+    that differs from the run the chip came from, and is the map small enough to send
+    with every company page?
+  finding: >
+    RESTATED KEYS: on dev, 69 of 5,662 (accession, concept, fiscal year) keys carry more
+    than one value or filed tag across mapping versions and amendments: OTEX 22 (capex
+    FY2007/FY2009, the 2026-09-02 sign fix; SG&A FY2007-2012+, re-mapped), CPB 18,
+    MSFT 18, SHOP 11, none for KO, BCE and the other filers. Same counts from
+    scripts/citation_map_size.py and the GROUP BY it replaced. Those cards show the
+    filing, links and a reason, but no value, tag, derivation inputs or map-derived
+    DERIVED badge (D-18b-2, Lawrence option A). Rendered: OTEX SG&A FY2010. SIZE: with
+    each filing stated once (it was repeated per fact: 210 KB -> 125 KB for KO), the map
+    is KO 125 KB, MSFT 140 KB, OTEX 120 KB, CPB 115 KB, BCE 60 KB, SHOP 54 KB of JSON.
+    KO's dev page HTML grows by 129,655 bytes (4,006,217 with the map vs 3,876,562 with
+    its fetch forced to fail), under the story's 150 KB stop. KO renders ~930 chips,
+    so only the open chip builds its card.
+  rendered_2026_12_06: >
+    make api + make web, Chrome. KO revenue FY2025 (filed, Inline 10-K: viewer link
+    opened as "Inline Viewer: COCA COLA CO 10-K 2025-12-31"); KO total liabilities FY2025
+    (derived: total assets 104,816,000,000 - shareholders' equity 32,169,000,000 =
+    72,647,000,000); KO revenue FY2016 (cited to the FY2018 10-K 0000021344-19-000014,
+    plain document, which contains 41,863 in its comparative column); BCE revenue FY2025
+    (40-F, IFRS tag, "may be in an exhibit" note, viewer link with CIK 718940); OTEX
+    SG&A FY2010 (restated); KO with the map fetch forced to fail (page 200, every chip
+    opens a card with its folder link and says details couldn't be loaded). Keyboard:
+    Enter opened BCE's card, Escape closed it and focus returned to the chip. A card
+    inside a breakdown table overlays the rows below it, unclipped.
+  not_reachable: >
+    No chip on a company page carries a fundamentals_v1 rule: Fundamentals' computed
+    figures (gross profit, "other") are waterfall bars with their own folder links
+    (Fundamentals.tsx:230), not chips. That card path is unit-tested only;
+    #204/#205 redesign the block.
+  method_note: >
+    scripts/citation_map_size.py (read-only, dev). scripts/verify_citation_card_guards.py:
+    19 assertion-only mutations across the endpoint, the card logic and the chip, 19
+    killed. Its first run found a real gap: the only value-differs fixture also changed
+    its tag, so the value clause was untested; a same-tag amendment fixture was added.

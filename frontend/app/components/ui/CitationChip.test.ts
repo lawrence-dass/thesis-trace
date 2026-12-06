@@ -220,6 +220,28 @@ describe("citationCard", () => {
     expect(card.notes.map((n) => n.kind)).toEqual(["restated", "inline"]);
   });
 
+  it("a restated derived key lists no inputs: they would add up to today's figure", () => {
+    const restatedSga = indexCitations({
+      ...MAP,
+      facts: [
+        ...MAP.facts,
+        { canonical_concept: "sga", fiscal_year: 2025, accession_number: KO_2025, value: 281503000,
+          unit: "USD", derivation: "sga_general_plus_selling", source_tag: null, restated: true },
+        { canonical_concept: "general_and_administrative", fiscal_year: 2025, accession_number: KO_2025,
+          value: 83295000, unit: "USD", derivation: null, source_tag: "us-gaap:GeneralAndAdministrativeExpense",
+          restated: false },
+      ],
+      rules: { ...MAP.rules, sga_general_plus_selling: { operation: "add", operands: ["general_and_administrative", "selling_and_marketing"] } },
+    });
+    const plain = citationCard(restatedSga, chip("sga", 2025));
+    expect([plain.value, plain.derivationLabel, plain.inputs]).toEqual([null, null, []]);
+    expect(isDerivedCitation(restatedSga, chip("sga", 2025))).toBe(false); // the badge agrees with the card
+    const own = citationCard(restatedSga, chip("sga", 2025, KO_2025, "sga_general_plus_selling"));
+    expect([own.value, own.derivationLabel, own.inputs]).toEqual(
+      [null, "general & administrative + selling & marketing", []],
+    );
+  });
+
   it("a restated operand is listed without its value", () => {
     const card = citationCard(index, chip("gross_profit", 2025, KO_2025, "fundamentals_v1.gross_profit_from_revenue_minus_cogs"));
     expect(card.value).toBeNull(); // computed at read time, never in the map

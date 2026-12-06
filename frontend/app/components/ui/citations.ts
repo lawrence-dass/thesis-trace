@@ -172,7 +172,9 @@ export function formatFiledValue(value: number, unit: string | null): string {
 export function isDerivedCitation(index: CitationIndex, chip: ChipCitation): boolean {
   if (chip.derivation) return true;
   const candidate = index.facts.get(key(chip.canonicalConcept, chip.fiscalYear));
-  return Boolean(candidate && candidate.accession_number === chip.accessionNumber && candidate.derivation);
+  return Boolean(
+    candidate && candidate.accession_number === chip.accessionNumber && !candidate.restated && candidate.derivation,
+  );
 }
 
 export function citationCard(index: CitationIndex, chip: ChipCitation): CitationCardModel {
@@ -180,9 +182,11 @@ export function citationCard(index: CitationIndex, chip: ChipCitation): Citation
   // D-18b-1: an entry counts only when it cites the same filing as the chip.
   const fact = candidate && candidate.accession_number === chip.accessionNumber ? candidate : null;
   const filing = index.filings[chip.accessionNumber] ?? null;
-  const derivation = fact?.derivation ?? chip.derivation ?? null;
-  // D-18b-2: a restated key shows the filing, never a value or tag.
+  // D-18b-2: a restated key shows the filing, never a value or a tag. That covers the
+  // map's derivation and inputs too: today's inputs add up to today's figure, which may
+  // not be the one the chip's run used. Only the chip's own derivation is trusted then.
   const trusted = fact && !fact.restated ? fact : null;
+  const derivation = (trusted ? trusted.derivation : null) ?? chip.derivation ?? null;
 
   const notes: CitationCardModel["notes"] = [];
   if (fact?.restated) {
@@ -222,7 +226,7 @@ export function citationCard(index: CitationIndex, chip: ChipCitation): Citation
     });
   }
 
-  const rule = derivation ? index.rules[derivation] : undefined;
+  const rule = derivation && !fact?.restated ? index.rules[derivation] : undefined;
   const inputs: CardInput[] = (rule?.operands ?? []).map((concept, i) => {
     const operand = index.facts.get(key(concept, chip.fiscalYear)) ?? null;
     const shown = operand && !operand.restated ? operand : null;
