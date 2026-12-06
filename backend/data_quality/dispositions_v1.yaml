@@ -107,9 +107,10 @@ dispositions:
         Coca-Cola's 2017 and 2018 annual reports give 35,410 million; its 2019 report
         gives 36,212 million for the same year. Cause not established.
       evidence: >-
-        35,410M in 10-Ks 0000021344-18-000008 (SalesRevenueGoodsNet) and
-        0000021344-19-000014 (Revenues); 36,212M in 10-K 0000021344-20-000006
-        (Revenues, and RevenueforReportableSegments). The filing text was not read.
+        35,410M in 10-Ks 0000021344-18-000008 (2018-02-23, SalesRevenueGoodsNet) and
+        0000021344-19-000014 (2019-02-21, Revenues); 36,212M in 10-K
+        0000021344-20-000006 (2020-02-24, Revenues, and RevenueforReportableSegments).
+        The filing text was not read.
 
   SHOP:
     - concept: depreciation
@@ -121,7 +122,8 @@ dispositions:
         93 million for the same year. Cause not established.
       evidence: >-
         DepreciationDepletionAndAmortization 90.52M in 40-F 0001594805-23-000011
-        (2023-02-16); 93M in 40-F 0001594805-24-000007 and 10-K 0001594805-25-000012.
+        (2023-02-16); 93M in 40-F 0001594805-24-000007 (2024-02-13) and 10-K
+        0001594805-25-000012 (2025-02-11).
         2.48M apart, five times the half-million rounding tolerance: not a precision pair.
     - {concept: capex, fiscal_year: 2022, values: ["50000000", "50018000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
     - {concept: cash_and_equivalents, fiscal_year: 2022, values: ["1649000000", "1649328000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
