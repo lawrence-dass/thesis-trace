@@ -53,6 +53,15 @@ DERIVATION_GROSS_PROFIT = "fundamentals_v1.gross_profit_from_revenue_minus_cogs"
 DERIVATION_OTHER_FROM_GROSS_PROFIT = "fundamentals_v1.other_from_gross_profit_minus_earnings"
 DERIVATION_OTHER_FROM_REVENUE = "fundamentals_v1.other_from_revenue_minus_earnings"
 
+#: Each rule's operands, first minus second (Ops 18b). The citation card lists
+#: these as the figure's inputs. `test_fundamentals_rule_operands` holds the
+#: declaration to the arithmetic below, so the two cannot drift apart.
+FUNDAMENTALS_RULE_OPERANDS: dict[str, tuple[str, str]] = {
+    DERIVATION_GROSS_PROFIT: (REVENUE_CONCEPT, COST_CONCEPT),
+    DERIVATION_OTHER_FROM_GROSS_PROFIT: (GROSS_PROFIT_CONCEPT, EARNINGS_CONCEPT),
+    DERIVATION_OTHER_FROM_REVENUE: (REVENUE_CONCEPT, EARNINGS_CONCEPT),
+}
+
 NO_COST_DETAIL_REASON = (
     "Not disclosed — this filer reports functional expense categories rather "
     "than a cost-of-revenue or gross-profit line."

@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import repository
+from api.citations import get_citation_map
 from api.deps import get_session
 from explanation.methodology import get_methodology
 from explanation.template import build_explanations
@@ -64,6 +65,21 @@ async def company_changes(
             content={"state": "not_available", "ticker": ticker.upper(), "message": "Company not yet covered."},
         )
     return {"state": "ok", **changes.model_dump()}
+
+
+@router.get("/companies/{ticker}/citations")
+async def company_citations(ticker: str, session: AsyncSession = Depends(get_session)):
+    """The citation map a company page hands to its citation cards (Ops 18b, #207).
+
+    Read-only (AD-1). The page fetches it server-side, once, alongside /overview.
+    """
+    citations = await get_citation_map(session, ticker)
+    if citations is None:
+        return JSONResponse(
+            status_code=200,
+            content={"state": "not_available", "ticker": ticker.upper(), "message": "Company not yet covered."},
+        )
+    return {"state": "ok", **citations.model_dump()}
 
 
 @router.get("/methodology/{model}")

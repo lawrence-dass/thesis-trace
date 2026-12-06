@@ -55,7 +55,9 @@ Made while writing this story (2026-12-06). Each follows from "never show a wron
    - `rules`: for every derivation the page can show, the rule's operand concepts. That means
      the canonicalization rules from `derivations_v6.yaml` and the three `fundamentals_v1.*`
      rules, with operands taken from `fundamentals/engine.py`, never retyped by hand.
-   - 404 for an unknown ticker, as `/overview` does. Unknown values are None, never "".
+   - An unknown ticker gets the routes' standard 200 `{"state": "not_available"}` envelope,
+     as `/overview` does (corrected 2026-12-06: the draft said 404, which no route uses).
+     Unknown values are None, never "".
 2. **Restated guard.** `restated` is true exactly when some `canonical_facts` row with that
    (issuer, accession, concept, year), in any mapping version and whether superseded or not,
    has a different `value`, or a different selected raw-fact tag. Tested with a literal

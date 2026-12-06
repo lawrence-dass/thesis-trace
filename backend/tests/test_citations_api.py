@@ -1,0 +1,193 @@
+"""Ops 18b: the citation map behind the citation card (#207).
+
+Seeds rows directly so every expectation is a literal. Exercised through the real ASGI
+app with the session dependency overridden, as test_changes_api.py does.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import uuid
+from datetime import date
+from decimal import Decimal
+from types import SimpleNamespace
+
+import pytest_asyncio
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+
+from api.deps import get_session
+from app.main import app
+from app.models import Base, CanonicalFact, Filing, Issuer, RawFact
+from canonicalization.mappings.engine import MAPPING_VERSION
+from fundamentals.engine import FUNDAMENTALS_RULE_OPERANDS, fundamentals_for_facts
+from tests.conftest import TEST_DB_URL, requires_db
+
+CIK = "0000021344"
+OTHER_CIK = "0000718940"
+ACC_2025 = "0001628280-26-010047"
+ACC_2018 = "0000021344-19-000014"
+ACC_OTHER = "0001193125-26-095004"
+OLD = "concepts_v1"  # any version that is not MAPPING_VERSION
+
+
+def _raw(acc: str, concept: str, value: str, taxonomy: str = "us-gaap") -> RawFact:
+    return RawFact(
+        id=uuid.uuid4(), accession_number=acc, taxonomy=taxonomy, concept=concept, unit="USD",
+        value=Decimal(value), source="company_facts",
+        content_hash=hashlib.sha256(f"{acc}{concept}{value}".encode()).hexdigest(),
+    )
+
+
+def _fact(acc: str, concept: str, fy: int, value: str, *, version: str = MAPPING_VERSION,
+          raw: RawFact | None = None, derivation: str | None = None, superseded: bool = False,
+          cik: str = CIK) -> CanonicalFact:
+    return CanonicalFact(
+        issuer_cik=cik, accession_number=acc, canonical_concept=concept, fiscal_year=fy,
+        period_end=date(fy, 12, 31), value=Decimal(value), unit="USD", mapping_version=version,
+        derivation=derivation, selected_from_raw_fact_id=raw.id if raw else None, superseded=superseded,
+    )
+
+
+async def _seed(s) -> None:
+    s.add_all([
+        Issuer(cik=CIK, ticker="KO", name="Coca-Cola"),
+        Issuer(cik=OTHER_CIK, ticker="BCE", name="BCE"),
+    ])
+    await s.flush()
+    s.add_all([
+        Filing(accession_number=ACC_2025, issuer_cik=CIK, form_type="10-K", filing_date=date(2026, 2, 20),
+               fiscal_year=2025, fiscal_year_end=date(2025, 12, 31),
+               primary_document="ko-20251231.htm", is_inline_xbrl=True),
+        # 18a's "not yet known" state: no document, no flag.
+        Filing(accession_number=ACC_2018, issuer_cik=CIK, form_type="10-K", filing_date=date(2019, 2, 21),
+               fiscal_year=2018, fiscal_year_end=date(2018, 12, 31)),
+        Filing(accession_number=ACC_OTHER, issuer_cik=OTHER_CIK, form_type="40-F", filing_date=date(2026, 3, 6),
+               fiscal_year=2025, fiscal_year_end=date(2025, 12, 31),
+               primary_document="d86374d40f.htm", is_inline_xbrl=True),
+    ])
+    await s.flush()
+    revenue = _raw(ACC_2025, "Revenues", "47941000000")
+    cogs_old = _raw(ACC_2025, "CostOfRevenue", "18324000000")
+    cogs_new = _raw(ACC_2025, "CostOfGoodsAndServicesSold", "18324000000")
+    rev16_old = _raw(ACC_2018, "SalesRevenueNet", "41800000000")
+    rev16_new = _raw(ACC_2018, "Revenues", "41863000000")
+    other = _raw(ACC_OTHER, "Revenues", "1", taxonomy="ifrs-full")
+    s.add_all([revenue, cogs_old, cogs_new, rev16_old, rev16_new, other])
+    await s.flush()
+    s.add_all([
+        # Filed, unchanged across versions: not restated.
+        _fact(ACC_2025, "revenue", 2025, "47941000000", raw=revenue, version=OLD),
+        _fact(ACC_2025, "revenue", 2025, "47941000000", raw=revenue),
+        # Same value, different filed tag between versions: restated.
+        _fact(ACC_2025, "cogs", 2025, "18324000000", raw=cogs_old, version=OLD),
+        _fact(ACC_2025, "cogs", 2025, "18324000000", raw=cogs_new),
+        # Derived in both versions, same value: no tag at all, so NOT restated.
+        _fact(ACC_2025, "total_liabilities", 2025, "72647000000", derivation="assets_minus_equity", version=OLD),
+        _fact(ACC_2025, "total_liabilities", 2025, "72647000000", derivation="assets_minus_equity"),
+        # A superseded current-version row with a different value: excluded from the
+        # facts, but it makes the key restated.
+        _fact(ACC_2018, "revenue", 2016, "41800000000", raw=rev16_old, superseded=True),
+        _fact(ACC_2018, "revenue", 2016, "41863000000", raw=rev16_new),
+        # Only an OLD version: not a current fact, so not in the map.
+        _fact(ACC_2018, "net_income", 2016, "6527000000", version=OLD),
+        # Another issuer: never in KO's map, and never affects KO's restated set.
+        _fact(ACC_OTHER, "revenue", 2025, "1", raw=other, cik=OTHER_CIK),
+    ])
+    await s.commit()
+
+
+@pytest_asyncio.fixture
+async def client():
+    engine = create_async_engine(TEST_DB_URL)
+    sm = async_sessionmaker(engine, expire_on_commit=False)
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+        await conn.run_sync(Base.metadata.create_all)
+    async with sm() as s:
+        await _seed(s)
+
+    async def _override():
+        async with sm() as s:
+            yield s
+
+    app.dependency_overrides[get_session] = _override
+    yield AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
+    app.dependency_overrides.clear()
+    async with engine.begin() as conn:
+        await conn.run_sync(Base.metadata.drop_all)
+    await engine.dispose()
+
+
+@requires_db
+async def test_citation_map_entries_are_literal(client) -> None:
+    async with client as c:
+        r = await c.get("/api/companies/ko/citations")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["state"] == "ok"
+    assert (body["ticker"], body["cik"], body["mapping_version"]) == ("KO", CIK, MAPPING_VERSION)
+    assert body["facts"] == [
+        {"canonical_concept": "cogs", "fiscal_year": 2025, "accession_number": ACC_2025,
+         "value": 18324000000.0, "unit": "USD", "derivation": None,
+         "source_tag": "us-gaap:CostOfGoodsAndServicesSold", "restated": True},
+        {"canonical_concept": "revenue", "fiscal_year": 2016, "accession_number": ACC_2018,
+         "value": 41863000000.0, "unit": "USD", "derivation": None,
+         "source_tag": "us-gaap:Revenues", "restated": True},
+        {"canonical_concept": "revenue", "fiscal_year": 2025, "accession_number": ACC_2025,
+         "value": 47941000000.0, "unit": "USD", "derivation": None,
+         "source_tag": "us-gaap:Revenues", "restated": False},
+        {"canonical_concept": "total_liabilities", "fiscal_year": 2025, "accession_number": ACC_2025,
+         "value": 72647000000.0, "unit": "USD", "derivation": "assets_minus_equity",
+         "source_tag": None, "restated": False},
+    ]
+    # Each cited filing once; the other issuer's filing never appears.
+    assert body["filings"] == {
+        ACC_2025: {"form_type": "10-K", "filing_date": "2026-02-20", "fiscal_year": 2025,
+                   "fiscal_year_end": "2025-12-31", "primary_document": "ko-20251231.htm",
+                   "is_inline_xbrl": True},
+        ACC_2018: {"form_type": "10-K", "filing_date": "2019-02-21", "fiscal_year": 2018,
+                   "fiscal_year_end": "2018-12-31", "primary_document": None, "is_inline_xbrl": None},
+    }
+
+
+@requires_db
+async def test_rules_carry_each_declared_operand_list(client) -> None:
+    async with client as c:
+        rules = (await c.get("/api/companies/KO/citations")).json()["rules"]
+    assert rules["assets_minus_equity"] == ["total_assets", "stockholders_equity"]
+    assert rules["fundamentals_v1.gross_profit_from_revenue_minus_cogs"] == ["revenue", "cogs"]
+    assert rules["fundamentals_v1.other_from_gross_profit_minus_earnings"] == ["gross_profit", "net_income"]
+    assert rules["fundamentals_v1.other_from_revenue_minus_earnings"] == ["revenue", "net_income"]
+
+
+@requires_db
+async def test_unknown_ticker_is_not_available(client) -> None:
+    async with client as c:
+        r = await c.get("/api/companies/NOPE/citations")
+    assert r.status_code == 200
+    assert r.json() == {"state": "not_available", "ticker": "NOPE", "message": "Company not yet covered."}
+
+
+def _facts(**values):
+    return [SimpleNamespace(canonical_concept=k, fiscal_year=2025, value=Decimal(v)) for k, v in values.items()]
+
+
+def test_fundamentals_rule_operands_match_the_arithmetic() -> None:
+    """The declared operands are the ones the engine subtracts (Ops 18b)."""
+    with_cost = fundamentals_for_facts(_facts(revenue="100", cogs="30", net_income="20"))
+    without_cost = fundamentals_for_facts(_facts(revenue="100", net_income="20"))
+    seen = {}
+    for result, values in ((with_cost, {"revenue": 100, "cogs": 30, "gross_profit": 70, "net_income": 20}),
+                           (without_cost, {"revenue": 100, "net_income": 20})):
+        for bar in result.waterfall:
+            rule = bar.figure.derivation
+            if rule:
+                first, second = FUNDAMENTALS_RULE_OPERANDS[rule]
+                assert bar.figure.value == values[first] - values[second], rule
+                seen[rule] = bar.figure.value
+    assert seen == {
+        "fundamentals_v1.gross_profit_from_revenue_minus_cogs": 70,
+        "fundamentals_v1.other_from_gross_profit_minus_earnings": 50,
+        "fundamentals_v1.other_from_revenue_minus_earnings": 80,
+    }
