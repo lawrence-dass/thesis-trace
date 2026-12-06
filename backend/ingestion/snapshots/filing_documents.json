@@ -1,0 +1,878 @@
+{
+ "source": "data.sec.gov/submissions (primaryDocument, isInlineXBRL)",
+ "fetched": "2026-12-05",
+ "issuers": {
+  "0000016732": {
+   "0000016732-12-000024": {
+    "primary_document": "cpb-07292012x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000016732-13-000023": {
+    "primary_document": "cpb-7282013x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000016732-14-000023": {
+    "primary_document": "cpb-832014x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000016732-15-000034": {
+    "primary_document": "cpb-822015x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000016732-16-000146": {
+    "primary_document": "cpb-7312016x10xk.htm",
+    "is_inline_xbrl": false
+   },
+   "0000016732-17-000058": {
+    "primary_document": "cpb-7302017x10xk.htm",
+    "is_inline_xbrl": false
+   },
+   "0000016732-18-000062": {
+    "primary_document": "cpb-7292018x10xk.htm",
+    "is_inline_xbrl": false
+   },
+   "0000016732-19-000070": {
+    "primary_document": "cpb-7282019x10xk.htm",
+    "is_inline_xbrl": false
+   },
+   "0000016732-20-000111": {
+    "primary_document": "cpb-20200802.htm",
+    "is_inline_xbrl": true
+   },
+   "0000016732-21-000103": {
+    "primary_document": "cpb-20210801.htm",
+    "is_inline_xbrl": true
+   },
+   "0000016732-22-000093": {
+    "primary_document": "cpb-20220731.htm",
+    "is_inline_xbrl": true
+   },
+   "0000016732-23-000109": {
+    "primary_document": "cpb-20230730.htm",
+    "is_inline_xbrl": true
+   },
+   "0000016732-24-000130": {
+    "primary_document": "cpb-20240728.htm",
+    "is_inline_xbrl": true
+   },
+   "0000016732-25-000112": {
+    "primary_document": "cpb-20250803.htm",
+    "is_inline_xbrl": true
+   },
+   "0000950123-10-090083": {
+    "primary_document": "w79425e10vk.htm",
+    "is_inline_xbrl": false
+   },
+   "0000950123-11-087197": {
+    "primary_document": "w83891e10vk.htm",
+    "is_inline_xbrl": false
+   }
+  },
+  "0000016875": {
+   "0000016875-17-000015": {
+    "primary_document": "cpr2016-annualreportx10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000016875-18-000029": {
+    "primary_document": "cpr2017-annualreportx1.htm",
+    "is_inline_xbrl": true
+   },
+   "0000016875-19-000017": {
+    "primary_document": "cpr2018-annualreportx1.htm",
+    "is_inline_xbrl": true
+   },
+   "0000016875-20-000007": {
+    "primary_document": "cpr2019-annualreportx1.htm",
+    "is_inline_xbrl": true
+   },
+   "0000016875-21-000008": {
+    "primary_document": "cp-20201231.htm",
+    "is_inline_xbrl": true
+   },
+   "0000016875-22-000010": {
+    "primary_document": "cp-20211231.htm",
+    "is_inline_xbrl": true
+   },
+   "0000016875-23-000008": {
+    "primary_document": "cp-20221231.htm",
+    "is_inline_xbrl": true
+   },
+   "0000016875-24-000009": {
+    "primary_document": "cp-20231231.htm",
+    "is_inline_xbrl": true
+   },
+   "0000016875-25-000008": {
+    "primary_document": "cp-20241231.htm",
+    "is_inline_xbrl": true
+   },
+   "0000016875-26-000008": {
+    "primary_document": "cp-20251231.htm",
+    "is_inline_xbrl": true
+   },
+   "0000950123-11-032464": {
+    "primary_document": "o64870e40vfza.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-12-116784": {
+    "primary_document": "d298817d40f.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-13-102672": {
+    "primary_document": "d448398d40f.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-14-083870": {
+    "primary_document": "d642275d40f.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-15-057655": {
+    "primary_document": "d841857d40f.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-20-124561": {
+    "primary_document": "d900615d10ka.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-21-145610": {
+    "primary_document": "d157929d10ka.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-22-134075": {
+    "primary_document": "d283306d10ka.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-23-078048": {
+    "primary_document": "d390126d10ka.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-24-122184": {
+    "primary_document": "d580979d10ka.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-25-100554": {
+    "primary_document": "d943188d10ka.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-26-173665": {
+    "primary_document": "d172022d10ka.htm",
+    "is_inline_xbrl": true
+   },
+   "0001628280-16-011920": {
+    "primary_document": "cpr2015-annualreportx10k.htm",
+    "is_inline_xbrl": false
+   }
+  },
+  "0000021344": {
+   "0000021344-12-000007": {
+    "primary_document": "a2011123110-k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000021344-13-000007": {
+    "primary_document": "a2012123110-k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000021344-14-000008": {
+    "primary_document": "a2013123110-k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000021344-15-000005": {
+    "primary_document": "a2014123110-k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000021344-16-000050": {
+    "primary_document": "a2015123110-k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000021344-17-000009": {
+    "primary_document": "a2016123110-k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000021344-18-000008": {
+    "primary_document": "a2017123110-k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000021344-19-000014": {
+    "primary_document": "a2018123110-k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000021344-20-000006": {
+    "primary_document": "a2019123110-k.htm",
+    "is_inline_xbrl": true
+   },
+   "0000021344-21-000008": {
+    "primary_document": "ko-20201231.htm",
+    "is_inline_xbrl": true
+   },
+   "0000021344-22-000009": {
+    "primary_document": "ko-20211231.htm",
+    "is_inline_xbrl": true
+   },
+   "0000021344-23-000011": {
+    "primary_document": "ko-20221231.htm",
+    "is_inline_xbrl": true
+   },
+   "0000021344-24-000009": {
+    "primary_document": "ko-20231231.htm",
+    "is_inline_xbrl": true
+   },
+   "0000021344-25-000011": {
+    "primary_document": "ko-20241231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001047469-10-001476": {
+    "primary_document": "a2195739z10-k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001047469-11-001506": {
+    "primary_document": "a2202147z10-k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001628280-26-010047": {
+    "primary_document": "ko-20251231.htm",
+    "is_inline_xbrl": true
+   }
+  },
+  "0000311337": {
+   "0001047469-18-001219": {
+    "primary_document": "a2234284z40-f.htm",
+    "is_inline_xbrl": false
+   },
+   "0001047469-19-000800": {
+    "primary_document": "a2237699z40-f.htm",
+    "is_inline_xbrl": false
+   },
+   "0001047469-20-001091": {
+    "primary_document": "a2240152z40-f.htm",
+    "is_inline_xbrl": false
+   },
+   "0001047469-21-000459": {
+    "primary_document": "a2242919z40-f.htm",
+    "is_inline_xbrl": false
+   },
+   "0001104659-26-020411": {
+    "primary_document": "su-20251231x40f.htm",
+    "is_inline_xbrl": true
+   },
+   "0001558370-22-002013": {
+    "primary_document": "su-20211231x40f.htm",
+    "is_inline_xbrl": true
+   },
+   "0001558370-23-002962": {
+    "primary_document": "su-20221231x40f.htm",
+    "is_inline_xbrl": true
+   },
+   "0001558370-24-003724": {
+    "primary_document": "su-20231231x40f.htm",
+    "is_inline_xbrl": true
+   },
+   "0001558370-25-001644": {
+    "primary_document": "su-20241231x40f.htm",
+    "is_inline_xbrl": true
+   }
+  },
+  "0000320187": {
+   "0000320187-13-000092": {
+    "primary_document": "nke-5312013x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000320187-14-000097": {
+    "primary_document": "nke-5312014x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000320187-15-000113": {
+    "primary_document": "nke-5312015x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000320187-16-000336": {
+    "primary_document": "nke-5312016x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000320187-17-000090": {
+    "primary_document": "nke-5312017x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000320187-18-000142": {
+    "primary_document": "nke-5312018x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000320187-19-000051": {
+    "primary_document": "nke-531201910k.htm",
+    "is_inline_xbrl": false
+   },
+   "0000320187-20-000047": {
+    "primary_document": "nke-531202010k.htm",
+    "is_inline_xbrl": true
+   },
+   "0000320187-21-000028": {
+    "primary_document": "nke-20210531.htm",
+    "is_inline_xbrl": true
+   },
+   "0000320187-22-000038": {
+    "primary_document": "nke-20220531.htm",
+    "is_inline_xbrl": true
+   },
+   "0000320187-23-000039": {
+    "primary_document": "nke-20230531.htm",
+    "is_inline_xbrl": true
+   },
+   "0000320187-24-000044": {
+    "primary_document": "nke-20240531.htm",
+    "is_inline_xbrl": true
+   },
+   "0000320187-25-000047": {
+    "primary_document": "nke-20250531.htm",
+    "is_inline_xbrl": true
+   },
+   "0000320187-26-000088": {
+    "primary_document": "nke-20260531.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-10-161874": {
+    "primary_document": "d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-11-194791": {
+    "primary_document": "d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-12-312306": {
+    "primary_document": "d341264d10k.htm",
+    "is_inline_xbrl": false
+   }
+  },
+  "0000320193": {
+   "0000320193-17-000070": {
+    "primary_document": "a10-k20179302017.htm",
+    "is_inline_xbrl": false
+   },
+   "0000320193-18-000145": {
+    "primary_document": "a10-k20189292018.htm",
+    "is_inline_xbrl": false
+   },
+   "0000320193-19-000119": {
+    "primary_document": "a10-k20199282019.htm",
+    "is_inline_xbrl": true
+   },
+   "0000320193-20-000096": {
+    "primary_document": "aapl-20200926.htm",
+    "is_inline_xbrl": true
+   },
+   "0000320193-21-000105": {
+    "primary_document": "aapl-20210925.htm",
+    "is_inline_xbrl": true
+   },
+   "0000320193-22-000108": {
+    "primary_document": "aapl-20220924.htm",
+    "is_inline_xbrl": true
+   },
+   "0000320193-23-000106": {
+    "primary_document": "aapl-20230930.htm",
+    "is_inline_xbrl": true
+   },
+   "0000320193-24-000123": {
+    "primary_document": "aapl-20240928.htm",
+    "is_inline_xbrl": true
+   },
+   "0000320193-25-000079": {
+    "primary_document": "aapl-20250927.htm",
+    "is_inline_xbrl": true
+   },
+   "0000320193-26-000026": {
+    "primary_document": "aapl-20260926.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-09-214859": {
+    "primary_document": "d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-10-012091": {
+    "primary_document": "d10ka.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-10-238044": {
+    "primary_document": "d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-11-282113": {
+    "primary_document": "d220209d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-12-444068": {
+    "primary_document": "d411355d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-13-416534": {
+    "primary_document": "d590790d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-14-383437": {
+    "primary_document": "d783162d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-15-356351": {
+    "primary_document": "d17062d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001628280-16-020309": {
+    "primary_document": "a201610-k9242016.htm",
+    "is_inline_xbrl": false
+   }
+  },
+  "0000718940": {
+   "0000718940-18-000012": {
+    "primary_document": "40f_a17.htm",
+    "is_inline_xbrl": false
+   },
+   "0000718940-19-000015": {
+    "primary_document": "40f_a18.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-20-069763": {
+    "primary_document": "d891191d40f.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-21-077183": {
+    "primary_document": "d333083d40f.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-22-065246": {
+    "primary_document": "d250764d40f.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-23-059140": {
+    "primary_document": "d451834d40f.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-24-063019": {
+    "primary_document": "d758244d40f.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-25-049950": {
+    "primary_document": "d899242d40f.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-26-095004": {
+    "primary_document": "d86374d40f.htm",
+    "is_inline_xbrl": true
+   }
+  },
+  "0000789019": {
+   "0000950170-23-035122": {
+    "primary_document": "msft-20230630.htm",
+    "is_inline_xbrl": true
+   },
+   "0000950170-24-087843": {
+    "primary_document": "msft-20240630.htm",
+    "is_inline_xbrl": true
+   },
+   "0000950170-25-100235": {
+    "primary_document": "msft-20250630.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-10-171791": {
+    "primary_document": "d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-11-200680": {
+    "primary_document": "d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-12-316848": {
+    "primary_document": "d347676d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-13-310206": {
+    "primary_document": "d527745d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-14-289961": {
+    "primary_document": "d722626d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-15-272806": {
+    "primary_document": "d918813d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-16-662209": {
+    "primary_document": "d187868d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-26-323660": {
+    "primary_document": "msft-20260630.htm",
+    "is_inline_xbrl": true
+   },
+   "0001564590-17-014900": {
+    "primary_document": "msft-10k_20170630.htm",
+    "is_inline_xbrl": false
+   },
+   "0001564590-18-019062": {
+    "primary_document": "msft-10k_20180630.htm",
+    "is_inline_xbrl": false
+   },
+   "0001564590-19-027952": {
+    "primary_document": "msft-10k_20190630.htm",
+    "is_inline_xbrl": false
+   },
+   "0001564590-20-034944": {
+    "primary_document": "msft-10k_20200630.htm",
+    "is_inline_xbrl": true
+   },
+   "0001564590-21-039151": {
+    "primary_document": "msft-10k_20210630.htm",
+    "is_inline_xbrl": true
+   },
+   "0001564590-22-026876": {
+    "primary_document": "msft-10k_20220630.htm",
+    "is_inline_xbrl": true
+   }
+  },
+  "0001002638": {
+   "0001002638-12-000011": {
+    "primary_document": "opentext10-k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001002638-13-000010": {
+    "primary_document": "opentext10-ka2.htm",
+    "is_inline_xbrl": false
+   },
+   "0001002638-13-000022": {
+    "primary_document": "opentext10-kq4x13.htm",
+    "is_inline_xbrl": false
+   },
+   "0001002638-14-000019": {
+    "primary_document": "opentext10-kaq4x13.htm",
+    "is_inline_xbrl": false
+   },
+   "0001002638-14-000038": {
+    "primary_document": "a10-kq4x14.htm",
+    "is_inline_xbrl": false
+   },
+   "0001002638-15-000026": {
+    "primary_document": "a10-kq4x15.htm",
+    "is_inline_xbrl": false
+   },
+   "0001002638-15-000028": {
+    "primary_document": "a10-kaq4x15.htm",
+    "is_inline_xbrl": false
+   },
+   "0001002638-16-000080": {
+    "primary_document": "a10-kq4x16.htm",
+    "is_inline_xbrl": false
+   },
+   "0001002638-17-000032": {
+    "primary_document": "a10-kq4x17.htm",
+    "is_inline_xbrl": false
+   },
+   "0001002638-18-000022": {
+    "primary_document": "a10-kq4x18.htm",
+    "is_inline_xbrl": false
+   },
+   "0001002638-19-000014": {
+    "primary_document": "a10-kq4x19.htm",
+    "is_inline_xbrl": true
+   },
+   "0001002638-20-000026": {
+    "primary_document": "a10-kq4x20.htm",
+    "is_inline_xbrl": true
+   },
+   "0001002638-21-000029": {
+    "primary_document": "otex-20210630.htm",
+    "is_inline_xbrl": true
+   },
+   "0001002638-22-000029": {
+    "primary_document": "otex-20220630.htm",
+    "is_inline_xbrl": true
+   },
+   "0001002638-23-000022": {
+    "primary_document": "otex-20230630.htm",
+    "is_inline_xbrl": true
+   },
+   "0001002638-24-000052": {
+    "primary_document": "otex-20240630.htm",
+    "is_inline_xbrl": true
+   },
+   "0001002638-25-000053": {
+    "primary_document": "otex-20250630.htm",
+    "is_inline_xbrl": true
+   },
+   "0001002638-26-000068": {
+    "primary_document": "otex-20260630.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-09-179839": {
+    "primary_document": "d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-10-193608": {
+    "primary_document": "d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-11-222831": {
+    "primary_document": "d10k.htm",
+    "is_inline_xbrl": false
+   }
+  },
+  "0001009001": {
+   "0001193125-18-099445": {
+    "primary_document": "d479863d40f.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-19-092356": {
+    "primary_document": "d715162d40f.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-20-088317": {
+    "primary_document": "d888784d40f.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-21-087174": {
+    "primary_document": "d141434d40f.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-22-081448": {
+    "primary_document": "d328590d40f.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-23-083565": {
+    "primary_document": "d381976d40f.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-24-075464": {
+    "primary_document": "d764353d40f.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-25-060350": {
+    "primary_document": "d869009d40f.htm",
+    "is_inline_xbrl": true
+   },
+   "0001193125-26-116229": {
+    "primary_document": "d34605d40f.htm",
+    "is_inline_xbrl": true
+   }
+  },
+  "0001045810": {
+   "0001045810-10-000006": {
+    "primary_document": "fy2010form10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001045810-11-000015": {
+    "primary_document": "fy2011form10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001045810-12-000013": {
+    "primary_document": "nvda-2012x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001045810-13-000008": {
+    "primary_document": "nvda-2013x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001045810-14-000030": {
+    "primary_document": "nvda-2014x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001045810-15-000036": {
+    "primary_document": "nvda-2015x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001045810-16-000205": {
+    "primary_document": "nvda-2016x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001045810-17-000027": {
+    "primary_document": "nvda-2017x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001045810-18-000010": {
+    "primary_document": "nvda-2018x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001045810-19-000023": {
+    "primary_document": "nvda-2019x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001045810-20-000010": {
+    "primary_document": "nvda-2020x10k.htm",
+    "is_inline_xbrl": true
+   },
+   "0001045810-21-000010": {
+    "primary_document": "nvda-20210131.htm",
+    "is_inline_xbrl": true
+   },
+   "0001045810-22-000036": {
+    "primary_document": "nvda-20220130.htm",
+    "is_inline_xbrl": true
+   },
+   "0001045810-23-000017": {
+    "primary_document": "nvda-20230129.htm",
+    "is_inline_xbrl": true
+   },
+   "0001045810-24-000029": {
+    "primary_document": "nvda-20240128.htm",
+    "is_inline_xbrl": true
+   },
+   "0001045810-25-000023": {
+    "primary_document": "nvda-20250126.htm",
+    "is_inline_xbrl": true
+   },
+   "0001045810-26-000021": {
+    "primary_document": "nvda-20260125.htm",
+    "is_inline_xbrl": true
+   }
+  },
+  "0001555280": {
+   "0001555280-14-000164": {
+    "primary_document": "zoetis-20131231x10kye.htm",
+    "is_inline_xbrl": false
+   },
+   "0001555280-15-000057": {
+    "primary_document": "zoetis-20141231x10kye.htm",
+    "is_inline_xbrl": false
+   },
+   "0001555280-16-000344": {
+    "primary_document": "zoetis-20151231x10kye.htm",
+    "is_inline_xbrl": false
+   },
+   "0001555280-17-000044": {
+    "primary_document": "zoetis-20161231x10kye.htm",
+    "is_inline_xbrl": false
+   },
+   "0001555280-18-000053": {
+    "primary_document": "zoetis-20171231x10kye.htm",
+    "is_inline_xbrl": false
+   },
+   "0001555280-19-000041": {
+    "primary_document": "zoetis-20181231x10kye.htm",
+    "is_inline_xbrl": false
+   },
+   "0001555280-20-000054": {
+    "primary_document": "zoetis-20191231x10kye.htm",
+    "is_inline_xbrl": true
+   },
+   "0001555280-21-000098": {
+    "primary_document": "zts-20201231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001555280-22-000078": {
+    "primary_document": "zts-20211231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001555280-23-000074": {
+    "primary_document": "zts-20221231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001555280-24-000143": {
+    "primary_document": "zts-20231231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001555280-25-000102": {
+    "primary_document": "zts-20241231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001555280-26-000011": {
+    "primary_document": "zts-20251231.htm",
+    "is_inline_xbrl": true
+   }
+  },
+  "0001594805": {
+   "0001594805-17-000007": {
+    "primary_document": "form40-f.htm",
+    "is_inline_xbrl": false
+   },
+   "0001594805-18-000009": {
+    "primary_document": "form40-f2017.htm",
+    "is_inline_xbrl": false
+   },
+   "0001594805-19-000010": {
+    "primary_document": "form40-f2018.htm",
+    "is_inline_xbrl": false
+   },
+   "0001594805-20-000010": {
+    "primary_document": "form40-f2019.htm",
+    "is_inline_xbrl": true
+   },
+   "0001594805-21-000008": {
+    "primary_document": "shop-20201231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001594805-22-000011": {
+    "primary_document": "shop-20211231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001594805-23-000011": {
+    "primary_document": "shop-20221231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001594805-24-000007": {
+    "primary_document": "shop-20231231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001594805-25-000012": {
+    "primary_document": "shop-20241231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001594805-25-000039": {
+    "primary_document": "shop-20241231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001594805-26-000007": {
+    "primary_document": "shop-20251231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001594805-26-000011": {
+    "primary_document": "shop-20251231.htm",
+    "is_inline_xbrl": true
+   }
+  },
+  "0001618756": {
+   "0001193125-15-072217": {
+    "primary_document": "d837427d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-16-481509": {
+    "primary_document": "d131684d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001193125-17-048122": {
+    "primary_document": "d294138d10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001618756-18-000007": {
+    "primary_document": "qsr_20171231x10k.htm",
+    "is_inline_xbrl": false
+   },
+   "0001618756-19-000005": {
+    "primary_document": "qsr_20181231x10krounding.htm",
+    "is_inline_xbrl": false
+   },
+   "0001618756-20-000004": {
+    "primary_document": "qsr2019123110k.htm",
+    "is_inline_xbrl": true
+   },
+   "0001618756-21-000007": {
+    "primary_document": "qsr-20201231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001618756-22-000018": {
+    "primary_document": "qsr-20211231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001618756-23-000013": {
+    "primary_document": "qsr-20221231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001618756-24-000020": {
+    "primary_document": "qsr-20231231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001618756-25-000087": {
+    "primary_document": "qsr-20241231.htm",
+    "is_inline_xbrl": true
+   },
+   "0001618756-26-000017": {
+    "primary_document": "qsr-20251231.htm",
+    "is_inline_xbrl": true
+   }
+  }
+ }
+}

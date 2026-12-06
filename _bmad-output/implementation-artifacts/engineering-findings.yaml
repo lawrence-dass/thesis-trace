@@ -7301,3 +7301,43 @@ story_13_8b_dispositions:
     changes. Rendered SHOP 19, KO 3 warnings, each explained; OTEX and CPB zero.
     No provider requests, dev/production writes, deploy or merge in this review.
     Historical application approval is the author's record, not a review-time write.
+
+ops_18a_filing_documents:
+  status: done
+  found: 2026-12-05
+  found_by: >
+    Ops 18a (part of #207), storing each filing's main document so a citation can
+    open the document itself instead of the accession folder. Live
+    data.sec.gov/submissions for all 14 stored filers, approved by Lawrence in one
+    request: AAPL 0000320193, BCE 0000718940, CCJ 0001009001, CP 0000016875,
+    CPB 0000016732, KO 0000021344, MSFT 0000789019, NKE 0000320187,
+    NVDA 0001045810, OTEX 0001002638, QSR 0001618756, SHOP 0001594805,
+    SU 0000311337, ZTS 0001555280. Main JSON plus every filings.files page.
+  question: >
+    Does EDGAR name a main document and an Inline XBRL flag for every annual filing
+    ThesisTrace stores, and do the stored values open the right document?
+  finding: >
+    YES, ALL 211. Every stored annual filing (10-K, 10-K/A, 40-F, 40-F/A) was in
+    the submissions data (0 not_in_submissions), every one has a .htm
+    primaryDocument, and every one has an explicit isInlineXBRL (105 true, 106
+    false, 0 unknown). Per filer (annual / inline true / false): AAPL 19/8/11,
+    BCE 9/6/3, CCJ 9/5/4, CP 23/16/7, CPB 16/6/10, KO 17/7/10, MSFT 17/7/10,
+    NKE 17/7/10, NVDA 17/7/10, OTEX 21/8/13, QSR 12/7/5, SHOP 12/9/3, SU 9/5/4,
+    ZTS 13/7/6. Opened in Chrome from the stored values with the COMPANY CIK:
+    KO FY2025 10-K (0001628280-26-010047, ko-20251231.htm) opens in the SEC
+    Inline XBRL viewer; KO FY2018 10-K (0000021344-19-000014, a2018123110-k.htm,
+    inline false) opens as the plain document; BCE FY2025 40-F
+    (0001193125-26-095004, d86374d40f.htm) is a 17 KB wrapper whose statements
+    are in Exhibits 99.1-99.4; CP FY2014 40-F (0001193125-15-057655,
+    d841857d40f.htm, inline false) holds the statements in the main document.
+  consequence: >
+    A 40-F's statements MAY be in an exhibit (BCE FY2025) or in the main document
+    (CP FY2014), so Ops 18b's card must say "may", never "are". Production applies
+    the committed snapshot (backend/ingestion/snapshots/filing_documents.json,
+    fetched 2026-12-05) and makes no EDGAR request of its own; the nightly pipeline
+    keeps new filings current.
+  method_note: >
+    scripts/filing_documents.py --fetch, through ingestion.edgar.fetch_submissions
+    (the existing _fetch_json throttle, backoff and User-Agent). The snapshot keeps
+    only accessions ThesisTrace stores. Dev written with APPLY=1; a second run
+    changed 0.

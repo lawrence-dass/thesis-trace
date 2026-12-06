@@ -70,6 +70,9 @@ rescore:  ## Re-score every issuer from stored facts (no network fetch); ARGS="<
 dq-dispositions:  ## Data-quality dispositions on dev (13.8b): dry run; APPLY=1 writes; ARGS=--report|--evidence
 	@$(MAKE) --no-print-directory py F=scripts/disposition_data_quality.py ARGS="$(if $(filter 1,$(APPLY)),--apply) $(ARGS)"
 
+filing-documents:  ## Filings' main documents on dev (Ops 18a): dry run; APPLY=1 writes; ARGS=--fetch (LIVE EDGAR, name every CIK first)
+	@$(MAKE) --no-print-directory py F=scripts/filing_documents.py ARGS="$(if $(filter 1,$(APPLY)),--apply) $(ARGS)"
+
 py:  ## Run a script with the backend env: make py F=scripts/recanonicalize.py
 	@$(call safe,$(F) $(ARGS))
 	@if [ ! -f "$(ROOT)/$(F)" ]; then echo "no such script: $(F)"; exit 1; fi
@@ -127,6 +130,9 @@ prod-rescore:  ## PRODUCTION: rescore every issuer from stored facts (YES=1)
 
 prod-dq-dispositions:  ## PRODUCTION data-quality dispositions (13.8b): dry run; YES=1 writes
 	@$(PROD_DB) ARGS="dq-dispositions $(if $(filter 1,$(YES)),--yes)"
+
+prod-filing-documents:  ## PRODUCTION filings' main documents from the committed snapshot (Ops 18a): dry run; YES=1 writes
+	@$(PROD_DB) ARGS="filing-documents $(if $(filter 1,$(YES)),--yes)"
 
 prod-github-secret:  ## PRODUCTION URL into the nightly pipeline's DATABASE_URL secret (YES=1)
 	@$(REQUIRE_YES)

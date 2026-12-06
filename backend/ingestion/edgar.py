@@ -20,6 +20,8 @@ from app.config import get_settings
 COMPANY_FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json"
 FILING_INDEX_URL = "https://www.sec.gov/Archives/edgar/data/{cik_int}/{accn_nodash}/index.json"
 ARCHIVE_FILE_URL = "https://www.sec.gov/Archives/edgar/data/{cik_int}/{accn_nodash}/{filename}"
+SUBMISSIONS_URL = "https://data.sec.gov/submissions/CIK{cik}.json"
+SUBMISSIONS_PAGE_URL = "https://data.sec.gov/submissions/{name}"
 _MIN_INTERVAL_SECONDS = 0.15  # <= ~6-7 req/s, safely under SEC's 10 req/s ceiling (AD-9)
 _last_request_ts = 0.0
 
@@ -92,6 +94,18 @@ async def _fetch_text(url: str, *, max_retries: int = 3) -> str:
                 continue
             resp.raise_for_status()
     raise RuntimeError(f"EDGAR fetch failed after {max_retries} attempts: {url}")
+
+
+async def fetch_submissions(cik: str, *, max_retries: int = 3) -> list[dict]:
+    """Every page of a filer's EDGAR submissions history (Ops 18a): the main JSON, then
+    each older-filings page it names under `filings.files`. `filings.recent` holds only
+    the newest ~1,000 filings of ANY form, so a large filer's old 10-Ks live in those
+    pages. Returns [main, page, ...] for `ingestion.submissions.parse_submissions`."""
+    main = await _fetch_json(SUBMISSIONS_URL.format(cik=str(cik).zfill(10)), max_retries=max_retries)
+    pages = [main]
+    for extra in (main.get("filings") or {}).get("files") or ():
+        pages.append(await _fetch_json(SUBMISSIONS_PAGE_URL.format(name=extra["name"]), max_retries=max_retries))
+    return pages
 
 
 async def fetch_instance_document(cik: str, accession_number: str, *, max_retries: int = 3) -> str:

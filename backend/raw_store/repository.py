@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import DataQualityIssue, Filing, Issuer, RawFact
 from ingestion.company_facts import ParsedCompanyFacts, ParsedFact, precision_tolerance
+from ingestion.submissions import FilingDocument
 
 
 def _to_date(iso: str | None) -> date | None:
@@ -289,5 +290,38 @@ async def persist_inline_facts(
         )
         counts["raw_facts_added"] += 1
 
+    await session.flush()
+    return counts
+
+
+async def apply_filing_documents(
+    session: AsyncSession, cik: str, documents: dict[str, FilingDocument]
+) -> dict[str, int]:
+    """Each STORED filing of this issuer learns its main document (Ops 18a).
+
+    Guards that keep a bad submissions payload from corrupting `filings`:
+    - never creates a filing (company-facts owns which filings exist);
+    - never touches another issuer's filing, whatever accession the payload lists;
+    - never replaces a known value with None (a blank in EDGAR is "unknown", not "none").
+    Filing metadata is a mutable projection (see persist_company_facts), so a changed
+    non-null value does update. Idempotent: a second run updates nothing.
+    """
+    counts = {"updated": 0, "unchanged": 0, "not_in_submissions": 0}
+    filings = (
+        await session.execute(select(Filing).where(Filing.issuer_cik == cik))
+    ).scalars().all()
+    for filing in filings:
+        doc = documents.get(filing.accession_number)
+        if doc is None:
+            counts["not_in_submissions"] += 1
+            continue
+        primary = doc.primary_document if doc.primary_document is not None else filing.primary_document
+        inline = doc.is_inline_xbrl if doc.is_inline_xbrl is not None else filing.is_inline_xbrl
+        if (primary, inline) == (filing.primary_document, filing.is_inline_xbrl):
+            counts["unchanged"] += 1
+            continue
+        filing.primary_document = primary
+        filing.is_inline_xbrl = inline
+        counts["updated"] += 1
     await session.flush()
     return counts
