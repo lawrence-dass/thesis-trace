@@ -152,7 +152,7 @@ def mapping_version() -> str:
 ROWS = text(
     """
     select q.id, coalesce(i.ticker, i2.ticker) as ticker, q.issue_type, q.status, q.detail,
-           coalesce(i.cik, i2.cik) as cik, q.created_at
+           coalesce(i.cik, i2.cik) as cik, q.created_at, q.accession_number, q.canonical_fact_id
     from data_quality_issues q
     left join filings f on f.accession_number = q.accession_number
     left join issuers i on i.cik = f.issuer_cik
@@ -182,6 +182,8 @@ class Row:
     detail: dict
     cik: str
     created: date
+    accession_number: str | None = None
+    canonical_fact_id: object | None = None
 
     @property
     def key(self) -> tuple:
@@ -192,7 +194,8 @@ class Row:
 
 async def load_rows(session: AsyncSession) -> list[Row]:
     result = await session.execute(ROWS, {"tickers": list(TICKERS), "by": BY})
-    return [Row(r.id, r.ticker, r.issue_type, r.status, dict(r.detail or {}), r.cik, r.created_at.date())
+    return [Row(r.id, r.ticker, r.issue_type, r.status, dict(r.detail or {}), r.cik, r.created_at.date(),
+                r.accession_number, r.canonical_fact_id)
             for r in result]
 
 
@@ -290,9 +293,14 @@ async def apply(session: AsyncSession, plans: list[Plan], today: date) -> int:
         result = await session.execute(
             text("update data_quality_issues set status = :status, updated_at = now(), "
                  "detail = detail || cast(:extra as jsonb) where id = :id "
-                 "and status = :old_status and detail = cast(:old_detail as jsonb)"),
+                 "and status = :old_status and detail = cast(:old_detail as jsonb) "
+                 "and issue_type = :old_type "
+                 "and accession_number is not distinct from :old_accession "
+                 "and canonical_fact_id is not distinct from :old_fact"),
             {"status": p.status, "extra": json.dumps(extra), "id": p.row.id,
-             "old_status": p.row.status, "old_detail": json.dumps(p.row.detail)},
+             "old_status": p.row.status, "old_detail": json.dumps(p.row.detail),
+             "old_type": p.row.issue_type,
+             "old_accession": p.row.accession_number, "old_fact": p.row.canonical_fact_id},
         )
         if result.rowcount != 1:
             raise Refusal(f"{p.entry.key}: changed after planning; update touched {result.rowcount} rows")

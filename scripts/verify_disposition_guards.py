@@ -31,7 +31,7 @@ CASES = [
     ("overwrite_manual_review", 'if ours and (row.detail.get("resolution") != resolution',
      'if False and (row.detail.get("resolution") != resolution', "tests/test_disposition_preservation.py",
      "test_later_manual_resolution_is_not_overwritten"),
-    ("stale_plan", '"and status = :old_status and detail = cast(:old_detail as jsonb)"', '" "',
+    ("stale_plan", '"and status = :old_status and detail = cast(:old_detail as jsonb) "', '" "',
      "tests/test_disposition_preservation.py", "test_apply_refuses_a_stale_plan_and_rolls_back_the_batch"),
     ("skip_prewrite_evidence", 'if "--evidence" in argv and await evidence(session, date(2026, 9, 8)):',
      'if False:', "tests/test_disposition_command.py", "test_cli_evidence_failure_never_commits_dispositions"),
@@ -43,6 +43,8 @@ CASES = [
      "test_only_live_current_version_facts_support_closing_a_warning"),
     ("superseded_fact", 'and not c.superseded', '', "tests/test_disposition_current_version.py",
      "test_only_live_current_version_facts_support_closing_a_warning"),
+    ("changed_issuer", '"and accession_number is not distinct from :old_accession "', '" "',
+     "tests/test_disposition_preservation.py", "test_a_row_moved_to_another_issuer_after_planning_is_refused"),
 ]
 
 
