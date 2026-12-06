@@ -38,7 +38,7 @@ None in this worktree. Main checkout: `frontend/next-env.d.ts` (Next.js regenera
 - Chip call sites: grep `<CitationChip` in frontend/app (WhatChanged, Fundamentals, SignalBreakdown, ReverseDcf, MaturityProfile, AcquiredBrands, ProvenanceFooter, page.tsx).
 
 ## Next Action
-Wait for Codex on PR #208; then check its commits as in Resume Point.
+Codex had already pushed 9 commits (a1cc8e3..083acbb) when this handover was written; get its written verdict from Lawrence, then check those commits one by one as in Resume Point.
 
 ## References
 - _bmad-output/implementation-artifacts/ops-18a-every-filing-knows-its-main-document.md
