@@ -37,7 +37,7 @@ import json
 import sys
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 import yaml
@@ -80,16 +80,24 @@ class Entry:
 
 def _norm(value: str) -> str:
     """'5600000000.000000' and '5600000000' are the same figure."""
-    return format(Decimal(value).normalize(), "f")
+    try:
+        number = Decimal(value)
+        if not number.is_finite():
+            raise ValueError("not finite")
+        return format(number.normalize(), "f")
+    except (InvalidOperation, ValueError, TypeError) as error:
+        raise Refusal("candidate values must be finite decimal strings") from error
 
 
-def load_entries(path: Path = SPEC) -> list[Entry]:
+def _load_entries(path: Path) -> list[Entry]:
     raw = yaml.safe_load(path.read_text())
     entries = []
     for ticker, rows in raw["dispositions"].items():
         for r in rows:
             if r["verdict"] not in VERDICTS:
                 raise Refusal(f"{ticker} FY{r['fiscal_year']} {r['concept']}: unknown verdict {r['verdict']!r}")
+            if not r["cause"].strip() or not r["evidence"].strip():
+                raise Refusal(f"{ticker}: cause and evidence must both be nonempty")
             entries.append(Entry(
                 ticker=ticker, issue_type=r.get("issue_type", "ambiguous_selection"),
                 concept=r["concept"], fiscal_year=int(r["fiscal_year"]),
@@ -98,6 +106,13 @@ def load_entries(path: Path = SPEC) -> list[Entry]:
                 resolves_to=_norm(str(r["resolves_to"])) if r.get("resolves_to") is not None else None,
             ))
     return entries
+
+
+def load_entries(path: Path = SPEC) -> list[Entry]:
+    try:
+        return _load_entries(path)
+    except (OSError, KeyError, TypeError, ValueError, AttributeError, yaml.YAMLError) as error:
+        raise Refusal(f"invalid disposition spec: {type(error).__name__}") from error
 
 
 def unit_of(value: Decimal) -> int:
