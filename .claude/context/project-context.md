@@ -345,3 +345,12 @@
   audit's `stored_comparison_off` case refused to run and a full rerun was lost. Before
   adding code to a file an audit mutates, grep that script for anchors your new lines
   would duplicate. [Source: PR #200, the golden audit, 2026-12-03]
+
+## Learnings — 2026-12-05
+
+- **A check on a value that never changes passes, and so does its mutation, for the wrong
+  reason.** In 13.8a, the check that segment members don't leak into the scores read `member`
+  from score provenance, but the API always sets that field to null. The check could never
+  fail, and the mutation meant to break it also passed. Before relying on a check, confirm the
+  field it reads can actually take the bad value. The fix read the stored source instead
+  (`scripts/check_consolidated_sources.py`). [Source: PR #202, Codex F3]
