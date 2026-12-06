@@ -250,8 +250,13 @@ async def plan(session: AsyncSession, entries: list[Entry], today: date) -> list
         if ours and row.status != status:
             problems.append(f"{entry.key}: status is {row.status}, this spec set {status}")
             continue
-        changes = not (ours and row.detail.get("resolution") == resolution
-                       and row.detail["disposition"].get("verdict") == entry.verdict)
+        if ours and (row.detail.get("resolution") != resolution
+                     or row.detail["disposition"].get("verdict") != entry.verdict
+                     or row.detail["disposition"].get("story") != STORY
+                     or not row.detail["disposition"].get("decided")):
+            problems.append(f"{entry.key}: already applied disposition differs; refusing to overwrite review")
+            continue
+        changes = not ours
         plans.append(Plan(row, entry, status, resolution, current, precision, changes))
     if problems:
         raise Refusal("\n".join(problems))
@@ -269,11 +274,13 @@ async def apply(session: AsyncSession, plans: list[Plan], today: date) -> int:
         }
         result = await session.execute(
             text("update data_quality_issues set status = :status, updated_at = now(), "
-                 "detail = detail || cast(:extra as jsonb) where id = :id"),
-            {"status": p.status, "extra": json.dumps(extra), "id": p.row.id},
+                 "detail = detail || cast(:extra as jsonb) where id = :id "
+                 "and status = :old_status and detail = cast(:old_detail as jsonb)"),
+            {"status": p.status, "extra": json.dumps(extra), "id": p.row.id,
+             "old_status": p.row.status, "old_detail": json.dumps(p.row.detail)},
         )
         if result.rowcount != 1:
-            raise Refusal(f"{p.entry.key}: update touched {result.rowcount} rows")
+            raise Refusal(f"{p.entry.key}: changed after planning; update touched {result.rowcount} rows")
         written += 1
     return written
 
