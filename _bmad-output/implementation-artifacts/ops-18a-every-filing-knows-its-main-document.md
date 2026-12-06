@@ -1,6 +1,6 @@
 # Ops 18a: Every filing knows its main document
 
-Status: review
+Status: done (merged #208 2026-12-06; production AC 9 the same day)
 Date: 2026-12-05
 Issue: part of #207 (M2: Page ready). Ops 18b (the citation card) closes #207.
 Scope: two nullable columns on `filings`, an EDGAR submissions fetch, the pipeline keeping
@@ -96,7 +96,8 @@ only (`raw_store/repository.py:50-74`).
 - [x] Pre-review checks after the last edit: full suite, lint, behaviour grep (`Archives/edgar`,
       `primaryDocument`), mutations, results in the PR body.
 - [x] PR #208 (`Part of #207`), then the one-line Codex prompt.
-- [ ] After merge, AC 9 in production.
+- [x] After merge, AC 9 in production (2026-12-06): 194 updated, re-check 0 to change; CPB
+      FY2026 left to the nightly pipeline. Evidence: `ops_18a_filing_documents.production_2026_12_06`.
 
 ## Dev Notes
 

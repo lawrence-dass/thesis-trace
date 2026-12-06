@@ -7370,3 +7370,15 @@ ops_18a_filing_documents:
     105 true / 106 false / zero unknown or missing, zero changes. No EDGAR/provider
     requests, dev/production writes, merge or deployment in this review. The author's
     SEC browser verification is retained; not repeated under CODE_REVIEW.md's limit.
+  production_2026_12_06: >
+    AC 9 done. #208 merged as e1a0538; Render deploy dep-dcanl7s0916s73crdqe0 live
+    15:10Z, migrated on start (prod-check e5b9a3c7d214, up to date). Dry run: 195
+    annual filings, 194 would change, 1 missing. The gap is the two stores differing,
+    not a defect: production has no NKE (dev 17 filings) and has CPB's FY2026 10-K
+    0000016732-26-000026, which dev never ingested, so the snapshot cannot carry it
+    (211 - 17 + 1 = 195). Lawrence approved writing the 194 (option A); YES=1 updated
+    194; the re-run dry run showed 0 would change. The CPB row is left to the nightly
+    pipeline, which fetches submissions and applies documents in the same run; Ops 18b
+    re-checks it. NOTE: prod-check compares against the checkout it runs from; run from
+    a checkout that has not pulled the merge, it reported a false "BEHIND: run make
+    prod-migrate".

@@ -36,7 +36,8 @@ Made while writing this story (2026-12-06). Each follows from "never show a wron
   show today's value beside yesterday's citation. The endpoint marks those keys
   `restated: true`. Their card keeps the filing, the links and a one-line reason, but drops
   the value and the tag. Measured 2026-12-06 with a GROUP BY over `canonical_facts` and
-  `raw_facts`; none of the four mockup subjects is affected.
+  `raw_facts`; none of the four mockup subjects is affected. **Confirmed by Lawrence
+  2026-12-06 (option A)**, over passing a fact id through every provenance shape (B).
 - **D-18b-3: a chip with no map entry still opens a card**, built from what the chip already
   has (concept, year, accession, derivation), with the folder link. That covers a failed map
   fetch, keys outside the current facts, and API-computed figures. Every chip behaves the
@@ -134,7 +135,7 @@ Made while writing this story (2026-12-06). Each follows from "never show a wron
         with the restated-key count on dev and the payload measurement.
   - [ ] (7) Triage: anything that is not a wrong card, a wrong link or a broken page goes to
         the backlog.
-- [ ] Carry 18a's records in the first commit: tick 18a's AC 9 (production 2026-12-06: deploy
+- [x] Carry 18a's records in the first commit: tick 18a's AC 9 (production 2026-12-06: deploy
       `dep-dcanl7s0916s73crdqe0`, 194 updated, re-check 0 to change, CPB FY2026 pending the
       nightly run) and add the production evidence to `ops_18a_filing_documents`.
 - [ ] Pre-review checks after the last edit: backend + frontend suites, lint, `tsc`, behaviour
