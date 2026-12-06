@@ -364,26 +364,29 @@ async def run(argv: list[str]) -> int:
     do_apply = "--apply" in argv
     today = date.today()
     async with get_sessionmaker()() as session:
-        if "--report" in argv:
-            return await report(session)
         try:
+            if "--report" in argv:
+                return await report(session)
             plans = await plan(session, load_entries(), today)
+            # Evidence is a precondition, never a verdict emitted after commit.
+            if "--evidence" in argv and await evidence(session, date(2026, 9, 8)):
+                print("FAIL evidence: nothing written")
+                return 1
+            for p in plans:
+                mark = ("WRITE" if do_apply else "would write") if p.changes else "unchanged"
+                print(f"{mark} {p.row.ticker} FY{p.entry.fiscal_year} {p.entry.concept}: {p.entry.verdict} "
+                      f"(precision pair={p.precision}, current={p.current})")
+            pending = sum(p.changes for p in plans)
+            if do_apply:
+                written = await apply(session, plans, today)
+                await session.commit()
+                print(f"{len(plans)} rows dispositioned, {written} written")
+            else:
+                print(f"{len(plans)} rows matched, {pending} would change (dry run; APPLY=1 to write)")
         except Refusal as refusal:
-            print(f"REFUSED, nothing written:\n{refusal}")
+            await session.rollback()
+            print(f"FAIL REFUSED, nothing written:\n{refusal}")
             return 1
-        for p in plans:
-            mark = ("WRITE" if do_apply else "would write") if p.changes else "unchanged"
-            print(f"{mark} {p.row.ticker} FY{p.entry.fiscal_year} {p.entry.concept}: {p.entry.verdict} "
-                  f"(precision pair={p.precision}, current={p.current})")
-        pending = sum(p.changes for p in plans)
-        if do_apply:
-            written = await apply(session, plans, today)
-            await session.commit()
-            print(f"{len(plans)} rows dispositioned, {written} written")
-        else:
-            print(f"{len(plans)} rows matched, {pending} would change (dry run; APPLY=1 to write)")
-        if "--evidence" in argv:
-            return await evidence(session, date(2026, 9, 8))
     return 0
 
 
