@@ -354,3 +354,17 @@
   fail, and the mutation meant to break it also passed. Before relying on a check, confirm the
   field it reads can actually take the bad value. The fix read the stored source instead
   (`scripts/check_consolidated_sources.py`). [Source: PR #202, Codex F3]
+
+## Learnings — 2026-12-06
+
+- **Production applies a reviewed snapshot, never a second live fetch.** When a backfill uses
+  external data, dev saves exactly what it fetched to a committed file, and production applies
+  that file. Production then receives the values verified on dev, makes no external request of
+  its own, and a test pins that its action never passes the fetch flag.
+  [Source: Ops 18a, `backend/ingestion/snapshots/filing_documents.json`, PR #208]
+- **Build mockups on real stored data, not made-up values.** The citation mockup, built from
+  actual provenance, caught three spec errors before any code: the 40-F filer list was wrong
+  (OTEX, QSR and CP now file 10-Ks), a figure can be cited to a LATER filing's comparative
+  column (KO FY2016 → FY2018 10-K), and an EDGAR path built from the accession's filer-agent
+  prefix instead of the company CIK points to a folder that doesn't exist.
+  [Source: `.mockups/citations/index.html`, issue #207]
