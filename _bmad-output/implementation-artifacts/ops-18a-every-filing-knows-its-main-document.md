@@ -1,6 +1,6 @@
 # Ops 18a: Every filing knows its main document
 
-Status: in-progress
+Status: review
 Date: 2026-12-05
 Issue: part of #207 (M2: Page ready). Ops 18b (the citation card) closes #207.
 Scope: two nullable columns on `filings`, an EDGAR submissions fetch, the pipeline keeping
@@ -75,25 +75,25 @@ only (`raw_store/repository.py:50-74`).
 
 ## Tasks
 
-- [ ] AC 1: migration + `Filing` model columns; `make test` migrates cleanly.
-- [ ] AC 2: `ingestion/submissions.py` + fixture (trimmed from the KO fetch) + tests.
-- [ ] AC 3: `fetch_submissions` + mocked-URL test.
-- [ ] AC 4: `apply_filing_documents` + tests.
-- [ ] AC 5: pipeline hook + WARN-path test.
-- [ ] AC 6: `scripts/filing_documents.py`, both make targets, the prod action + `test_prod_db` case.
-- [ ] Live-data DoD:
-  - [ ] (1) `engineering-findings.yaml` has no `primaryDocument` answer (checked 2026-12-05:
+- [x] AC 1: migration + `Filing` model columns; `make test` migrates cleanly.
+- [x] AC 2: `ingestion/submissions.py` + fixture (trimmed from the KO fetch) + tests.
+- [x] AC 3: `fetch_submissions` + mocked-URL test.
+- [x] AC 4: `apply_filing_documents` + tests.
+- [x] AC 5: pipeline hook + WARN-path test.
+- [x] AC 6: `scripts/filing_documents.py`, both make targets, the prod action + `test_prod_db` case.
+- [x] Live-data DoD:
+  - [x] (1) `engineering-findings.yaml` has no `primaryDocument` answer (checked 2026-12-05:
         only a CPB/ZTS `fiscalYearEnd` read, line ~2345).
-  - [ ] (2) Dev backfill for the 14 approved filers; report per filer: annual filings,
+  - [x] (2) Dev backfill for the 14 approved filers; report per filer: annual filings,
         with document, inline true/false.
-  - [ ] (3) Each missing document checked against the submissions payload before calling
+  - [x] (3) Each missing document checked against the submissions payload before calling
         it a defect (e.g. a filing in company-facts but not in submissions).
-  - [ ] (4) Golden fixtures: not applicable, because no concept or formula changes. Say so
+  - [x] (4) Golden fixtures: not applicable, because no concept or formula changes. Say so
         in the PR.
-  - [ ] (5) AC 8: open the four filings in Chrome.
-  - [ ] (6) Record `ops_18a_filing_documents` in `engineering-findings.yaml` (+ `CURATED_SECTIONS`).
-  - [ ] (7) Triage: anything that is not a missing document or a wrong URL is deferred to 18b or the backlog.
-- [ ] Pre-review checks after the last edit: full suite, lint, behaviour grep (`Archives/edgar`,
+  - [x] (5) AC 8: open the four filings in Chrome.
+  - [x] (6) Record `ops_18a_filing_documents` in `engineering-findings.yaml` (+ `CURATED_SECTIONS`).
+  - [x] (7) Triage: anything that is not a missing document or a wrong URL is deferred to 18b or the backlog.
+- [x] Pre-review checks after the last edit: full suite, lint, behaviour grep (`Archives/edgar`,
       `primaryDocument`), mutations, results in the PR body.
 - [ ] PR (`Part of #207`), then the one-line Codex prompt.
 - [ ] After merge, AC 9 in production.
@@ -127,3 +127,23 @@ only (`raw_store/repository.py:50-74`).
   bad submissions payload from corrupting `filings`.
 - Pagination: a filer whose old 10-Ks live only in a `filings.files` page (AAPL/MSFT likely).
 - Not verifiable here: SEC changing `primaryDocument` semantics. Coverage is recorded as of the fetch date.
+
+## Completion notes (2026-12-05)
+
+- **Coverage (AC 7):** 211 of 211 stored annual filings for the 14 filers have a main
+  document and an explicit Inline XBRL flag (105 true, 106 false, 0 unknown); 0 were
+  missing from submissions. Per-filer counts: `ops_18a_filing_documents` in
+  engineering-findings.yaml.
+- **Browser (AC 8):** KO FY2025 opens in the SEC viewer; KO FY2018 (inline false) opens
+  the plain 10-K; BCE FY2025 40-F is a 17 KB wrapper with statements in Exhibits
+  99.1-99.4; CP FY2014 40-F holds its statements in the main document. So 18b's 40-F
+  note says "may be in an exhibit".
+- **Design addition:** production applies the COMMITTED snapshot
+  (`backend/ingestion/snapshots/filing_documents.json`), never `--fetch`, so it gets exactly
+  the values verified on dev and makes no EDGAR request (pinned by `test_prod_db`).
+- **Pre-review checks, after the last edit:** backend 1101 passed, ruff clean.
+  Mutation audit `make py F=scripts/verify_filing_document_guards.py`: 12/12 killed. The
+  first run left `missing_flag_false` alive (a null flag was never tested); fixed by the
+  present-but-null case. Behaviour grep (`Archives/edgar`, `primaryDocument`,
+  `primary_document`): the only other URL builder is `CitationChip.tsx`, which 18b changes.
+- Golden fixtures: not applicable (no concept, mapping or formula change).

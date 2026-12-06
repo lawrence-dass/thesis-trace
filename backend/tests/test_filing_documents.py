@@ -21,6 +21,7 @@ from ingestion import edgar
 from ingestion.submissions import FilingDocument, parse_submissions
 from pipeline.run import _filing_documents_for
 from raw_store.repository import apply_filing_documents
+from tests.conftest import requires_db
 
 KO_2025 = "0001628280-26-010047"
 KO_2018 = "0000021344-19-000014"
@@ -59,6 +60,10 @@ def test_parser_reads_recent_and_every_older_page():
 def test_parser_missing_flag_is_unknown_not_false():
     docs = parse_submissions([{"accessionNumber": ["x"], "primaryDocument": ["a.htm"]}])
     assert docs == {"x": FilingDocument("a.htm", None)}
+    # Present but null or unexpected is also unknown: never read as "not Inline XBRL".
+    docs = parse_submissions([{"accessionNumber": ["y", "z"], "primaryDocument": ["b.htm", "c.htm"],
+                               "isInlineXBRL": [None, "yes"]}])
+    assert docs == {"y": FilingDocument("b.htm", None), "z": FilingDocument("c.htm", None)}
 
 
 async def test_fetch_requests_main_json_then_each_named_page(monkeypatch):
@@ -101,6 +106,7 @@ async def _docs(session, cik: str) -> dict:
     return {f.accession_number: (f.primary_document, f.is_inline_xbrl) for f in rows}
 
 
+@requires_db
 async def test_writer_fills_stored_filings_and_is_idempotent(db_session):
     await _issuer(db_session, "0000021344", "KO", KO_2025, KO_2018)
     docs = parse_submissions([MAIN, PAGE])
@@ -114,6 +120,7 @@ async def test_writer_fills_stored_filings_and_is_idempotent(db_session):
     assert second == {"updated": 0, "unchanged": 2, "not_in_submissions": 0}
 
 
+@requires_db
 async def test_writer_never_creates_a_filing(db_session):
     await _issuer(db_session, "0000021344", "KO", KO_2025)
     counts = await apply_filing_documents(db_session, "0000021344", parse_submissions([MAIN, PAGE]))
@@ -122,6 +129,7 @@ async def test_writer_never_creates_a_filing(db_session):
     assert set(await _docs(db_session, "0000021344")) == {KO_2025}
 
 
+@requires_db
 async def test_writer_never_touches_another_issuer(db_session):
     await _issuer(db_session, "0000021344", "KO", KO_2025)
     await _issuer(db_session, "0000718940", "BCE", "0001193125-26-095004")
@@ -132,6 +140,7 @@ async def test_writer_never_touches_another_issuer(db_session):
     assert await _docs(db_session, "0000718940") == {"0001193125-26-095004": (None, None)}
 
 
+@requires_db
 async def test_writer_never_replaces_a_known_value_with_none(db_session):
     await _issuer(db_session, "0000021344", "KO", KO_2025)
     await apply_filing_documents(db_session, "0000021344", {KO_2025: FilingDocument("ko-20251231.htm", True)})
@@ -140,6 +149,7 @@ async def test_writer_never_replaces_a_known_value_with_none(db_session):
     assert await _docs(db_session, "0000021344") == {KO_2025: ("ko-20251231.htm", True)}
 
 
+@requires_db
 async def test_writer_counts_a_stored_filing_absent_from_submissions(db_session):
     await _issuer(db_session, "0000021344", "KO", KO_2025, "0000021344-09-000001")
     counts = await apply_filing_documents(db_session, "0000021344", {KO_2025: FilingDocument("ko-20251231.htm", True)})
@@ -177,6 +187,7 @@ def test_committed_snapshot_covers_every_stored_annual_filing():
     assert flat["0001193125-26-095004"] == FilingDocument("d86374d40f.htm", True)
 
 
+@requires_db
 async def test_run_issuer_writes_documents_in_the_same_run_and_none_leaves_them(db_session):
     from pipeline.run import run_issuer
 
@@ -198,6 +209,30 @@ async def test_run_issuer_writes_documents_in_the_same_run_and_none_leaves_them(
     db_session.expire_all()
     first = (await db_session.execute(select(Filing).where(Filing.accession_number == accessions[0]))).scalar_one()
     assert (first.primary_document, first.is_inline_xbrl) == ("doc-0.htm", True)
+
+
+@requires_db
+async def test_cli_dry_run_writes_nothing_and_apply_writes_from_the_snapshot(db_session, monkeypatch):
+    from contextlib import asynccontextmanager
+
+    mod = _snapshot_module()
+    await _issuer(db_session, "0000021344", "KO", KO_2025)
+    await db_session.commit()
+
+    @asynccontextmanager
+    async def borrowed():
+        yield db_session
+
+    monkeypatch.setattr("app.db.get_sessionmaker", lambda: borrowed)
+    monkeypatch.setattr(mod, "load_snapshot", lambda: {"0000021344": {KO_2025: FilingDocument("ko-20251231.htm", True)}})
+
+    assert await mod.run([]) == 0
+    db_session.expire_all()
+    assert await _docs(db_session, "0000021344") == {KO_2025: (None, None)}
+
+    assert await mod.run(["--apply"]) == 0
+    db_session.expire_all()
+    assert await _docs(db_session, "0000021344") == {KO_2025: ("ko-20251231.htm", True)}
 
 
 @pytest.mark.parametrize("missing", ["primary_document", "is_inline_xbrl"])
