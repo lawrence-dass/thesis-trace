@@ -229,7 +229,7 @@ development_status:
   13-7a-provenance-carries-the-member: done  # merged #200, 2026-12-04, #187
   13-7b-the-acquisition-performance-section: done  # merged #201, 2026-12-04, #188
   13-8a-every-filer-rendered-chosen-by-code-path: done  # merged #202, 2026-12-06, #189
-  13-8b-every-data-quality-row-this-epic-raised-dispositioned: ready-for-dev  # story file 2026-12-05, #190
+  13-8b-every-data-quality-row-this-epic-raised-dispositioned: review  # PR open 2026-12-05, #190
   epic-13-retrospective: optional
 
 # EPIC CATALOG — epic titles, and for an epic with no stories, the decision that

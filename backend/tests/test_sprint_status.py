@@ -135,6 +135,7 @@ CURATED_SECTIONS = (
     "story_13_7a_every_member_figure_cites_its_fact",
     "story_13_7b_render",
     "story_13_8a_render",
+    "story_13_8b_dispositions",
     "story_13_5a_cpb_segment_concepts_mapped",
     "story_13_5b_segment_payloads_materialized",
     "story_13_5c_segment_kinds_recorded",

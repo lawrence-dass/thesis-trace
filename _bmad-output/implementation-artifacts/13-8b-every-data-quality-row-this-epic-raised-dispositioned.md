@@ -4,7 +4,7 @@ baseline_commit: 3321101
 
 # Story 13.8b: Every data-quality row this epic raised, dispositioned
 
-Status: ready-for-dev
+Status: review
 
 GitHub: #190 (milestone M2: Page ready, due 2027-01-08). Estimate 0.5-1 day.
 
@@ -117,72 +117,74 @@ than being dismissed. See AC 3.
 
 ## Tasks / Subtasks
 
-- [ ] **1. Inventory script, read-only** (AC 1, 6): `scripts/disposition_data_quality.py` with a
+- [x] **1. Inventory script, read-only** (AC 1, 6): `scripts/disposition_data_quality.py` with a
       `--dry-run` default. It loads the open rows for the 8 tickers using the API's join
       (`repository.py:706-717`: filing OR canonical fact → issuer). For each row it prints the
       ticker, concept, FY, values, `created_at` date, and whether the concept-year has a canonical
       row at the current mapping version (and with what value).
-- [ ] **2. Classify each of the 34 rows** (AC 2, 3, 4), stored in `backend/data_quality/dispositions_v1.yaml`:
-  - [ ] 2.1 Precision test, computed by the script. Do not set `dismissed` by hand.
-  - [ ] 2.2 Current-version resolution, from task 1's output.
-  - [ ] 2.3 Cause per genuine disagreement. KO and BCE: name the two filings (accession and filed
+- [x] **2. Classify each of the 34 rows** (AC 2, 3, 4), stored in `backend/data_quality/dispositions_v1.yaml`:
+  - [x] 2.1 Precision test, computed by the script. Do not set `dismissed` by hand.
+  - [x] 2.2 Current-version resolution, from task 1's output.
+  - [x] 2.3 Cause per genuine disagreement. KO and BCE: name the two filings (accession and filed
         date) from stored `raw_facts`/`filings`, and only read the filing text if the stored facts
         cannot explain it (see task 8.2). SHOP FY2022 `depreciation`: the same. If the cause is not
         established, write exactly "cause not established".
-  - [ ] 2.4 Stop at 34 entries. Do NOT investigate why SHOP FY2022 stopped resolving after v8. That
+  - [x] 2.4 Stop at 34 entries. Do NOT investigate why SHOP FY2022 stopped resolving after v8. That
         is task 7's bounded check.
-- [ ] **3. Apply path** (AC 5, 6): `--apply` writes `status`, `detail.disposition`, `detail.resolution`
+- [x] **3. Apply path** (AC 5, 6): `--apply` writes `status`, `detail.disposition`, `detail.resolution`
       and `updated_at` in one transaction. Add the refusal checks from AC 6.
-- [ ] **4. Tests** (`backend/tests/test_disposition_data_quality.py`, on the test DB via `make test`).
+- [x] **4. Tests** (`backend/tests/test_disposition_data_quality.py`, on the test DB via `make test`).
       Expected values are literals.
-  - [ ] 4.1 A row with no entry → exits 1, writes nothing.
-  - [ ] 4.2 An entry with no row → exits 1.
-  - [ ] 4.3 An entry matching 2 rows → exits 1.
-  - [ ] 4.4 A dry run writes nothing (compare the row contents, not just a count, per the 2026-12-03
+  - [x] 4.1 A row with no entry → exits 1, writes nothing.
+  - [x] 4.2 An entry with no row → exits 1.
+  - [x] 4.3 An entry matching 2 rows → exits 1.
+  - [x] 4.4 A dry run writes nothing (compare the row contents, not just a count, per the 2026-12-03
         learning).
-  - [ ] 4.5 Apply twice → the second run makes no change.
-  - [ ] 4.6 A row on a 9th issuer is never touched.
-  - [ ] 4.7 The precision test: 5,599,864,000 v 5,600,000,000 is a pair; 90,520,000 v 93,000,000 is
+  - [x] 4.5 Apply twice → the second run makes no change.
+  - [x] 4.6 A row on a 9th issuer is never touched.
+  - [x] 4.7 The precision test: 5,599,864,000 v 5,600,000,000 is a pair; 90,520,000 v 93,000,000 is
         not; 4,456.4M v 4,455.0M is not.
-  - [ ] 4.8 Accepted rows keep `needs_review`.
-  - [ ] 4.9 A dismissed row is not resurrected by a canonicalization re-run (the dedup ignores
+  - [x] 4.8 Accepted rows keep `needs_review`.
+  - [x] 4.9 A dismissed row is not resurrected by a canonicalization re-run (the dedup ignores
         status, `canonicalize.py:230`). Assert it on a real re-run, not by reading the code.
-- [ ] **5. `make` targets** (AC 6, 9): `dq-dispositions` (dev, dry run; `APPLY=1` to write) and
+- [x] **5. `make` targets** (AC 6, 9): `dq-dispositions` (dev, dry run; `APPLY=1` to write) and
       `prod-dq-dispositions` (production via `scripts/prod_db.py`: dry run by default, `YES=1` to
       write, guarded by `REQUIRE_YES`), each with a `##` comment.
-- [ ] **6. Contamination evidence** (AC 7): a SELECT in the task 1 script's report (or a flag)
+- [x] **6. Contamination evidence** (AC 7): a SELECT in the task 1 script's report (or a flag)
       showing the `raw_facts.dimensions` behind both values of the 5 epic-window rows. Record the
       result in findings.
-- [ ] **7. One bounded adjacent check, recorded and not fixed:** for SHOP FY2022 and KO FY2017,
+- [x] **7. One bounded adjacent check, recorded and not fixed:** for SHOP FY2022 and KO FY2017,
       which `mapping_version` do the current `score_inputs` reference? The score runs are `computed`
       while `concepts_v21` has no revenue row. Record the answer. If it shows a **wrong figure on the
       page**, stop and ask (a blocking-rule-3 decision). Otherwise defer it to the backlog.
-- [ ] **8. Live-data DoD** (a rendered warning is a user-visible figure):
-  - [ ] 8.1 `engineering-findings.yaml`: re-read `ops_4_famous_filer_trial` (KO causes),
+- [x] **8. Live-data DoD** (a rendered warning is a user-visible figure):
+  - [x] 8.1 `engineering-findings.yaml`: re-read `ops_4_famous_filer_trial` (KO causes),
         `ad3_decimals_tiebreak_has_never_had_data` (why the precision pairs exist),
         `otex_shares_outstanding_scale_error_fy2007_fy2009` and
         `story_13_3_data_quality_issues_are_write_only` before classifying.
-  - [ ] 8.2 Live `data.sec.gov` / `www.sec.gov`: **only if** task 2.3 cannot explain a KO, BCE or
+  - [x] 8.2 Live `data.sec.gov` / `www.sec.gov`: **only if** task 2.3 cannot explain a KO, BCE or
         SHOP pair from stored data. Before any fetch, name every ticker and CIK in ONE message to
         Lawrence. No other fetch.
-  - [ ] 8.3 Before calling a gap a defect, grep the mapping spec's `note` (BCE's FY2016 rows: check
+  - [x] 8.3 Before calling a gap a defect, grep the mapping spec's `note` (BCE's FY2016 rows: check
         `ifrs-full_v4.yaml`).
-  - [ ] 8.4 Golden fixture: **not applicable**. No new concept, and no golden entry changes.
-  - [ ] 8.5 Render: task 10 subjects (SHOP, KO, OTEX, plus CPB as the no-warnings control), chosen
+  - [x] 8.4 Golden fixture: **not applicable**. No new concept, and no golden entry changes.
+  - [x] 8.5 Render: task 10 subjects (SHOP, KO, OTEX, plus CPB as the no-warnings control), chosen
         because each exercises a different verdict.
-  - [ ] 8.6 Record `story_13_8b_dispositions` in `engineering-findings.yaml`: the 34 verdicts by
+  - [x] 8.6 Record `story_13_8b_dispositions` in `engineering-findings.yaml`: the 34 verdicts by
         filer, the contamination result, task 7's answer, and the production result.
-  - [ ] 8.7 Triage: blocking only if a finding contradicts these ACs or shows a wrong figure.
-- [ ] **9. Apply** (AC 9): dev `make dq-dispositions APPLY=1`, then `make prod-dq-dispositions` (dry
+  - [x] 8.7 Triage: blocking only if a finding contradicts these ACs or shows a wrong figure.
+- [ ] **9. Apply** (AC 9). Dev applied (34 written, re-apply 0); production dry run matched dev
+      exactly; **production write awaits Lawrence's yes.** Dev `make dq-dispositions APPLY=1`, then
+      `make prod-dq-dispositions` (dry
       run). Compare with dev, ask Lawrence, and only then `YES=1`. Production must already run code
       whose current mapping version equals dev's, or AC 3's resolution test means something different
       there. Check with `make prod-check` first, and if it differs, stop and ask.
-- [ ] **10. Render** (AC 10) on `make api` (:8001) / `make web` (:3001), never :8000.
-- [ ] **11. Records:** the retraction decision (AC 8); a backlog entry "auto-retract data-quality
+- [x] **10. Render** (AC 10) on `make api` (:8001) / `make web` (:3001), never :8000.
+- [x] **11. Records:** the retraction decision (AC 8); a backlog entry "auto-retract data-quality
       rows when their cause is fixed" in sprint-status `action_items` or the backlog, wherever
       13.8a's deferrals went; sprint-status `13-8b: review` when the PR opens; this story's Dev
       Agent Record.
-- [ ] **12. Pre-review checks** after the last edit: `make test`, `make lint`, then mutate the
+- [x] **12. Pre-review checks** after the last edit: `make test`, `make lint`, then mutate the
       refusal check for "row with no entry", the precision test's rounding, and the
       "accepted keeps needs_review" line. For each, confirm a test fails, then restore. Put the
       results in the PR body (`Closes #190`).
@@ -245,14 +247,54 @@ than being dismissed. See AC 3.
 
 ### Agent Model Used
 
+Claude Opus 5.5 (Claude Code), 2026-12-05.
+
 ### Debug Log References
+
+- `make web` cannot run from the worktree: it has no `node_modules`, and Turbopack refuses a
+  symlinked one ("points out of the filesystem root"). The web was served from the main checkout,
+  whose `frontend/` is identical to `333dbc0`; the API ran from the worktree.
+- The first full suite after the findings edit failed `test_every_finding_is_curated`: the new
+  section was missing from `CURATED_SECTIONS` (the Ops 10 shape). Added, suite re-run.
 
 ### Completion Notes List
 
 - Story context created 2026-12-05 from a measured dev-store inventory. Decisions D-ag, D-ah and D-ai
   were taken from Lawrence before writing.
+- **Verdicts (34):** 1 `resolved` (OTEX FY2008 shares), 0 `dismissed`, 33 `accepted` and visible:
+  27 precision pairs whose year is unresolved at `concepts_v21`, and 6 genuine disagreements
+  (KO ×3, BCE ×2, SHOP depreciation), each naming both filings. The guardrail on D-ah decided the
+  outcome: no precision pair's year resolves, so none could be dismissed.
+- **No live fetch.** Every cause is from stored `raw_facts`/`filings`. Where they show when a figure
+  changed but not why, the text says "cause not established" (task 8.2 was not needed, so no
+  ticker/CIK request was made).
+- **AC 7:** 5 epic-window rows, every value carried by dimensionless raw facts only (0 failures).
+- **Task 7:** scores read only `concepts_v21`; no stale-version input. SHOP FY2022 / CP FY2009
+  Piotroski aggregates from 2 and 4 signals are recorded as backlog (pre-existing, historical).
+- **Deviation from the file list:** the script took a `--report` mode (task 1) instead of a separate
+  inventory script; `scripts/prod_db.py` gained `dq-dispositions` (dry run unless `--yes`).
+- **Pre-review checks (after the last edit):** `make test` 1068 passed; `make lint` clean. Mutations,
+  each restored (`git diff` empty on the script afterwards):
+
+  | Mutation | Caught by |
+  |---|---|
+  | drop the "open row with no entry" refusal | `test_an_open_row_with_no_entry_is_refused` |
+  | precision tolerance half a unit → a full unit | `test_a_precision_pair_…[values8-False]` (117.0M v 117.6M) |
+  | `accepted` → `dismissed` | `test_a_dry_run_…`, `test_apply_writes_each_verdict_…` |
+  | dismiss without the year resolving | `test_dismissing_a_pair_whose_year_does_not_resolve_is_refused` |
+  | evidence ignores dimensions | `test_the_evidence_fails_on_a_dimensioned_source_…` |
+  | every plan "changes" (idempotency) | `test_apply_writes_each_verdict_and_a_second_apply_changes_nothing` |
 
 ### File List
+
+- NEW `scripts/disposition_data_quality.py`
+- NEW `backend/data_quality/dispositions_v1.yaml`
+- NEW `backend/tests/test_disposition_data_quality.py`
+- UPDATE `scripts/prod_db.py`, `backend/tests/test_prod_db.py`, `Makefile`
+- UPDATE `backend/tests/test_sprint_status.py` (`CURATED_SECTIONS`)
+- UPDATE `_bmad-output/implementation-artifacts/engineering-findings.yaml`
+  (`story_13_8b_dispositions` new; `story_13_3_data_quality_issues_are_write_only` → parked)
+- UPDATE `_bmad-output/implementation-artifacts/sprint-status.yaml`, this file
 
 ## Review focus
 
