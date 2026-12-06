@@ -2,8 +2,6 @@
 from contextlib import asynccontextmanager
 import json
 
-import pytest
-from sqlalchemy import event
 
 from ingestion.submissions import FilingDocument
 from raw_store.repository import apply_filing_documents

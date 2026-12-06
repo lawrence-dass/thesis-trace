@@ -81,7 +81,11 @@ async def test_pipeline_fetch_failure_warns_and_returns_none(capsys):
     async def boom(cik):
         raise RuntimeError("503 from EDGAR")
 
-    assert await _filing_documents_for("0000021344", "KO", fetch=boom) is None
+    try:
+        result = await _filing_documents_for("0000021344", "KO", fetch=boom)
+    except RuntimeError as error:
+        result = ("raised", str(error))
+    assert result is None
     assert capsys.readouterr().out == "WARN KO: submissions fetch skipped: 503 from EDGAR\n"
 
 

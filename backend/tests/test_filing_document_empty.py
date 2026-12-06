@@ -1,14 +1,9 @@
 """Independent negative controls for the filing-document backfill."""
 from contextlib import asynccontextmanager
-import json
 
-import pytest
-from sqlalchemy import event
 
-from ingestion.submissions import FilingDocument
-from raw_store.repository import apply_filing_documents
 from tests.conftest import requires_db
-from tests.test_filing_documents import KO_2025, _issuer, _docs, _snapshot_module
+from tests.test_filing_documents import _snapshot_module
 
 
 def _borrow(monkeypatch, session):
