@@ -46,6 +46,8 @@ CASES = [
 
 REVIEW = "tests/test_filing_document_"
 CASES.extend([
+    ("snapshot_error_crashes", "scripts/filing_documents.py", "except Exception as error:", "except KeyError as error:",
+     REVIEW + "empty.py", "test_invalid_snapshot_is_a_named_failure_not_a_crash"),
     ("preview_issues_updates", "scripts/filing_documents.py", "dry_run=not do_apply", "dry_run=False",
      REVIEW + "preview.py", "test_dry_run_executes_no_database_writes"),
     ("preview_omits_coverage", "scripts/filing_documents.py", "await coverage(session, documents)", "None",

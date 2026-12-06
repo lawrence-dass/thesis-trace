@@ -99,7 +99,7 @@ async def coverage(session, documents=None) -> int:
     return missing
 
 
-async def run(argv: list[str]) -> int:
+async def _run(argv: list[str]) -> int:
     from datetime import date
 
     from app.db import get_sessionmaker
@@ -144,6 +144,15 @@ async def run(argv: list[str]) -> int:
             await session.rollback()
             print(f"{totals['updated']} would change (dry run; APPLY=1 to write)")
     return 0
+
+
+async def run(argv: list[str]) -> int:
+    try:
+        return await _run(argv)
+    except Exception as error:
+        # Connection errors can contain credentials; keep the named verdict safe.
+        print(f"FAIL filing documents: {type(error).__name__}")
+        return 1
 
 
 if __name__ == "__main__":
