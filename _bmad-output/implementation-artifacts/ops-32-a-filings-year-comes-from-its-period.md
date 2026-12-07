@@ -102,7 +102,38 @@ Make both sides use the same measure: the period the filing actually reports.
 
 ## Verification
 
-(filled in by T1-T7)
+### T1: every annual filing's reporting period (dev store, 2026-12-07)
+
+`.mockups/ops32_t1_filing_periods.sql` (gitignored). "Statement period" = the latest end
+of a ~one-year (350-380 day) financial-taxonomy fact ending on or before the filing date.
+211 annual filings on 14 filers:
+
+| Result | Filings | Detail |
+|---|---|---|
+| ok: EDGAR `fy`, stored year end and statement period agree | 192 | |
+| EDGAR `fy` label wrong, stored year end right | 5 | NVDA 10-Ks filed 2011-03-16, 2012-03-13, 2013-03-12, 2014-03-13 (label one year early); SHOP 40-F 2024-02-13 (labelled 2022, covers 2023) |
+| Stored year end wrong, `fy` label right | 5 | BCE 40-F 2020-03-11 (2020-02-05, true 2019-12-31); OTEX 10-K 2011-08-15 (2011-07-07, true 2011-06-30); SU 40-Fs 2019-03-01, 2023-03-07, 2024-03-22 (2019-01-01, 2023-02-03, 2024-02-12; true Dec 31) |
+| No financial statements | 9 | CP ×7 and SHOP ×2 10-K/As amending Part III only: zero financial facts, no effect on selection |
+
+A first pass without the "ends on or before the filing date" bound also flagged CPB
+FY2021/22 and NVDA FY2023; those were forward-dated facts, which ingestion already
+excludes. With the bound they agree.
+
+**D-32-3 settled by this table:** neither stored field works alone. `fiscal_year` is
+wrong for 5 filings, and `fiscal_year_end.year` would be wrong for BCE FY2019 and SU
+FY2018 and FY2022 (it falls in the next calendar year). The statement period is right
+for all 202 filings that have statements, so "originally filed" compares against it.
+
+**Wrong figure found (outside this story's ACs; reported to Lawrence 2026-12-07).**
+`get_fye_close` takes the latest stored price on or before the stored year end, and
+those prices were fetched at the wrong date too (`.mockups/ops32_t1_price_dates.sql`):
+BCE FY2019 used 2020-02-05, OTEX FY2011 2011-07-07, SU FY2022 2023-02-03, SU FY2023
+2024-02-12. No price exists at the true year end for any of them. The Altman Z
+market-value term (and the FX rate, looked up the same way) for those four years is off
+the documented "last close of the fiscal year". SU FY2018's 2019-01-01 row carries the
+2018-12-31 close: harmless.
+
+(T2-T7 to follow)
 
 ## Review focus
 
