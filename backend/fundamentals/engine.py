@@ -450,7 +450,8 @@ def _percent_one_decimal(numerator: Decimal, denominator: Decimal) -> str:
             tenths += 1
         result = Decimal(int(tenths)) * _TENTH
     if numerator < 0 and result != 0:
-        result = -result
+        # Unary minus applies the ambient context and can round this exact result.
+        result = result.copy_negate()
     return str(result)
 
 
@@ -458,8 +459,15 @@ def _pct(value: Decimal, revenue: Decimal) -> str:
     return _percent_one_decimal(value, revenue)
 
 
+def _breakdown_difference(next_value: Decimal, previous_value: Decimal) -> Decimal:
+    """Subtract stored totals exactly before rounding their percentage, if any."""
+    with localcontext() as context:
+        context.prec = max(context.prec, _per_dollar_precision([next_value, previous_value]))
+        return next_value - previous_value
+
+
 def _change(latest: Decimal, prior: Decimal) -> str:
-    return _percent_one_decimal(latest - prior, prior)
+    return _percent_one_decimal(_breakdown_difference(latest, prior), prior)
 
 
 def _year_totals(
@@ -539,7 +547,7 @@ def breakdown_for_facts(facts, fund: Fundamentals) -> Breakdown | None:
     def step_cell(totals: dict[str, FundamentalsFigure], from_key: str, to_key: str) -> BreakdownCell:
         if from_key not in totals or to_key not in totals:
             return BreakdownCell(value=None, pct_of_revenue=None)
-        value = totals[to_key].value - totals[from_key].value
+        value = _breakdown_difference(totals[to_key].value, totals[from_key].value)
         return BreakdownCell(value=value, pct_of_revenue=_pct(value, totals["revenue"].value))
 
     rows: list[BreakdownRow] = []
