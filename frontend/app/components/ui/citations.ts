@@ -89,6 +89,7 @@ export type CitationFiling = {
 export type CitationRule = { operation: "add" | "subtract"; operands: string[] };
 
 export type CitationMap = {
+  generation?: string | null;
   facts: CitationFact[];
   filings: Record<string, CitationFiling>;
   rules: Record<string, CitationRule>;
@@ -187,6 +188,9 @@ export function citationCard(index: CitationIndex, chip: ChipCitation): Citation
   // not be the one the chip's run used. Only the chip's own derivation is trusted then.
   const trusted = fact && !fact.restated ? fact : null;
   const derivation = (trusted ? trusted.derivation : null) ?? chip.derivation ?? null;
+  // API-only waterfall rules have no CanonicalFact of their own. A canonical rule,
+  // however, needs a matching parent before today's operands can explain that value.
+  const apiRule = derivation?.startsWith("fundamentals_v1.") ?? false;
 
   const notes: CitationCardModel["notes"] = [];
   if (fact?.restated) {
@@ -199,7 +203,7 @@ export function citationCard(index: CitationIndex, chip: ChipCitation): Citation
       kind: "unavailable",
       text: "This citation's details couldn't be loaded just now, so only its filing is shown.",
     });
-  } else if (!fact && !derivation) {
+  } else if (!fact && !apiRule) {
     notes.push({
       kind: "not_in_map",
       text: "This citation isn't among the current figures (it can come from an earlier run), so only its filing is shown.",
@@ -226,7 +230,7 @@ export function citationCard(index: CitationIndex, chip: ChipCitation): Citation
     });
   }
 
-  const rule = derivation && !fact?.restated ? index.rules[derivation] : undefined;
+  const rule = derivation && !fact?.restated && (trusted || apiRule) ? index.rules[derivation] : undefined;
   const inputs: CardInput[] = (rule?.operands ?? []).map((concept, i) => {
     const operand = index.facts.get(key(concept, chip.fiscalYear)) ?? null;
     const shown = operand && !operand.restated ? operand : null;
