@@ -7740,6 +7740,9 @@ primary_filing_picker_keyed_on_edgar_label:
     Originals keyed by the year of their fiscal year end, as canonical facts are;
     amendments keep the label (their stored year end is their own filing date, CP's
     10-K/As) and only fill a year no original claims. make pipeline takes ARGS tickers.
+    Codex review guards those ARGS with the existing Make safety macro before shell
+    interpolation. Offline regressions exercise the real CLI and Make forwarding,
+    both market-fetch result dictionaries, stored observations and the Altman gate.
   verification: >
     Dev, make pipeline ARGS="BCE OTEX SU NVDA SHOP" (live EDGAR, Tiingo, Bank of Canada,
     named before fetching), full before/after diff of facts, filings, prices, FX and
@@ -7748,3 +7751,9 @@ primary_filing_picker_keyed_on_edgar_label:
     1.348343 and OTEX FY2011 3.548525 (equal production's to the last digit), NVDA FY2011
     8.641628, SHOP FY2023 27.558266. No figure, FX rate or other score changed. Code-only
     rescore before the fetch: NVDA FY2014 Altman 4.144132 appeared.
+    Reviewer independently reproduced the saved full diff and matched its after
+    snapshot to the current store in a READ ONLY transaction: five FYE corrections,
+    six price additions, four filled Altman totals, no other snapshot-value changes;
+    all 202 statement-bearing filings have matching stored and statement ends.
+    Browser checks cover those four repaired Altman histories at 375/1280px in both
+    themes (16 renders). No provider requests or dev/production writes by the reviewer.

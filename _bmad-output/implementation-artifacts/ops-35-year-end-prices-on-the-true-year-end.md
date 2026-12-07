@@ -134,3 +134,124 @@ morning via the public API; or, with Lawrence's yes, trigger that workflow by ha
   settles silently.
 - The scoring gate previously looked up the NEXT year's close for NVDA FY2011-14
   (label one year early); check no other filer-year's Altman gate changes.
+
+## Codex review (2026-12-07)
+
+Reviewed PR #236 at 7938a66 against main 53e91ad in an isolated worktree.
+All four review layers completed. The first story read included verification notes
+before the diff; three independent reviewers received only executable/test changes,
+and the acceptance layer checked the complete diff and story. Author evidence was
+then verified independently as described below, rather than assumed.
+
+### Findings and fixes
+
+| ID | Severity | Where | Reproduction before fix | Fixed |
+|---|---|---|---|---|
+| F1 | Blocking | Makefile:56 | The new ARGS interpolation lacked the existing safe macro. `make test-one T=tests/test_pipeline_command.py` exited 2 at `test_pipeline_rejects_shell_metacharacters_before_running_any_command`: the isolated recipe exited 0 and printed `OPS35_UNSAFE_ARG` from `ARGS=NVDA; echo OPS35_UNSAFE_ARG`. The test uses an empty project/.env and inert uv, so no credentials, Python pipeline, database or network is reachable. | 760c7b7: apply the existing guard before interpolation; add the offline regression. |
+| F2 | Should-fix | backend/tests/test_pipeline_command.py:45 | Independently discard sys.argv at the module boundary, or ARGS in the Make recipe. `make test-one T=tests/test_primary_filing_per_year.py` still exited 0, `6 passed` for each mutation: helper tests could not catch fetching the full universe. | 17d7f90: execute the real __main__/main loop with the first provider boundary blocked, assert literal fetched CIK lists for selected/default/unknown arguments, and execute Make with an inert uv to assert exact forwarding. |
+| F3 | Should-fix | backend/tests/test_pipeline_market_years.py:33 | Re-key price/FX result dictionaries, the price-store map or scoring-gate map by EDGAR fy. The same existing test command exited 0, `6 passed`, for all four mutations. | 4960eef: real parser/picker plus mocked provider responses assert both year/date/value tuples; a guarded database integration test asserts two stored quotes, a current Altman run and the exact quote linked to X4. |
+| F4 | Nit | This file, AC1 | AC1 said amendments supersede originals, contradicting the existing picker, the two-order precedence test and this story's T2 explanation. The original-first market-date policy is right; the sentence was backwards. | 92c61a2: correct the wording and name the label fallback. No precedence change. |
+
+The only production change made during review is Make's argument guard. No Python
+selection, price, FX, scoring or API logic was changed by the reviewer. Test results
+and mutation failures are recorded after the final edit in the review reply.
+
+### Acceptance criteria
+
+| AC | Assessment | Evidence |
+|---|---|---|
+| 1 | Met, wording corrected | Original keys use FYE years; amendment label fallback and original precedence remain. All four callers are unchanged; caller-level regressions now exercise them. |
+| 2 | Met | Literal picker regressions pass for ParsedFiling strings and stored Filing dates; reverting the original key fails the named collision tests. |
+| 3 | Met | The actual module and Make boundary are tested offline; named/default CIK lists are literal, unknown arguments reach no provider call, and unsafe shell arguments stop before uv. |
+| 4 | Met against the recorded production-date table | Saved before/after files show five date corrections; current READ ONLY inventory confirms all 202 statement-bearing filings match independently selected 350–380-day statement ends. The other nine filings contain no statements. No fresh production/provider check was made. |
+| 5 | Met for price and aggregate-score changes | Full saved diff independently reproduced and current store matches the after snapshot exactly; every changed price and total is listed below. No other snapshot values change. NVDA FY2014's separate code-only addition is also verified. |
+| 6 | Final test gate plus completed browser/evidence checks | Run make test, make lint and the expanded mutation audit after this record's last edit; exact final counts in the review reply. Four repaired histories render correctly in 16 phone/desktop/theme combinations, no console errors or page overflow. Existing engineering finding updated. |
+| 7 | Not performed; post-merge | No migration, production write or manual pipeline trigger by the reviewer. The next nightly main run can fetch the two production gaps after merge; verify afterward as T5 requires. |
+
+### Independent data evidence
+
+`make py F=backend/.venv/ops35_evidence.py` exits 0:
+`PASS: 5 FYE corrections, 6 prices added, 4 Altman totals filled; code-only NVDA FY2014 filled; 0 other snapshot changes; 211 filings checked; no writes`.
+
+The helper compares every saved snapshot line as a multiset (duplicates cannot vanish
+in a set), then executes the saved snapshot SELECT under SET TRANSACTION READ ONLY
+and compares it with the after file. It imports no picker or score implementation.
+Sources: /private/tmp/claude-501/s/205451395234/scratchpad/ops35_full_before.txt and
+ops35_full_after.txt, respectively 45,190 and 45,196 rows. The code-only comparison
+uses ops35_before.txt and ops35_code_only.txt.
+
+| Filer / item | Before | After |
+|---|---|---|
+| BCE 0001193125-20-069763 year end | 2020-02-05 | 2019-12-31 |
+| OTEX 0001193125-11-222831 year end | 2011-07-07 | 2011-06-30 |
+| SU 0001047469-19-000800 year end | 2019-01-01 | 2018-12-31 |
+| SU 0001558370-23-002962 year end | 2023-02-03 | 2022-12-31 |
+| SU 0001558370-24-003724 year end | 2024-02-12 | 2023-12-31 |
+| BCE close 2019-12-31 | absent | 46.350000 |
+| NVDA close 2011-01-28 | absent | 23.760000 |
+| OTEX close 2011-06-30 | absent | 64.020000 |
+| SHOP close 2023-12-29 | absent | 77.900000 |
+| SU close 2022-12-30 | absent | 31.730000 |
+| SU close 2023-12-29 | absent | 32.040000 |
+| BCE FY2019 Altman | null | 1.348343 |
+| NVDA FY2011 Altman | null | 8.641628 |
+| OTEX FY2011 Altman | null | 3.548525 |
+| SHOP FY2023 Altman | null | 27.558266 |
+| NVDA FY2014 Altman, separate code-only step | absent run | 4.144132 |
+
+SHA256 before: ecd4a1c853b6cee4731f4c591636bfc276f1a30f6e7db275c3673425de08b73c.
+SHA256 after: d874ec1b37601ab3a375b1c0ae63a63d7620dedc02937cc9a5353f78e5c738b0.
+
+The snapshots cover canonical fact values/accessions, filing year ends, price closes,
+FX rates and score applicability/totals. Totals are stored NUMERIC(28,6), so SQL's
+round(...,6) loses no stored precision. Member stores, component rows and fetch-time
+metadata were not independently compared; no broader unchanged-fields claim is made.
+
+### Browser and mutation evidence
+
+Local production build: 19/19 pages. `node /private/tmp/ops35-browser.cjs` exits 0,
+`SUMMARY {"renders":16,"errors":0}`: NVDA FY2011 8.64, SHOP FY2023 27.56,
+BCE FY2019 1.35, OTEX FY2011 3.55; each raw total, five populated arithmetic
+components and rendered year-row title are checked. Widths 375/1280, light/dark.
+The SHOP FY2023 phone screenshot was inspected. Owned ports 8045/3045 and browser
+session were closed afterward; unrelated port 8000 was not touched.
+
+Expanded audit: `make py F=backend/.venv/ops35_review_mutations.py` (temporary local
+review helper). It replays the author's five mutations against this review worktree,
+plus seven additional cases. Each source is restored in finally; a named failed
+assertion is required, including pytest's explicit DID NOT RAISE verdict where
+applicable. Before mutations, the unmodified targeted suites must pass. Python
+bytecode cache reads/writes are isolated/disabled: a rapid preliminary run exposed
+stale pyc reuse attributing the FX mutation to a price failure, and was discarded.
+
+| Mutation | Intended failing test |
+|---|---|
+| original keyed by label | test_two_filings_sharing_an_edgar_label_each_keep_their_own_year |
+| amendment keyed by year end | test_the_original_still_wins_over_an_amendment_of_its_year |
+| amendment replaces original | test_the_original_still_wins_over_an_amendment_of_its_year |
+| amendments dropped | test_an_amendment_alone_fills_its_labelled_year_not_its_filing_date_year |
+| unknown ticker silently skipped | test_pipeline_module_applies_ticker_arguments_before_fetching |
+| Make guard removed | test_pipeline_rejects_shell_metacharacters_before_running_any_command |
+| module ignores argv | test_pipeline_module_applies_ticker_arguments_before_fetching |
+| Make ignores ARGS | test_make_pipeline_forwards_both_named_tickers |
+| price result uses label | test_price_fetch_returns_both_canonical_years_and_observed_dates |
+| FX result uses label | test_fx_fetch_returns_both_canonical_years_and_observed_dates |
+| scoring gate map uses label | test_colliding_labels_keep_market_rows_and_the_altman_scoring_gate |
+| price store map uses label | test_colliding_labels_keep_market_rows_and_the_altman_scoring_gate |
+
+### Deliberately left / rejected concern
+
+The picker still trusts stored FYE dates. A synthetic stale date can produce a wrong
+key, but AC4 refreshes the known stale rows, and all 202 current statement-bearing
+filings now match their independent statement ends. Fresh ingestion already chooses
+the annual period. No current affected filing remains; adding a second derivation
+mechanism to the picker would reopen the story's re-scope. Keep this documented
+precondition and the existing Review focus; no new resolver or fallback policy added.
+
+The older global PHASE1_UNIVERSE ordering assertion derives from input data, not from
+select_entries output; it is not circular. The new small-universe CLI tests provide
+literal ordered lists and full/default coverage without pinning today's universe.
+
+SU's existing Altman insufficiency, frontend dependency advisories and Ops 33/34 work
+are outside this story and were not expanded. No provider requests, dev/production
+writes, production trigger, cache purge, deploy or merge performed. Story stays review.
