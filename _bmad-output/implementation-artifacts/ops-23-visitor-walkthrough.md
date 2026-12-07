@@ -1,6 +1,6 @@
 # Ops 23: A visitor can walk the whole live site without hitting a broken page or a wrong figure
 
-Status: in-progress
+Status: review
 Date: 2026-12-07
 Issue: closes #192 (M3: v1.0 released, due 2027-01-15).
 
@@ -44,18 +44,22 @@ visitor would see it. Fix only what is broken or wrong; everything else goes to 
 
 ## Tasks
 
-- [ ] T1 HTTP status of every page in scope (curl), recorded.
-- [ ] T2 Browser pass, desktop, light: OTEX and KO first, then the other company pages,
+- [x] T1 HTTP status of every page in scope (curl), recorded.
+- [x] T2 Browser pass, desktop: OTEX and KO first, then the other company pages,
       then `/`, `/compare`, `/methodology/*`, `/architecture`. Console checked on each.
-- [ ] T3 Same pages at 375 px; the dark theme on each page type (home, compare, company,
-      methodology, architecture) at both widths.
-- [ ] T4 Spot-check headline figures against the production API for each company.
-- [ ] T5 Triage every finding; open backlog issues; ask Lawrence about any blocking one.
-- [ ] T6 Record the results below; PR closing #192.
+- [x] T3 Every page at 375 px and 1280 px, light and dark (88 renders).
+- [x] T4 Headline figures checked against the production API for each company.
+- [x] T5 Triage every finding; open issues; ask Lawrence about any blocking one.
+- [x] T6 Record the results below; PR closing #192.
+
+**AC 3 is not met on seven company pages at 375 px.** That is F1, and #218 fixes it.
+This story's job was to find and triage, so it closes with the finding recorded.
 
 ## Findings
 
-- **F1: the repayment schedule pans the page sideways at 375 px** (triage: pending Lawrence).
+- **F1: the repayment schedule pans the page sideways at 375 px.** Triage: **blocking,
+  fixed in v1.0 as its own story, #218** (Lawrence, 2026-12-07: a page that pans sideways on
+  every phone counts as broken there).
   AAPL, CP, CPB, MSFT overflow by 130 px; KO, QSR, ZTS by 101 px; both themes. Each
   `MaturityProfile.tsx` row (line 87) is one non-wrapping flex line: label `w-24`, bar,
   figure `w-20`, then the `CitationChip` (`debt_maturity_year_1 FY2026 ▾`). The chip runs
@@ -63,7 +67,8 @@ visitor would see it. Fix only what is broken or wrong; everything else goes to 
   reachable by panning; no number is wrong. The six other filers have no schedule rows long
   enough to overflow. Desktop is clean.
 - **F2: methodology pages title themselves with the model's machine key** (`piotroski`,
-  `reverse_dcf`) rather than a readable name. Cosmetic. Triage: backlog.
+  `reverse_dcf`) rather than a readable name. Cosmetic. Triage: **backlog, #219**
+  (Lawrence, 2026-12-07).
 
 ## Verification
 
