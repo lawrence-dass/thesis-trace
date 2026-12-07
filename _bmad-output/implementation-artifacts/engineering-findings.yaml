@@ -7517,6 +7517,19 @@ ops_19_per_dollar_render:
 ops_20_breakdown_render:
   status: done
   found: 2026-12-06
+  codex_review_2026_12_06: >
+    Independent review reproduced and fixed five blocking issues (Decimal-context
+    rounding, lost canonical derivations, discarded nonpositive-revenue prior years,
+    missing current-total change reason, fallback disclosure ordering) and three
+    should-fix issues (untested normal caller, nonliteral emitted span labels, and
+    a reversed tax-step caption). Literal engine, HTTP and render regressions added.
+    Final checks: 1182 backend tests, 372 frontend tests in 35 files, lint/types clean,
+    and 23/23 assertion-only breakdown mutations killed with bytecode invalidation.
+    KO/CP/SHOP/ZTS/BCE rendered; BCE checked at a true 375px iframe viewport in light
+    theme, with internal table scroll and the final change reachable. Native keyboard
+    activation and production not independently verified. No dev/prod writes or
+    financial-provider requests. Story remains review; no merge. Full review evidence
+    and deliberately unchanged label-basis limitations are in the story's Codex review.
   found_by: >
     Ops 20 (closes #205): "See the full breakdown", revenue to earnings step by step
     against last year. No EDGAR fetch and no mapping change: every total is a stored

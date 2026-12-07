@@ -258,6 +258,48 @@ cell and its null reason both come from the server); a caveat annotates but neve
 - Gross profit's filed-else-derived rule is factored into `_cost_and_gross_profit`, shared
   by Ops 19's year and the breakdown's prior year.
 
+## Codex review (2026-12-06)
+
+Reviewed the acceptance criteria and diff independently, then checked the implementation
+claims, actual overview responses and rendered KO, CP, SHOP, ZTS and BCE pages. The original
+branch had five blocking findings and three should-fix findings; all were reproduced and
+fixed, with regression assertions. Status remains **review**, pending merge.
+
+| Finding | Evidence and fix |
+|---|---|
+| F1 blocking: Decimal context rounded signed percentages and differences | Four literal precision tests failed before `026752f`; sign application and subtraction now preserve the exact Decimal result before the one permitted rounding. |
+| F2 blocking: canonical derivation lost in API provenance | Seeded HTTP test returned `derivation: null` for rebuilt gross profit and EBIT in both years. `d0d2f17` preserves the stored rule; render tests also cover a missing or restated citation map. The old comment treating every canonical fact as filed was wrong. |
+| F3 blocking: reported prior year dropped when revenue was nonpositive | Two engine cases and one HTTP case lost FY2024 entirely. `18b10ea` keeps the filed amounts and citations, with a reasoned dash for undefined revenue shares. The zero-revenue render test pins this. |
+| F4 should-fix: normal caller not exercised | Deleting only the per-dollar branch's breakdown passed all original 366 frontend tests. `cdff0b7` adds the real combined caller regression. |
+| F5 blocking: absent latest total had no change reason | A prior-only EBIT returned `change_reason: null`. `34ee720` explains that it was not reported this year, while preserving the row-wide reason when neither year reports it. |
+| F6 blocking: fallback disclosure after market value | The no-per-dollar path violated AC 5's order. `c7ff845` moves the disclosure before market value; its order assertion fails without the fix. |
+| F7 should-fix: rare span labels only checked as declarations | Changing the EBIT-to-earnings label passed all 17 original backend breakdown tests. `8370d34` executes each of ten spans and the two derived variants against literal labels. |
+| F8 should-fix: caption reversed the signed tax step | The KO render showed a negative tax step beside a description of the opposite subtraction. `54fe474` corrects the caption and AC 5 wording to earnings minus profit before tax, consistent with Lawrence's settled D-20-2. The arithmetic was correct. |
+
+All nine criteria are met after these fixes. No migrations, mapping, scoring, pipeline or
+stored data changed. The existing ten-query overview check stays in the full suite.
+
+Verification after the last edit: `make test` **1182 passed**; `make lint` clean;
+`make web-test` **372 passed (35 files)**; `make web-types` and `make web-lint` clean;
+`make py F=scripts/verify_breakdown_guards.py` **23/23 assertion-only kills**. The audit
+covers all original T6 checks and the review regressions, restores each source in `finally`,
+and invalidates bytecode between Python mutations so equally sized edits cannot test a
+previous mutant. Exceptions/setup failures do not count as kills.
+
+Browser evidence: KO's nine rows match the literals; CP retains the absent-gross-profit
+reason and one operating-cost step; SHOP's FY2024 positive step is +1.15B / +13.0%; ZTS
+shows derived gross profit and EBIT; BCE's FY2024 EBIT card shows 2,665M = 952M + 1,713M.
+Closed/open disclosure and dark/light themes checked. A same-origin 375px viewport showed
+the 613px table scrolling inside its 285px container (x=45..330), with all nine rows and
+the +1637.1% final change reachable. No SEC link was opened. Native summary semantics and
+focus styling are tested; physical keyboard activation was not independently verified.
+
+Deliberately unchanged: latest-year topology and the latest-year EBIT basis determine
+both years' step labels, as already documented below; tax mapping, a sticky label column,
+and pre-existing whole-page phone overflow remain outside this story. No dev/production
+rows were written and no EDGAR, Tiingo or Bank of Canada request was made. Production and
+external filing destinations remain unverified. Nothing was merged.
+
 ## Review focus
 
 - D-20-1's spans when a total is absent in only ONE of the two years
