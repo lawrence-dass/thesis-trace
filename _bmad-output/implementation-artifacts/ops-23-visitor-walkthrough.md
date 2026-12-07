@@ -55,11 +55,38 @@ visitor would see it. Fix only what is broken or wrong; everything else goes to 
 
 ## Findings
 
-(filled in during the pass)
+- **F1: the repayment schedule pans the page sideways at 375 px** (triage: pending Lawrence).
+  AAPL, CP, CPB, MSFT overflow by 130 px; KO, QSR, ZTS by 101 px; both themes. Each
+  `MaturityProfile.tsx` row (line 87) is one non-wrapping flex line: label `w-24`, bar,
+  figure `w-20`, then the `CitationChip` (`debt_maturity_year_1 FY2026 ▾`). The chip runs
+  past the card and the whole page, header included, scrolls horizontally. Every figure stays
+  reachable by panning; no number is wrong. The six other filers have no schedule rows long
+  enough to overflow. Desktop is clean.
+- **F2: methodology pages title themselves with the model's machine key** (`piotroski`,
+  `reverse_dcf`) rather than a readable name. Cosmetic. Triage: backlog.
 
 ## Verification
 
-(filled in during the pass)
+Run 2026-12-07 against https://thesis-trace.vercel.app (Vercel) and
+https://thesis-trace.onrender.com (API), read-only.
+
+- **T1, HTTP**: all 22 pages in scope returned 200 (`curl`, 0.2–1.2 s).
+- **T2, desktop (1920 px viewport), dark**: every page loaded in the tab with no error text,
+  no horizontal overflow and an empty console. NKE renders "Not yet covered by
+  ThesisTrace." `/architecture` renders 3 Mermaid SVGs, no syntax-error text. Compare was
+  built as a visitor would (Add to comparison on OTEX, KO, CP → `/compare?tickers=OTEX,KO,CP`);
+  bands and fiscal years match the API, including OTEX's Beneish FY2019 fallback and CP's
+  Beneish `insufficient_data` (missing gross margin, SG&A).
+- **T3, grid**: each of the 22 pages in a same-origin iframe at 375 px and 1280 px, with
+  `data-theme` set to light and to dark (88 renders). Checked: error text, document
+  overflow, any element past the right edge outside a scroll container, and the AC 4
+  figures. **74 pass; the 14 failures are all F1** (7 filers × 2 themes, 375 px only).
+  Console empty after all 88.
+- **T4, figures**: for each of the 13 filers, the values the production API serves for the
+  overview (each model's `display_value` and band, each "$1" bar part in cents; 7–11 per
+  filer, 128 in all) were fetched with a script and looked for in the rendered page text.
+  **0 missing** at every width and theme. Limit: a single-digit Piotroski score ("9") is a
+  weak text match on its own; its band label beside it is the stronger check.
 
 ## Review focus
 
