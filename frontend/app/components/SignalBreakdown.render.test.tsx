@@ -194,7 +194,7 @@ describe("arithmetic table (Altman, Beneish)", () => {
 });
 
 describe("phone layout keeps every column's label (Codex round 1 of #178, F2)", () => {
-  // The header row is hidden below 640px; each cell then carries its own label.
+  // Below a 768px container width the header hides; each cell carries its own label.
   const stackLabels = (row: HTMLElement) =>
     [...row.querySelectorAll<HTMLElement>("td > span.\\@3xl\\:hidden")].map((s) => s.textContent);
 
@@ -357,7 +357,7 @@ describe("arithmetic table sources (Ops 17)", () => {
 describe("the breakdown fits its card (Ops 29)", () => {
   const classes = (el: Element | null | undefined) => (el?.getAttribute("class") ?? "").split(" ");
 
-  it.each([PIOTROSKI, ALTMAN_SOURCED])("$model: the table sits in a container with a scroll fallback", (lens) => {
+  it.each([PIOTROSKI, ALTMAN_SOURCED, BENEISH])("$model: the table sits in a container with a scroll fallback", (lens) => {
     const { container } = renderLens(lens);
     const table = container.querySelector("table");
     const scroller = table?.parentElement;
@@ -367,12 +367,28 @@ describe("the breakdown fits its card (Ops 29)", () => {
     expect(box?.hasAttribute("data-breakdown-container")).toBe(true);
   });
 
-  it.each([PIOTROSKI, ALTMAN_SOURCED])("$model: becomes a table at the card's @3xl, never the viewport's sm", (lens) => {
+  it.each([
+    { lens: PIOTROSKI, bodyRows: 3, footerCells: 1, placeholders: 0 },
+    { lens: ALTMAN_SOURCED, bodyRows: 3, footerCells: 4, placeholders: 2 },
+    { lens: BENEISH, bodyRows: 2, footerCells: 3, placeholders: 3 },
+  ])("$lens.model: becomes a table at the card's @3xl, never the viewport's sm", ({ lens, bodyRows, footerCells, placeholders }) => {
     const { container } = renderLens(lens);
     expect(classes(container.querySelector("thead"))).toEqual(["hidden", "@3xl:table-header-group"]);
     expect(classes(container.querySelector("tbody"))).toEqual(["block", "@3xl:table-row-group"]);
-    expect(classes(container.querySelector("tbody tr"))).toContain("@3xl:table-row");
-    expect(classes(container.querySelector("tbody td"))).toContain("@3xl:table-cell");
+    const rows = [...container.querySelectorAll("tbody tr")];
+    expect(rows).toHaveLength(bodyRows);
+    for (const row of rows) expect(classes(row)).toContain("@3xl:table-row");
+    const foot = container.querySelector("tfoot");
+    expect(classes(foot)).toEqual(["block", "@3xl:table-footer-group"]);
+    expect(foot?.querySelectorAll("tr")).toHaveLength(1);
+    expect(classes(foot?.querySelector("tr"))).toContain("@3xl:table-row");
+    expect(foot?.querySelectorAll("td")).toHaveLength(footerCells);
+    const cells = [...container.querySelectorAll("tbody td, tfoot td")];
+    expect(cells.length).toBeGreaterThan(0);
+    for (const cell of cells) expect(classes(cell)).toContain("@3xl:table-cell");
+    const hiddenCells = cells.filter((cell) => classes(cell).includes("hidden"));
+    expect(hiddenCells).toHaveLength(placeholders);
+    for (const cell of hiddenCells) expect(classes(cell)).toContain("@3xl:table-cell");
     expect(container.innerHTML).not.toMatch(/\bsm:/);
   });
 
