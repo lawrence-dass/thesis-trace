@@ -8,6 +8,7 @@ import { BENEISH_COEFFICIENTS, BENEISH_CONSTANT, WHY_IT_WORKS, WORKED_EXAMPLE_TI
 import { ReverseDcfMethodology, type ReverseDcfMethodologyPayload } from "./ReverseDcfMethodology";
 
 import { apiGet } from "../../lib/api";
+import { modelLabel } from "../../lib/modelLabels";
 
 // No generateStaticParams here, deliberately: it would mark the route static,
 // and the root layout reads the theme cookie, so every request would then fail
@@ -100,7 +101,7 @@ export default async function MethodologyPage({ params }: { params: Promise<{ mo
   if (m.state !== "ok") {
     return (
       <main className="mx-auto w-full max-w-5xl space-y-3">
-        <h1 className="text-2xl font-semibold text-[var(--color-ink)]">{model}</h1>
+        <h1 className="text-2xl font-semibold text-[var(--color-ink)]">{modelLabel(model)}</h1>
         <Card>
           <p className="text-[var(--color-ink-muted)]">
             {m.state === "not_available" ? "No methodology for this model." : "No methodology data."}
@@ -114,7 +115,7 @@ export default async function MethodologyPage({ params }: { params: Promise<{ mo
     <main className="mx-auto w-full max-w-5xl space-y-8">
       <section className="space-y-2">
         <p className="text-sm font-semibold uppercase tracking-wide text-[var(--color-brand-link)]">Methodology</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-ink)] sm:text-3xl">{m.model}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-ink)] sm:text-3xl">{modelLabel(m.model ?? model)}</h1>
         <p className="font-mono text-sm text-[var(--color-ink-faint)]">{m.formula_version}</p>
       </section>
 
@@ -247,7 +248,7 @@ export default async function MethodologyPage({ params }: { params: Promise<{ mo
                 {renderWorkedExampleRows(model, m.signals, workedExample.run)}
               </ul>
               <p className="border-t border-[var(--color-border)] pt-3 text-sm font-semibold text-[var(--color-ink)]">
-                = {workedExample.run.aggregate_value} — the {m.model} score shown on{" "}
+                = {workedExample.run.aggregate_value} — {modelLabel(m.model ?? model)}, as shown on{" "}
                 {workedExample.ticker}&rsquo;s report for this year.
               </p>
             </Card>

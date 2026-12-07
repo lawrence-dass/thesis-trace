@@ -11,6 +11,7 @@ import { isBackdated, newestVerdictYear, verdictYearLabel } from "../components/
 
 import { apiGet } from "../lib/api";
 import signalLabels from "../lib/signalLabels.json";
+import { MODEL_LABEL } from "../lib/modelLabels";
 import { exactScore, scoreText } from "../components/ui/scoreFormat";
 
 type Overview = { state: string; ticker?: string; name?: string; verdict?: VerdictItem[] };
@@ -41,12 +42,6 @@ export function cellKey(v: VerdictItem | undefined): string {
 }
 
 const MODELS = ["piotroski", "altman", "beneish", "sloan"];
-const MODEL_LABEL: Record<string, string> = {
-  piotroski: "Piotroski F-Score",
-  altman: "Altman Z-Score",
-  beneish: "Beneish M-Score",
-  sloan: "Sloan Accruals",
-};
 
 function VerdictValue({ verdict }: { verdict: VerdictItem }): ReactNode {
   if (verdict.applicability !== "computed" && verdict.applicability !== "computed_with_caveat") {

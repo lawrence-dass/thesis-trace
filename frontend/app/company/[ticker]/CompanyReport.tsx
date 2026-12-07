@@ -31,6 +31,7 @@ import { FundamentalsCard, type Fundamentals } from "../../components/Fundamenta
 import { ProvenanceFooter, type ReportFooter } from "../../components/ProvenanceFooter";
 import { ChevronIcon } from "../../components/ui/icons";
 import signalLabels from "../../lib/signalLabels.json";
+import { MODEL_LABEL } from "../../lib/modelLabels";
 import type { DataQualityItem } from "../../components/ui/dataQuality";
 import { DataQualityWarnings } from "../../components/DataQualityWarnings";
 import { apiGet, apiGetAtBuild, type ApiSnapshot } from "../../lib/api";
@@ -138,12 +139,6 @@ type Overview = ApiSnapshot & {
 };
 type Explanation = { model: string; fiscal_year: number; text: string; citations: string[] };
 
-const MODEL_LABEL: Record<string, string> = {
-  piotroski: "Piotroski F-Score",
-  altman: "Altman Z-Score",
-  beneish: "Beneish M-Score",
-  sloan: "Sloan Accruals",
-};
 
 // Plain-language teaching copy per model — what it measures and which
 // direction is favorable. Presentational content, not a scoring input.

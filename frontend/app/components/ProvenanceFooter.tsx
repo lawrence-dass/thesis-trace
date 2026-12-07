@@ -7,6 +7,7 @@
 
 import { edgarFilingUrl } from "./ui/citations";
 import { ExternalLinkIcon } from "./ui/icons";
+import { MODEL_LABEL } from "../lib/modelLabels";
 
 export type DataSource = { name: string; detail: string | null };
 export type FormulaVersion = { model: string; version: string };
@@ -20,12 +21,6 @@ export type ReportFooter = {
   formula_versions: FormulaVersion[];
 };
 
-const MODEL_LABEL: Record<string, string> = {
-  piotroski: "Piotroski F-Score",
-  altman: "Altman Z-Score",
-  beneish: "Beneish M-Score",
-  sloan: "Sloan Accruals",
-};
 
 export function formatDateTime(iso: string): string {
   const d = new Date(iso);
