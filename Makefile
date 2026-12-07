@@ -53,6 +53,7 @@ api:  ## Backend on :8001 — NOT :8000, which is the riskpulse dev server
 	@cd backend && $(LOADENV) && uv run uvicorn app.main:app --port $(API_PORT) --reload
 
 pipeline:  ## Batch pipeline (LIVE EDGAR, Tiingo, Bank of Canada fetches — name every CIK first); ARGS="NVDA SHOP" for some
+	@$(call safe,$(ARGS))
 	@cd backend && $(LOADENV) && uv run python -m pipeline.run $(ARGS)
 
 brands:  ## Materialize per-brand figures from stored facts (no network fetch)
