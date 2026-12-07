@@ -39,9 +39,10 @@ SU's Altman is empty in every year on both stores: a separate existing gap, out 
 ## Acceptance criteria
 
 1. `_primary_filing_per_year` keys each primary annual filing by the year of its
-   fiscal year end, matching canonical facts' `fiscal_year`; amendments still supersede
-   their original within a year. All four callers (scoring gate, price fetch, FX fetch,
-   price store) use it unchanged.
+   fiscal year end, matching canonical facts' `fiscal_year`; an original still wins
+   over its amendment. An amendment keeps its EDGAR label and only fills a year no
+   original claims, because its stored year end can be its filing date. All four
+   callers (scoring gate, price fetch, FX fetch, price store) use it unchanged.
 2. Literal-value tests: an NVDA-shaped pair (two filings, one EDGAR label, year ends in
    consecutive years) yields two entries with the right year ends; a supersession test
    still holds. Mutating the key back to `fiscal_year` fails a named test.
