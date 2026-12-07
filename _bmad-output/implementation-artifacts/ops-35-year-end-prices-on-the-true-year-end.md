@@ -26,6 +26,20 @@ period, as Ops 32 derives it) and fetch prices and FX rates on it, so the scores
 SU's Altman value is empty in every year, priced or not: a separate existing gap, out of
 scope here (record what causes it in T1, do not fix it).
 
+**Second cause, same symptom (found during Ops 32, 2026-12-07).** `pipeline/run.py`'s
+`_primary_filing_per_year` keeps ONE filing per EDGAR `fy` label, and the price and FX
+fetches (`_fetch_fye_prices`, `_fetch_fx_rates`) and the store step take their year
+ends from it. Two annual filings share a label on dev, so one of each pair never had
+its year-end price fetched:
+
+| Filer, year | Shares EDGAR label with | Altman today |
+|---|---|---|
+| NVDA FY2011 | NVDA FY2010 (label 2010) | no value |
+| SHOP FY2023 | SHOP FY2022 (label 2022) | no value |
+
+Key the picker on the filing's statement-period year (Ops 32's `_filing_period_years`
+logic, or the corrected stored year end once AC 2 holds), not on EDGAR's label.
+
 ## Acceptance criteria
 
 1. The cause is established: why ingestion stored these year ends when the current
@@ -35,8 +49,9 @@ scope here (record what causes it in T1, do not fix it).
    statements; Ops 32 T1's table is the check).
 3. Year-end closes, and FX rates for the CAD reporters, exist at the true year end for
    the affected years. Fetched after naming every ticker and series in one message.
-4. Altman Z is recomputed for the affected years: BCE FY2019 and OTEX FY2011 gain a
-   value; SU FY2022-23 gain a price input. Every new or changed input and score (old,
+4. Altman Z is recomputed for the affected years: BCE FY2019, OTEX FY2011, NVDA
+   FY2011 and SHOP FY2023 gain a value; SU FY2022-23 gain a price input. No two
+   annual filings of one filer resolve to the same year in the price picker. Every new or changed input and score (old,
    new, source and date) is listed in the PR and verified (same bar as Ops 32 AC 4-5).
 5. No other filer-year's price date changes; any that does is explained or stops the
    story.

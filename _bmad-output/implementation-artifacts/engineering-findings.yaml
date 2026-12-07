@@ -7676,3 +7676,39 @@ prod_db_pool_fills_supabase_session_limit:
     still block its replacement's migration; verify that rollout separately. Past 5, requests
     wait up to pool_timeout (30 s), then raise TimeoutError if no connection is available
     (HTTP 500 in the API).
+
+edgar_fy_label_breaks_originally_filed:
+  status: resolved  # Ops 32, #230; dev verified, production pending (story T7)
+  found: 2026-12-07
+  found_by: >
+    Research into the 74 open ambiguous_selection warnings (Lawrence asked about AAPL's
+    17). Three causes: filing-year labels (31), restatements (23), rounding (20).
+  finding: >
+    AD-3's "originally filed" test compared a fact's period-end year with
+    Filing.fiscal_year, EDGAR's `fy` label. The label is wrong on 5 of 211 annual
+    filings on dev: NVDA's 10-Ks filed 2011-03-16, 2012-03-13, 2013-03-12 and
+    2014-03-13 (one year early; live company facts agree, so it is EDGAR's, not a
+    parser bug), and SHOP's 40-F of 2024-02-13 (labelled 2022, covers 2023). NVDA
+    FY2014's original went unrecognised (12 warnings, 13 figures missing); SHOP's
+    FY2023 40-F tied with the real FY2022 original (19 warnings, 21 figures missing).
+    The stored fiscal_year_end is wrong on 5 other filings, every time 5-43 days late
+    (BCE 2020-03-11, OTEX 2011-08-15, SU 2019-03-01, 2023-03-07, 2024-03-22). SHOP's
+    19 dispositions_v1 entries blamed rounding; the cause was the label.
+  fix: >
+    canonicalize.py's _filing_period_years: the stored year end, corrected to the
+    latest full-year (>= 300 day) statement period ending within 180 days before it.
+    Matches the true statement period on all 202 dev filings with statements, date for
+    date (.mockups/ops32_rule_vs_t1.sql). Canonicalization now marks an open
+    ambiguity resolved (never deleted) once the rules select its figure, keeping any
+    hand-written disposition under previous_disposition (Lawrence 2026-12-07).
+  verification: >
+    Dev, full before/after diff of every current canonical fact and score on all 14
+    filers: 0 shown figures changed value, 0 removed, 34 figures filled (NVDA FY2014 13,
+    SHOP FY2022 21), SHOP FY2023 revenue re-attributed to its own 40-F at the same
+    value, 10 scores changed or filled (listed in the Ops 32 story), 31 warnings
+    closed. Live data.sec.gov company facts for NVDA (CIK 0001045810) and SHOP
+    (0001594805): 40 figures match, 0 mismatch, 3 derived figures checked by arithmetic.
+  open: >
+    pipeline/run.py's _primary_filing_per_year still keys on the label, so NVDA FY2011
+    and SHOP FY2023 never had a year-end price fetched and have no Altman value. Moved
+    to Ops 35 (#234). api/citations.py serves the label, but no page renders it.
