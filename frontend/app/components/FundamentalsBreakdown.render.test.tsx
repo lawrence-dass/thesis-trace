@@ -112,6 +112,45 @@ function rows(root: HTMLElement): string[][] {
 }
 
 describe("See the full breakdown", () => {
+  it("keeps the nine-row disclosure between the per-dollar view and market value", () => {
+    const data = card(KO);
+    data.market_value = { value: 300820000000, provenance: null, reason: null, as_of: "2025-12-31", source: "tiingo" };
+    data.per_dollar = {
+      parts: [
+        { stage: "cost_of_revenue", cents: "38.4", figure: fig(18397000000, "cogs", 2025) },
+        {
+          stage: "other",
+          cents: "34.3",
+          figure: fig(16437000000, "other", 2025, "fundamentals_v1.other_from_gross_profit_minus_earnings"),
+        },
+        { stage: "earnings", cents: "27.3", figure: data.earnings },
+      ],
+      bar: true,
+      bar_reason: null,
+    };
+    const { container } = render(<FundamentalsCard data={data} cik={CIK} companyName="The Coca-Cola Company" />);
+    // Assert presence before opening, so removing the normal caller's disclosure
+    // fails an explicit assertion rather than throwing in the open helper.
+    expect(container.querySelectorAll('[data-testid="fundamentals-breakdown"]')).toHaveLength(1);
+    const details = open(container);
+    expect(rows(details)).toHaveLength(9);
+    expect(rows(details)[0]).toEqual(["Revenue", "47.94B", "100.0%", "47.06B", "100.0%", "+1.9%"]);
+    expect(rows(details)[8]).toEqual(["Earnings", "13.11B", "27.3%", "10.63B", "22.6%", "+23.3%"]);
+    const sentence = container.querySelector('[data-testid="per-dollar-sentence"]');
+    expect(sentence?.textContent).toBe(
+      "Out of every $1.00 The Coca-Cola Company brought in, it kept 27.3¢ as earnings.",
+    );
+    const marketValue = within(container).queryByText("Market value");
+    expect(marketValue).not.toBeNull();
+    expect(sentence!.compareDocumentPosition(details) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(details.compareDocumentPosition(marketValue!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      within(container).queryByText(
+        "Cents are each figure ÷ revenue, computed by ThesisTrace from the filed figures (one decimal, so they sum to $1.00).",
+      ),
+    ).not.toBeNull();
+  });
+
   it("is a closed native disclosure with a keyboard-reachable summary", () => {
     const { container } = render(<FundamentalsCard data={card(KO)} cik={CIK} companyName="Coca-Cola" />);
     const details = container.querySelector<HTMLDetailsElement>('[data-testid="fundamentals-breakdown"]')!;
