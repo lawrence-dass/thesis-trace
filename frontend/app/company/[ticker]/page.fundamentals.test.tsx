@@ -107,6 +107,7 @@ describe("company page fundamentals wiring", () => {
   it("opens the derived middle part's inputs and each part's own filing", async () => {
     responses();
     render(await CompanyPage({ params: Promise.resolve({ ticker: "KO" }) }));
+    expect(screen.queryAllByRole("button", { name: /other.*FY2025/ })).toHaveLength(1);
     fireEvent.click(screen.getByRole("button", { name: /other.*FY2025/ }));
     const derived = screen.getByRole("dialog", { name: "Citation: other · FY2025" });
     expect(derived.textContent).toContain("gross profit − net income");

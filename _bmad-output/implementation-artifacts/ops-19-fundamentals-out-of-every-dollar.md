@@ -212,6 +212,83 @@ re-derivation; never a zero-width part (AD-16).
 - Mutation `value > 0` → `>= 0` survived until `test_per_dollar_break_even_draws_no_bar`
   was added. The other 12 were caught on first try.
 
+## Codex review — 2026-12-06
+
+Reviewed aa039db against main 84a990f using docs/CODE_REVIEW.md, with independent
+blind, edge-case, acceptance and verification-gap passes. The original branch had
+two blocking findings and two should-fix verification gaps. All are fixed; status
+stays **review**, and no merge was performed.
+
+### Review Findings
+
+- [x] **F1 — Blocking: division precision changes remainder ties and can fail the overview.**
+  `backend/fundamentals/engine.py:270`. Before the fix, shares of 4 / 1 / 25 from a
+  revenue of 30 returned `13.3/3.4/83.3`; all exact fractional remainders tie, so
+  D-19-1 requires `13.4/3.3/83.3`. Valid NUMERIC(28,6) facts (revenue 0.000001,
+  cost 10000000000000000000, earnings -10000000000000000000) also raised
+  InvalidOperation. `make test-one T='tests/test_fundamentals.py
+  tests/test_per_dollar_precision.py'` reproduced three failures before the fix,
+  then passed 22 tests. Fixed in **9d37813**: exact Decimal quotient/remainder
+  arithmetic, negative-remainder floor correction, and scoped precision for both
+  allocation and the add-up guard. The tie rule was correct; the implementation's
+  recurring division was wrong. Existing fundamentals/waterfall figures stay unchanged.
+- [x] **F2 — Blocking: a small loss says “kept as earnings”.**
+  `frontend/app/components/Fundamentals.tsx:214`. Revenue 100, cost 60 and earnings
+  -0.01 legitimately allocate `60.0/40.0/0.0`, with no bar. `make web-test` exited 2:
+  `a loss allocated zero cents still says lost and names its signed amount Lost`
+  received “it kept 0.0¢ as earnings” instead of “it lost 0.0¢”. Fixed in
+  **6bd1b83**: choose the words from the served amount's sign, while still printing
+  the served cents unchanged. This is a comparison, not a cents calculation; the
+  browser neither re-rounds nor apportions a figure. Profit at 0.0¢ is tested too.
+- [x] **F3 — Should-fix: the company-page name/citation wiring was untested.**
+  `frontend/app/company/[ticker]/CompanyReport.tsx:474`. Removing only the
+  companyName prop left all original 353 frontend tests passing. The new real-page
+  tests fail both display-name and registry-name expectations under that mutation.
+  Fixed in **e3b735d**: literal full-page fixtures also open the derived middle
+  card, check its two inputs, and verify a cost part with a distinct accession and
+  document. The audit additionally removes the Fundamentals CIK prop.
+- [x] **F4 — Should-fix: the API oracle could agree with the same wrong output;
+  the figure-identity loop could be empty.** `backend/tests/test_citations_api.py:289`
+  and `backend/tests/test_fundamentals.py:269`. Replacing the serializer's value
+  with 0.0 passed all eight API tests because each part was compared only with its
+  own response's waterfall. Returning an empty parts list passed the isolated
+  identity test. Fixed in **101231b**: literal serialized values and provenance
+  for every part, revenue and earnings, plus an explicit stage-list assertion
+  before the identity loop. Each mutation now fails its named assertion; production
+  sources were restored. Focused checks: 27 passed.
+
+All nine ACs are met after the fixes. No decision attributed to Lawrence was changed.
+The full-breakdown table (#205), shared Term alignment, registry-name fallback and
+whole-page phone overflow remain outside this story.
+
+**Rendered locally:** make api on 8019 and make web on 3019. KO
+`38.4/34.3/27.3`, CCJ `72.1/11.0/16.9`, OTEX `26.3/61.5/12.2`, CP `72.5/27.5`.
+CP has two parts, the existing no-cost reason and the revenue-based definition.
+Filed (OTEX cost) and derived (CCJ other) legend chips open the expected card;
+the derived card lists gross profit 970273000 CAD minus earnings 589542000 CAD.
+SEC URLs were inspected but not opened, as required by the review guide.
+
+A same-origin iframe exercised a real **375×812** viewport and its breakpoints.
+CCJ's card spans x24–351 (327px); scrollWidth=clientWidth=325. All row names,
+amounts, cents and chips remain present. The 31.125px other segment and 47.8125px
+earnings segment hide their labels under the 3rem query; the legend and image
+accessible name retain 11.0¢ and 16.9¢. Both themes were visually inspected.
+Measured actual segment colour contrast: dark 4.71/8.16/7.23, light
+4.95/14.17/4.67, all above 4.5. The local read-only API sweep checked **14**
+currently served filers, all with positive parts and totals of exactly 100.0¢;
+the four named subjects matched the literal expectations above.
+
+**Final checks after the last review edit:** `make test` **1143 passed** (one
+existing golden-coverage warning); `make lint` clean; `make web-test` **358
+passed in 32 files**; `make web-types` and `make web-lint` clean;
+`make py F=scripts/verify_per_dollar_guards.py` **20/20 assertion-only mutations
+killed**, including all 13 original claims. Every mutant is restored in finally;
+a crash is not counted as a kill. Review servers and browser session were stopped;
+temporary probe files and webpack-only dev configuration were removed/restored.
+No dev/production rows were changed, and no SEC, Tiingo or Bank of Canada requests
+were made. Production deployment/rendering was not verified. No migration or rescore
+is needed; the existing missing-per_dollar fallback supports backend/frontend deploy order.
+
 ## Review focus
 
 - The largest-remainder helper with negative parts (floor toward negative infinity) and ties.
