@@ -10,16 +10,21 @@ code under test.
 
 from __future__ import annotations
 
+import json
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
+from pathlib import Path
 
 from sqlalchemy import select
 
 from app.models import CanonicalFact, DataQualityIssue, Filing, IssueStatus, Issuer, RawFact
 from canonicalization.canonicalize import canonicalize_issuer
 from canonicalization.mappings import seed_concept_mappings
+from ingestion.company_facts import parse_company_facts
+from raw_store.repository import persist_company_facts
 from tests.conftest import requires_db
 
+FIXTURES = Path(__file__).parent / "fixtures"
 CIK = "0000000333"
 M = 1_000_000
 
@@ -233,6 +238,42 @@ async def test_the_earliest_report_never_outranks_an_original(db_session) -> Non
     (fy17,) = await _revenue(db_session, 2017)
     assert fy17.value == Decimal("35400000000")
     assert fy17.accession_number == "0000021344-19-000099"
+
+
+@requires_db
+async def test_real_bce_fy2016_takes_the_fy2017_40f(db_session) -> None:
+    """Real EDGAR data, not a synthetic filer. BCE's trimmed fixture carries both 40-Fs
+    that disagree about FY2016 (its first XBRL comparative year, so no original):
+    the FY2017 40-F of 2018-03-14 and the FY2018 40-F of 2019-03-13. The earlier wins.
+    Equity's 18,916M also appears in a 6-K, which is not an annual report and never
+    competes."""
+    parsed = parse_company_facts(json.loads((FIXTURES / "bce_company_facts.json").read_text()))
+    await persist_company_facts(db_session, parsed, ticker="BCE")
+    await seed_concept_mappings(db_session)
+
+    await canonicalize_issuer(db_session, parsed.cik)
+
+    facts = {
+        f.canonical_concept: f
+        for f in (
+            await db_session.execute(
+                select(CanonicalFact).where(
+                    CanonicalFact.issuer_cik == parsed.cik,
+                    CanonicalFact.fiscal_year == 2016,
+                    CanonicalFact.superseded.is_(False),
+                )
+            )
+        ).scalars()
+    }
+    assert facts["ppe_net"].value == Decimal("22346000000")
+    assert facts["ppe_net"].accession_number == "0000718940-18-000012"
+    assert facts["stockholders_equity"].value == Decimal("17854000000")
+    assert facts["stockholders_equity"].accession_number == "0000718940-18-000012"
+    warnings = {
+        (i.detail["canonical_concept"], i.detail["fiscal_year"]) for i in await _open_warnings(db_session)
+    }
+    assert ("ppe_net", 2016) not in warnings
+    assert ("stockholders_equity", 2016) not in warnings
 
 
 @requires_db

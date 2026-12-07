@@ -1,6 +1,6 @@
 # Ops 35: year-end prices are fetched for every fiscal year
 
-Status: review
+Status: done (merged #236, 2026-12-07; production values arrive with the nightly run)
 Date: 2026-12-07 (re-scoped the same day by T1's evidence, see below)
 Issue: #234 (M3). Missing figures, found by Ops 32.
 

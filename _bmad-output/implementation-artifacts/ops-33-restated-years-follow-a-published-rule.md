@@ -1,6 +1,6 @@
 # Ops 33: restated earlier years follow a published rule
 
-Status: in-progress
+Status: review
 Date: 2026-12-07
 Issue: #231 (M3). Second of three data-quality stories.
 
@@ -65,7 +65,7 @@ Ops 34 is needed only if any rounding pair is left.
 - [x] T2 Failing tests first; implement D-33-1, then D-33-2.
 - [x] T3 Spine + docstring + methodology page text.
 - [x] T4 Snapshot, re-canonicalize, re-score, diff; one message naming every CIK; verify.
-- [ ] T5 Dispositions, golden entries (fixture check first), browser, mutations, PR.
+- [x] T5 Dispositions, golden entries (fixture check first), browser, mutations, PR.
 - [ ] T6 Production, step by step, after merge.
 
 ## Verification
@@ -147,6 +147,35 @@ exists and D-33-2 applies. The live candidates are exactly the dev candidates, v
 included. 2 derived figures checked by arithmetic: MSFT FY2009 SG&A 3,700M + 12,879M =
 16,579M; NKE FY2009 total liabilities 13,249.6M - 8,693.1M = 4,556.5M. Recorded as
 `engineering-findings.yaml#comparatives_without_an_original_had_no_rule`.
+
+**T5.**
+- Dispositions: BCE's 2, CP's 9 and KO's 3 `accepted` entries (14) removed from
+  `dispositions_v1.yaml` (with the now-unused precision text), noted in the file as
+  Ops 32 noted SHOP's. `make dq-dispositions`: 1 row matched (OTEX), 0 would change. On
+  dev the 14 rows are `resolved` by canonicalization, their 13.8b text kept under
+  `previous_disposition`; KO FY2017 revenue reads "…now choose 35,410,000,000 from the
+  10-K filed 2019-02-21."
+- Golden entries: none added. AAPL, KO and MSFT are `pending_fixture`, NKE is not in
+  the golden universe, and CP's fixture holds neither of its disagreeing filings. BCE's
+  holds both FY2016 40-Fs, but no BCE score moved, so a golden score entry would pin
+  nothing. Instead `test_real_bce_fy2016_takes_the_fy2017_40f` runs selection over the
+  real BCE fixture (22,346M PP&E, 17,854M equity, both from 0000718940-18-000012; the
+  6-K's 18,916M never competes). Leaving the date out of the tie test fails it.
+- Browser (dev, 1280 px, every `<details>` open, no page warmed before the rescore):
+  all 14 moved scores render at their new values (AAPL Piotroski FY2008 4, FY2009 6,
+  Sloan FY2009 -0.05; CP Piotroski FY2009 2, FY2010 4; KO Altman FY2017 3.44, Beneish
+  FY2017 -2.82, FY2018 -2.53, Piotroski FY2017 6, FY2018 7; MSFT Beneish FY2010 -2.61;
+  NKE Beneish FY2010 -3.00, Piotroski FY2009 3, FY2010 7). "Ambiguous source selection"
+  appears on none of AAPL, BCE, CP, KO, MSFT, NKE; the same search finds MSFT's 7
+  open "Conflicting sources" rows, so it can fail. The filled figures' filings are
+  linked (AAPL's 10-K/A, CP's 40-F/A, KO's FY2018 10-K). No horizontal overflow.
+- Ops 34 (#232): no rounding pair is left on dev. Close as not needed after merge,
+  once production confirms (T6).
+- Ops 35's story set to `done` (merged #236).
+- The full suite caught two guards after the T5 edits, both fixed:
+  `test_the_shipped_spec_holds_1_reader_facing_disposition` (15 → 1) and the new
+  finding added to `CURATED_SECTIONS`. After the last edit: backend 1342 passed, ruff
+  clean; vitest 405 passed, eslint clean.
 
 ## Review focus
 
