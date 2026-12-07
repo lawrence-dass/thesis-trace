@@ -120,6 +120,35 @@ proof; the production browser check remains required. The current queries are no
 vacuous when no bars render. Text enlargement and physical devices remain unverified;
 no product changes or new policy for them were added. Methodology headings remain #219.
 
+## Author check of the review fix (2026-12-07)
+
+**R1 confirmed; the grid fix is sound.** Swept all seven filers from 320 to 1500 px in
+10 px steps (119 widths each; one iframe resized in place). At every width: 0 px spread
+between bar tracks, every chip wrapped below 640 px and none from 640 px (never mixed),
+nothing in the schedule card past its edge outside the "Earlier years" scroller, and the
+narrowest track 80 px (at 370 px), 90/119 px at 640 px, 730/759 px at 1280 px.
+
+**Nit, fixed here: four width classes survived the switch to grid and did nothing.**
+`flex-1` and `min-w-12` on the bar, `w-24 flex-shrink-0` on the label and
+`w-20 flex-shrink-0` on the figure. Grid items take their width from the column template,
+so these only looked like they sized the cell. The old floor test asserted `min-w-12`
+and `flex-1`, which means its "bar minimum" mutation was caught by a class that never
+changed the layout. The real floor is the column's `minmax(3rem,1fr)`. Removed the four
+classes. The floor test now asserts that minimum in both templates, and that no row cell
+carries a width or flex class. After the edit the seven-filer sweep reproduced the same
+track widths (730/759 px at 1280, 90/119 at 640, 80 at 370), so the layout did not move.
+
+Mutations on the revised test: drop the desktop column's `minmax(3rem,…)` → the shared
+columns test and the floor test fail; restore a dead `w-24` on the label → the floor test
+fails. Restored after each.
+
+**Unrelated, not fixed here:** at 320–340 px only, MSFT's Integrity & Evidence section
+overflows by up to 26 px (unbreakable monospace strings, dev DB). Below this story's 375 px
+target; raised with Lawrence.
+
+**Checks after the last edit:** `make web-test` **386 passed** (37 files); `make web-types`
+and `make web-lint` clean.
+
 ## Review focus
 
 - 375 px was checked in a same-origin iframe in desktop Chrome, not on a real phone.

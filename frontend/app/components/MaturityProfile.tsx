@@ -94,11 +94,13 @@ export function MaturityProfileCard({
             data-testid="maturity-row"
             className="col-span-full grid grid-cols-subgrid items-center gap-x-3 gap-y-1 text-caption"
           >
-            <span className="w-24 flex-shrink-0 text-[var(--color-ink-muted)]">{bucket.label}</span>
-            {/* The track keeps a visible floor; a filed zero still has no fill. */}
+            {/* Widths come from the list's columns only: a width class on a grid
+                item would look like it sizes the cell while doing nothing. The
+                bar's visible floor is the column's minmax(3rem, ...). */}
+            <span className="text-[var(--color-ink-muted)]">{bucket.label}</span>
             <span
               data-testid="maturity-bar"
-              className="h-2 min-w-12 flex-1 overflow-hidden rounded-[var(--radius-pill)] bg-[var(--color-canvas)]"
+              className="h-2 overflow-hidden rounded-[var(--radius-pill)] bg-[var(--color-canvas)]"
             >
               {/* A filed zero draws NO bar. It is a real value — the company
                   scheduled nothing that year — and a minimum-width bar would
@@ -113,7 +115,7 @@ export function MaturityProfileCard({
                 }}
               />
             </span>
-            <span className="w-20 flex-shrink-0 text-right font-medium tabular-nums text-[var(--color-ink)]">
+            <span className="text-right font-medium tabular-nums text-[var(--color-ink)]">
               {compactAmount(bucket.value)}
             </span>
             {cik ? (

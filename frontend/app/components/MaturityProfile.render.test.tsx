@@ -58,13 +58,22 @@ describe("Repayment schedule rows on a narrow screen", () => {
     }
   });
 
-  it("the bar keeps a minimum width, so the chip cannot stay on the line by squeezing it to nothing", () => {
+  it("the bar's floor comes from the shared column, and no item width class can contradict it", () => {
     render(<MaturityProfileCard profiles={[PROFILE]} cik="0000320193" />);
-    const bars = screen.getAllByTestId("maturity-bar");
-    expect(bars).toHaveLength(2);
-    for (const bar of bars) {
-      expect(classes(bar)).toContain("min-w-12");
-      expect(classes(bar)).toContain("flex-1");
+    const rows = screen.getAllByTestId("maturity-row");
+    expect(rows).toHaveLength(2);
+    // The second column is the bar: at least 3rem, then the remaining space,
+    // at both breakpoints.
+    const list = classes(rows[0].parentElement!);
+    const templates = list.filter((c) => c.includes("grid-cols-["));
+    expect(templates).toHaveLength(2);
+    for (const t of templates) expect(t).toContain("[6rem_minmax(3rem,1fr)_5rem");
+    // A width or flex class on a grid item does nothing here; one left behind
+    // would read as if it sized the cell (Ops 24 review).
+    for (const row of rows) {
+      for (const cell of [...row.children] as HTMLElement[]) {
+        expect(classes(cell).filter((c) => /^(w-|min-w-|flex-1|flex-shrink)/.test(c))).toEqual([]);
+      }
     }
   });
 
