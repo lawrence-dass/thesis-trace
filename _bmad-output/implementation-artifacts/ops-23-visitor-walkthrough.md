@@ -85,13 +85,85 @@ https://thesis-trace.onrender.com (API), read-only.
 - **T3, grid**: each of the 22 pages in a same-origin iframe at 375 px and 1280 px, with
   `data-theme` set to light and to dark (88 renders). Checked: error text, document
   overflow, any element past the right edge outside a scroll container, and the AC 4
-  figures. **74 pass; the 14 failures are all F1** (7 filers × 2 themes, 375 px only).
+  figures. **74 renders have no document overflow; the 14 overflow cases are all F1**
+  (7 filers × 2 themes, 375 px only). These geometry checks alone do not prove the absence
+  of overlapping or internally clipped text.
   Console empty after all 88.
-- **T4, figures**: for each of the 13 filers, the values the production API serves for the
+- **Original T4, figures**: for each of the 13 filers, the values the production API serves for the
   overview (each model's `display_value` and band, each "$1" bar part in cents; 7–11 per
   filer, 128 in all) were fetched with a script and looked for in the rendered page text.
   **0 missing** at every width and theme. Limit: a single-digit Piotroski score ("9") is a
   weak text match on its own; its band label beside it is the stronger check.
+  This original check did not cover the price card and did not associate each value
+  with its card. The independent review below supersedes it for AC 4.
+
+## Codex review (2026-12-07)
+
+**Verdict: approve this walkthrough record after the verification fixes below.**
+This does not certify a clean mobile release: AC 3 remains unmet and #218 remains an
+open release blocker. Its separate fix story is intentional; no product change belongs
+in this PR. #219 remains cosmetic backlog. Neither decision was reopened.
+
+### Review findings
+
+- [x] **R1, should-fix: the figure check can accept a wrong headline and omits the price
+  card** (original lines 90–94). All three substantive reviewers independently identified
+  these AC 4 gaps; the verification-gap layer found no separate automated-test issue.
+  A DOM-only mutation changed OTEX's Overview Altman score from `1.20` to `999.99`.
+  `document.body.innerText.includes("1.20")` still returned true because the correct value
+  remained elsewhere. The replacement check reported `overview altman score`, expected
+  `1.20`, received `999.99`. A full navigation restored the page. The old verification
+  method was wrong; no stored value or rendering code was changed to match it.
+  Reproduction: `node /private/tmp/ops23-review.cjs mutation` (exit 0, negative control
+  confirmed: `pageWidePass:true`, `scopedPass:false`).
+- [x] **R2, nit: pending mobile work was described as fixed** (original lines 53–59).
+  GitHub #218 was open, and the deployed seven-page overflow still reproduced. Corrected
+  to "scheduled for v1.0; still open at review" in `12f4707`; this changes the progress
+  wording, not Lawrence's decision or the fix's scope.
+
+### Independent verification
+
+- `make py F=_scratchpad/ops23_fetch.py`: 13 production overview responses and all 22
+  scoped page responses returned 200. The one-off reader used only GET requests to
+  the two declared product domains; no database or financial-provider client was used.
+- `node /private/tmp/ops23-review.cjs`: repeated all 22 pages at true top-level viewport
+  widths 1280 and 375, in both themes (88 full document loads). CDP Runtime/Log monitoring
+  recorded no page exceptions or console errors; no error boundaries appeared. NKE
+  displayed its not-covered state in every combination; all three Mermaid diagrams
+  rendered in every architecture-page combination.
+- AC 4 now compares each Overview model card's score, fiscal year and displayed band or
+  applicability with its own API verdict. Separately checks every model's trend header
+  inside `[data-model-trend]`, its selected scored year and unavailable reason; no match
+  elsewhere on the page can satisfy these checks. Each fundamentals cents value is
+  compared in the legend row identified by its citation concept.
+- Within the price card only, checked the price operand's amount, currency and observed
+  date, fiscal year, implied annual growth and direction, horizon, historical annual
+  growth, and range endpoints against the saved API response. Suncor's unresolved run
+  retains its explicit insufficient-data badge and exact reason instead of a figure.
+  `node /private/tmp/ops23-review.cjs caps`: all 12 resolved cards' displayed market values
+  and currency prefixes agree with their own stored market-cap operand at displayed
+  precision; 0 failures, 0 console errors. The other card is Suncor's explicit absence.
+- The viewport pass reproduced exactly F1: AAPL/CP/CPB/MSFT overflow by 130 px,
+  KO/QSR/ZTS by 101 px, only at 375 in both themes (14 renders). The other 74 have no
+  document overflow. Full-page screenshots of KO dark, SU light, reverse-DCF methodology
+  light and architecture dark were visually inspected. This is representative visual
+  evidence, not a claim that geometry checks prove every possible overlap or clipping.
+- Repeated the visitor comparison flow using Add to comparison on OTEX, KO and CP,
+  then the resulting `/compare?tickers=OTEX,KO,CP` link. Its model/company cells retain
+  the API's bands, fiscal years, OTEX's FY2019 Beneish fallback and CP's missing inputs.
+- No product code, schema or formula changed. No named mutation audit applies to this
+  documentary story; the DOM-only false-pass control above exercises the review method.
+  Final backend tests/lint are run after the last edit and reported with the review.
+  Other browsers, physical phones, later cache contents and independent SEC correctness
+  remain unverified. No deploy, database write, cache purge or external filing visit occurred.
+
+### Review triage
+
+The price-card and unscoped-score findings share the incomplete figure-verification
+method (R1). The blind review's clipping/overlap concern is addressed by narrowing the
+geometry claim and stating the visual limits; no additional clipped figure was confirmed.
+The edge review initially resolved a reference relative to the wrong directory; it was
+rerun with the existing skill-root reference and completed. All four review layers finished.
 
 ## Review focus
 
