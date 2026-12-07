@@ -7720,3 +7720,31 @@ edgar_fy_label_breaks_originally_filed:
     pipeline/run.py's _primary_filing_per_year still keys on the label, so NVDA FY2011
     and SHOP FY2023 never had a year-end price fetched and have no Altman value. Moved
     to Ops 35 (#234). api/citations.py serves the label, but no page renders it.
+
+primary_filing_picker_keyed_on_edgar_label:
+  status: resolved  # Ops 35, #234; dev verified, production pending (story T5)
+  found: 2026-12-07
+  found_by: >
+    Ops 32, then Ops 35 T1 comparing dev with production's public API.
+  finding: >
+    pipeline/run.py's _primary_filing_per_year keyed one filing per EDGAR `fy` label.
+    The label is wrong on some originals (Ops 32), so NVDA's FY2010 and FY2011 10-Ks
+    shared label 2010 and SHOP's FY2022 and FY2023 40-Fs shared 2022; the second of each
+    pair never had a year-end price fetched, and Altman FY2011 (NVDA) and FY2023 (SHOP)
+    are missing on production. The same map gates Altman scoring by the canonical year,
+    so NVDA FY2014 (label 2013) was gated on the wrong filing's close and skipped on dev.
+    Separately, dev held 5 late stored year ends (BCE FY2019, OTEX FY2011, SU FY2018,
+    FY2022, FY2023): stale rows ingested 2026-07-29/08-06, before Story 12.2's
+    statement-period preference. Production's are correct (re-ingested nightly).
+  fix: >
+    Originals keyed by the year of their fiscal year end, as canonical facts are;
+    amendments keep the label (their stored year end is their own filing date, CP's
+    10-K/As) and only fill a year no original claims. make pipeline takes ARGS tickers.
+  verification: >
+    Dev, make pipeline ARGS="BCE OTEX SU NVDA SHOP" (live EDGAR, Tiingo, Bank of Canada,
+    named before fetching), full before/after diff of facts, filings, prices, FX and
+    scores: 5 year ends corrected (all equal production's), 6 year-end prices added (each
+    the last trading day on or before the year end), 4 Altman values filled: BCE FY2019
+    1.348343 and OTEX FY2011 3.548525 (equal production's to the last digit), NVDA FY2011
+    8.641628, SHOP FY2023 27.558266. No figure, FX rate or other score changed. Code-only
+    rescore before the fetch: NVDA FY2014 Altman 4.144132 appeared.
