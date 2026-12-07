@@ -23,7 +23,7 @@ from segments.kinds import materialize_segment_kind
 from segments.store import materialize_segment_payloads
 from canonicalization.canonicalize import canonicalize_issuer
 from canonicalization.mappings import MAPPING_VERSION, seed_concept_mappings
-from canonicalization.taxonomies import FINANCIAL_TAXONOMIES, supersedes
+from canonicalization.taxonomies import FINANCIAL_TAXONOMIES, is_amendment, supersedes
 from ingestion.company_facts import ParsedFact, parse_company_facts
 from ingestion.inline_xbrl import parse_instance
 from raw_store.fx_rates import upsert_fx_rate
@@ -45,14 +45,36 @@ def _primary_filing_per_year(filings) -> dict:
     existing as-originally-filed-over-restated-comparative principle. Works
     for either ParsedFiling (dataclass) or Filing (DB model) rows — both
     expose .fiscal_year/.form_type. Regime-agnostic via
-    canonicalization.taxonomies.supersedes (10-K/A -> 10-K, 40-F/A -> 40-F)."""
-    values = filings.values() if isinstance(filings, dict) else filings
+    canonicalization.taxonomies.supersedes (10-K/A -> 10-K, 40-F/A -> 40-F).
+
+    Keyed the way canonical facts are (Ops 35): an ORIGINAL by the year of its
+    fiscal year end, because a canonical fact's fiscal_year is its period_end.year
+    and scoring looks filings up by that year. EDGAR's `fy` label is wrong on some
+    originals (NVDA's FY2011 10-K is labelled 2010, the same as its FY2010 10-K), so
+    keying by it dropped one filing per collision and that year never got a
+    year-end price. An AMENDMENT keeps the label: its stored year end is its own
+    filing date (CP's 10-K/As), which would move it into the next year. It fills a
+    year only when no original claims it."""
+    values = list(filings.values() if isinstance(filings, dict) else filings)
     by_year: dict = {}
     for f in values:
-        existing = by_year.get(f.fiscal_year)
+        if is_amendment(f.form_type):
+            continue
+        year = _year_end_year(f.fiscal_year_end)
+        existing = by_year.get(year)
         if existing is None or supersedes(f.form_type, existing.form_type):
-            by_year[f.fiscal_year] = f
+            by_year[year] = f
+    for f in values:
+        if is_amendment(f.form_type):
+            by_year.setdefault(f.fiscal_year, f)
     return by_year
+
+
+def _year_end_year(fiscal_year_end) -> int:
+    """ParsedFiling carries an ISO string, Filing a date."""
+    if isinstance(fiscal_year_end, str):
+        return date.fromisoformat(fiscal_year_end).year
+    return fiscal_year_end.year
 
 
 async def scoreable_years(session: AsyncSession, issuer_cik: str) -> list[int]:
@@ -541,5 +563,24 @@ async def main(entries=None) -> None:  # pragma: no cover — live path, gated
         raise SystemExit(f"Pipeline finished with failures: {', '.join(failed)}")
 
 
+def select_entries(universe, tickers: list[str]):
+    """The universe entries for `tickers`, in universe order; all of them when empty.
+
+    So a live run fetches exactly what was named (`make pipeline ARGS="NVDA SHOP"`).
+    An unknown ticker stops the run before any fetch rather than being skipped.
+    """
+    if not tickers:
+        return list(universe)
+    wanted = {t.upper() for t in tickers}
+    unknown = wanted - {e.ticker for e in universe}
+    if unknown:
+        raise SystemExit(f"Not in the universe: {', '.join(sorted(unknown))}")
+    return [e for e in universe if e.ticker in wanted]
+
+
 if __name__ == "__main__":  # pragma: no cover
-    asyncio.run(main())
+    import sys
+
+    from pipeline.universe import PHASE1_UNIVERSE
+
+    asyncio.run(main(select_entries(PHASE1_UNIVERSE, sys.argv[1:])))

@@ -143,6 +143,8 @@ CURATED_SECTIONS = (
     "ops_21_score_history_render",
     "prod_db_pool_fills_supabase_session_limit",
     "edgar_fy_label_breaks_originally_filed",
+    "primary_filing_picker_keyed_on_edgar_label",
+    "make_user_values_ran_as_shell_code",
     "story_13_5a_cpb_segment_concepts_mapped",
     "story_13_5b_segment_payloads_materialized",
     "story_13_5c_segment_kinds_recorded",
