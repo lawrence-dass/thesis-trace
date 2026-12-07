@@ -9,10 +9,12 @@
 // A real <button>, like Term's, so Enter/Space open it for free.
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { citationCard, isDerivedCitation } from "./citations";
 import { useCitations } from "./CitationContext";
 import { ExternalLinkIcon } from "./icons";
+import { citationPosition } from "./citationPosition";
 
 export function CitationChip({
   cik,
@@ -44,6 +46,7 @@ export function CitationChip({
 
   const wrapperRef = useRef<HTMLSpanElement>(null);
   const chipRef = useRef<HTMLButtonElement>(null);
+  const cardRef = useRef<HTMLSpanElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const cardId = `${id}-card`;
 
@@ -57,6 +60,24 @@ export function CitationChip({
     if (returnFocus) chipRef.current?.focus();
   }
 
+  useLayoutEffect(() => {
+    if (!open) return;
+    function position() {
+      if (!chipRef.current || !cardRef.current) return;
+      const point = citationPosition(chipRef.current.getBoundingClientRect(), cardRef.current.getBoundingClientRect(),
+        { width: window.innerWidth, height: window.innerHeight });
+      cardRef.current.style.left = `${point.left}px`;
+      cardRef.current.style.top = `${point.top}px`;
+    }
+    position();
+    window.addEventListener("resize", position);
+    window.addEventListener("scroll", position, true);
+    return () => {
+      window.removeEventListener("resize", position);
+      window.removeEventListener("scroll", position, true);
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     closeRef.current?.focus();
@@ -64,7 +85,7 @@ export function CitationChip({
       if (e.key === "Escape") close(true);
     }
     function onPointer(e: MouseEvent) {
-      if (wrapperRef.current && !wrapperRef.current.contains(e.target as Node)) close(false);
+      if (!wrapperRef.current?.contains(e.target as Node) && !cardRef.current?.contains(e.target as Node)) close(false);
     }
     document.addEventListener("keydown", onKey);
     document.addEventListener("mousedown", onPointer);
@@ -98,15 +119,16 @@ export function CitationChip({
         ) : null}
         <span aria-hidden className="text-[0.6rem]">▾</span>
       </button>
-      {card ? (
+      {card ? createPortal(
         <span
+          ref={cardRef}
           id={cardId}
           role="dialog"
           aria-label={`Citation: ${card.heading}`}
-          className="absolute left-0 top-[calc(100%+6px)] z-30 block w-[min(440px,88vw)] rounded-md border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-4 text-left text-[0.8rem] normal-case leading-relaxed tracking-normal text-[var(--color-ink-muted)] shadow-xl"
+          className="fixed left-3 top-3 z-50 block max-h-[calc(100vh-24px)] w-[min(440px,calc(100vw-24px))] overflow-y-auto rounded-md border border-[var(--color-border-strong)] bg-[var(--color-surface)] p-4 text-left text-[0.8rem] normal-case leading-relaxed tracking-normal text-[var(--color-ink-muted)] shadow-xl"
         >
           <span className="mb-1 flex items-start justify-between gap-2">
-            <span className="text-[0.9rem] font-semibold text-[var(--color-ink)]">{card.heading}</span>
+            <span className="min-w-0 break-words text-[0.9rem] font-semibold text-[var(--color-ink)]">{card.heading}</span>
             <button
               ref={closeRef}
               type="button"
@@ -131,13 +153,13 @@ export function CitationChip({
               {card.inputs.map((input) => (
                 <span
                   key={input.concept}
-                  className="flex justify-between gap-2 border-b border-dashed border-[var(--color-border)] py-1"
+                  className="flex flex-wrap justify-between gap-2 border-b border-dashed border-[var(--color-border)] py-1"
                 >
-                  <span>
+                  <span className="min-w-0">
                     {input.label}
                     {input.derived ? <span className="ml-1 uppercase text-[var(--color-signal-caveat)]">derived</span> : null}
                     {input.sourceTag ? (
-                      <code className="block text-[0.72rem] text-[var(--color-ink-faint)]">{input.sourceTag}</code>
+                      <code className="block break-all text-[0.72rem] text-[var(--color-ink-faint)]">{input.sourceTag}</code>
                     ) : null}
                   </span>
                   <span className="whitespace-nowrap font-mono tabular-nums">
@@ -151,7 +173,7 @@ export function CitationChip({
               ))}
             </span>
           ) : null}
-          <span className="mb-3 grid grid-cols-[88px_1fr] gap-x-2.5 gap-y-1">
+          <span className="mb-3 grid grid-cols-[88px_minmax(0,1fr)] gap-x-2.5 gap-y-1">
             {card.sourceTag ? (
               <>
                 <span className="text-[var(--color-ink-faint)]">Filed as</span>
@@ -165,7 +187,7 @@ export function CitationChip({
               </>
             ) : null}
             <span className="text-[var(--color-ink-faint)]">Accession</span>
-            <span className="font-mono">{card.accessionNumber}</span>
+            <span className="break-all font-mono">{card.accessionNumber}</span>
           </span>
           {card.notes
             .filter((n) => n.kind !== "inline")
@@ -200,7 +222,7 @@ export function CitationChip({
               All files in this filing ↗
             </a>
           ) : null}
-        </span>
+        </span>, document.body,
       ) : null}
     </span>
   );
