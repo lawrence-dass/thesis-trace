@@ -31,12 +31,18 @@ function classes(el: HTMLElement): string[] {
 }
 
 describe("Repayment schedule rows on a narrow screen", () => {
-  it("each row wraps instead of overflowing its card", () => {
+  it("every row shares the same columns, so a wrapped chip cannot change one bar's scale", () => {
     render(<MaturityProfileCard profiles={[PROFILE]} cik="0000320193" />);
     const rows = screen.getAllByTestId("maturity-row");
     expect(rows).toHaveLength(2);
+    const list = rows[0].parentElement!;
+    expect(classes(list)).toContain("grid");
+    expect(classes(list)).toContain("grid-cols-[6rem_minmax(3rem,1fr)_5rem]");
+    expect(classes(list)).toContain("sm:grid-cols-[6rem_minmax(3rem,1fr)_5rem_max-content]");
     for (const row of rows) {
-      expect(classes(row)).toContain("flex-wrap");
+      expect(classes(row)).toContain("grid");
+      expect(classes(row)).toContain("grid-cols-subgrid");
+      expect(classes(row)).toContain("col-span-full");
     }
   });
 
@@ -45,17 +51,33 @@ describe("Repayment schedule rows on a narrow screen", () => {
     const chips = screen.getAllByTestId("maturity-chip");
     expect(chips).toHaveLength(2);
     for (const chip of chips) {
-      expect(classes(chip)).toContain("ml-auto");
+      expect(classes(chip)).toContain("justify-self-end");
+      expect(classes(chip)).toContain("col-span-full");
+      expect(classes(chip)).toContain("sm:col-span-1");
       expect(chip.querySelector("button")?.textContent).toContain("FY2026");
     }
   });
 
   it("the bar keeps a minimum width, so the chip cannot stay on the line by squeezing it to nothing", () => {
     render(<MaturityProfileCard profiles={[PROFILE]} cik="0000320193" />);
-    for (const bar of screen.getAllByTestId("maturity-bar")) {
+    const bars = screen.getAllByTestId("maturity-bar");
+    expect(bars).toHaveLength(2);
+    for (const bar of bars) {
       expect(classes(bar)).toContain("min-w-12");
       expect(classes(bar)).toContain("flex-1");
     }
+  });
+
+  it("keeps both filed labels, figures and citation concepts beside their rows", () => {
+    render(<MaturityProfileCard profiles={[PROFILE]} cik="0000320193" />);
+    const rows = screen.getAllByTestId("maturity-row");
+    expect(rows).toHaveLength(2);
+    expect(rows[0].children[0].textContent).toBe("Within 1 year");
+    expect(rows[0].children[2].textContent).toBe("9.99B");
+    expect(rows[0].querySelector("button")?.textContent).toContain("debt_maturity_year_1");
+    expect(rows[1].children[0].textContent).toBe("After year 5");
+    expect(rows[1].children[2].textContent).toBe("45.51B");
+    expect(rows[1].querySelector("button")?.textContent).toContain("debt_maturity_thereafter");
   });
 
   it("without a CIK there is no chip and no empty wrapper", () => {

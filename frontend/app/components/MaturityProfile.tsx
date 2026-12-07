@@ -82,20 +82,20 @@ export function MaturityProfileCard({
         <span className="text-caption text-[var(--color-ink-faint)]">FY{latest.fiscal_year}</span>
       </div>
 
-      <ul className="space-y-1.5">
+      {/* Shared columns keep every bar on the same scale. Independent flex rows
+          can wrap only the longer tail citation, making that one track much wider.
+          Below sm all citations occupy a second line; above it they share one
+          intrinsic-width column, leaving every bar exactly the same track width. */}
+      <ul className="grid grid-cols-[6rem_minmax(3rem,1fr)_5rem] gap-x-3 gap-y-1.5 sm:grid-cols-[6rem_minmax(3rem,1fr)_5rem_max-content]">
         {latest.buckets.map((bucket) => (
-          // The row WRAPS (Ops 24): on a phone the citation chip does not fit
-          // beside label, bar and figure, and a non-wrapping row pushed the whole
-          // page sideways. The chip drops to its own line, right-aligned under the
-          // figure; where it fits, the row stays on one line.
+          // Use the list's columns so chip length never changes one bar's scale.
           <li
             key={bucket.canonical_concept}
             data-testid="maturity-row"
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption"
+            className="col-span-full grid grid-cols-subgrid items-center gap-x-3 gap-y-1 text-caption"
           >
             <span className="w-24 flex-shrink-0 text-[var(--color-ink-muted)]">{bucket.label}</span>
-            {/* min-w-12: the bar's basis is 0, so without a floor the chip would
-                stay on the line by squeezing the bar to nothing. */}
+            {/* The track keeps a visible floor; a filed zero still has no fill. */}
             <span
               data-testid="maturity-bar"
               className="h-2 min-w-12 flex-1 overflow-hidden rounded-[var(--radius-pill)] bg-[var(--color-canvas)]"
@@ -117,7 +117,7 @@ export function MaturityProfileCard({
               {compactAmount(bucket.value)}
             </span>
             {cik ? (
-              <span data-testid="maturity-chip" className="ml-auto">
+              <span data-testid="maturity-chip" className="col-span-full justify-self-end sm:col-span-1">
                 <CitationChip
                   cik={cik}
                   accessionNumber={bucket.accession_number}
