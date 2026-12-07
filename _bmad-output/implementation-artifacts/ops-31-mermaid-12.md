@@ -76,9 +76,11 @@ colours, every position changed, and the shape narrower and taller (2959 × 1751
 config defaults (`flowchart` section) showed why: `wrappingWidth` 200 → 120 and a new
 `minNodeWidth: 120` (plus `look: neo`, `theme: redux-color`, which ours already override).
 
-**After pinning all four (AC 2–4):** all 6 diagram × theme pairs **identical** to the
-baseline: viewBox to the sub-pixel, every node and cluster position and size, all label
-text, all fills. No error box; no console error on load.
+**After pinning all four (AC 2–4):** the six diagram × theme pairs preserve viewBox,
+counts, labels, centres and colour sets. They are not identical in every node size:
+Mermaid 12 widens the Investor / Analyst stadium outline (see the Codex review below).
+No error box or console error. Whether that upstream shape correction satisfies
+D-31-1's unchanged-output intent is awaiting Lawrence's decision.
 
 **Each option is necessary** (one removed at a time, re-measured, restored):
 - no `layout` → both flowcharts fully re-laid out (pipeline 1011 × 5058); 62 positions moved
@@ -100,3 +102,82 @@ node width"). The test asserts the literal config mermaid receives.
   metrics could still shift a wrap, as they could on mermaid 11.
 - The four pins keep 11's look only for the options measured; a later 12.x default
   change would need the same before/after measurement.
+
+## Codex review (2026-12-07)
+
+Review of f5e8b9e in a separate worktree under `docs/CODE_REVIEW.md`. Four independent
+review layers completed. The upgrade renders and removes the production advisory,
+but the strict unchanged-output decision remains pending; status stays `review`.
+
+### Review findings
+
+- [x] [Review][Patch][Nit] F1: the verification claim that every node size is identical
+  was wrong (`ops-31-mermaid-12.md:79`). Corrected the claim above. In both themes,
+  Investor / Analyst changes from 234.4599304 × 78 to 247.0388031 × 78 SVG units;
+  its transform remains `translate(2466.71875, 47)`. At the fitted 1440 px viewport,
+  width changes 98.10217 → 103.36536 px. Node, edge and label counts, all other measured
+  node/cluster geometry and all viewBoxes match. This is real geometry, not antialiasing.
+- [ ] [Review][Decision] Q1: does the wider stadium satisfy D-31-1? Recommendation:
+  accept and document the upstream shape correction. No labels, centres, colours or
+  overall diagram dimensions change. A config option cannot restore the old outline:
+  Mermaid 12's stadium renderer adds cap-width minimums for multiline labels, while 11
+  used `bbox.width + height / 4 + paddingX`. Reproduced in installed renderer code
+  (`mermaid/dist/chunks/mermaid.core/chunk-GZTWQ64R.mjs:4383` versus 11's
+  `mermaid.esm/chunk-BULPQSRM.mjs:3745`). Requiring identical outlines would need a
+  renderer patch or source change outside the four-option/no-source-edit boundary.
+  Lawrence has been asked; no answer or exception is assumed.
+
+### Independent checks
+
+- **AC 1 met:** locked Mermaid 12.4.1, KaTeX 0.18.10, Vitest 3.2.7. `npm audit --json`
+  exits 1 with three entries, all Vitest-related (`vitest`, `tinypool`, `@vitest/mocker`).
+  `npm audit --omit=dev --json` exits 0 with zero advisories. No KaTeX/Mermaid finding.
+- **AC 2 met:** three real diagrams render in both themes without the error box or
+  console/runtime errors. Diagram sources are unchanged.
+- **AC 3 met:** direct 11.17.2/12.4.1 comparison: system 17 nodes/5 clusters/16 edges,
+  pipeline 31/9/33, sequence 14 actor rectangles/25 message arrows. Every label and
+  viewBox matches between versions. Measured viewBoxes are
+  `-139.8046875 0 2958.7265625 1751.426513671875`,
+  `0 0 2422.984375 3991.92724609375`, and `-50 -10 3140 2367`.
+- **AC 4 partial, awaiting Q1:** all six screenshot pairs captured and compared.
+  Pipeline and sequence dark screenshots are pixel-identical. Light images have small
+  raster differences (sequence maximum channel difference 6); visual inspection found
+  no diagram rearrangement or palette change. System's stadium outline is wider in both
+  themes, confirmed by native-size screenshots and `getBBox` values. This is explicitly
+  reported rather than described as exact parity.
+- **AC 5 met:** each of `layout`, `look`, `wrappingWidth` and `minNodeWidth` independently
+  removed; each `make web-test` exits 2 with a named assertion failure in
+  `MermaidDiagram keeps mermaid 11's layout on mermaid 12 (Ops 31) > pins dagre, the
+  classic look, and mermaid 11's wrap and node width`. Four caught, source restored.
+  The test waits for rendering, asserts initialization once and uses literal expectations.
+- **AC 6:** required final frontend commands and backend checks run after this record's
+  last edit; exact counts are in the review completion report.
+
+Temporary probes in the review environment:
+`node /private/tmp/ops31-compare.cjs` exits 1 for the real stadium difference and
+non-identical screenshots; saved measurements are not treated as a parity pass.
+`node /private/tmp/ops31-actor.cjs` exits 0, recording the native dimensions and matching
+transform. Screenshots: `/private/tmp/ops31-actor-11.png` and `ops31-actor-12.png`.
+`make py F=backend/.venv/ops31_mutations.py` checks the four assertion failures and restores
+the source in `finally`. The baseline uses the prior review's production build, verified
+as Mermaid 11.17.2 with identical architecture source, styles and renderer component.
+
+### Rejected review suggestions
+
+- **low — a persistent real-render browser harness:** the current mock only pins config,
+  so future renderer versions could ignore those options without a unit-test failure.
+  That limitation is real; this version receives the independent browser comparison above.
+  Adding browser-verification infrastructure is outside the bounded dependency upgrade.
+  Both blind and verification-gap reports have this disposition.
+- **low — add a precise Node minimum to contributor docs:** upstream requires 22.12+,
+  installed Node is 22.12.0, and CI selects current Node 22. No deploy/install failure
+  was reproduced. README precision is outside the version/four-options-only boundary.
+- **false as a new finding — restore older Safari diagrams:** the Safari 17.4 floor is
+  explicitly recorded in this story; adding static fallbacks expands the agreed scope.
+
+Upstream release notes and advisory were checked:
+[Mermaid 12 release](https://github.com/mermaid-js/mermaid/releases/tag/mermaid%4012.0.0),
+[KaTeX advisory](https://github.com/advisories/GHSA-238p-pmpm-9mq7).
+No dev/production rows changed, financial-provider requests, deploy or merge. Production,
+physical devices, older Safari and other browser engines were not verified. No Ops 31
+entry exists in sprint status, so it is unchanged.
