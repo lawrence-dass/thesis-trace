@@ -21,7 +21,8 @@ _sessionmaker: async_sessionmaker | None = None
 # EMAXCONNSESSION (2026-12-07). The budget must fit a zero-downtime deploy's old
 # and new API instances (5 + 5), its migration (1, NullPool) and the nightly
 # pipeline, which shares this engine and holds 1-2 at a time. No request holds
-# more than one connection; a burst past 5 waits on pool_timeout, it does not fail.
+# more than one connection; a burst past 5 waits up to pool_timeout (30 s), then
+# raises TimeoutError if no connection becomes available (HTTP 500 in the API).
 POOL_SIZE = 3
 MAX_OVERFLOW = 2
 

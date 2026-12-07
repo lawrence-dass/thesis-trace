@@ -7671,4 +7671,5 @@ prod_db_pool_fills_supabase_session_limit:
     1 + the nightly pipeline (same engine, 1-2 in use: one filer at a time) = 12-13 of 15.
     All four at their maximum would be 16; that needs a pipeline holding 5, which its
     sequential loop does not. No request holds more than one connection; past 5, requests
-    wait on pool_timeout (30 s) rather than fail.
+    wait up to pool_timeout (30 s), then raise TimeoutError if no connection is available
+    (HTTP 500 in the API).

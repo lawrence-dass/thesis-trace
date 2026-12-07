@@ -29,8 +29,8 @@ builds its engine from the same `get_engine()`.
 Worst case with 3 + 2 is one over, but it needs all four holders at their maximum at
 once; old + new + migration + a typical pipeline (1-2: it runs one session at a time) is
 12-13. No request holds more than one connection (no `asyncio.gather` over sessions in
-`backend/`), queries take milliseconds, and a request beyond 5 waits up to `pool_timeout`
-(30 s) rather than failing.
+`backend/`). A checkout beyond 5 waits up to `pool_timeout` (30 s); if no connection
+becomes available it raises SQLAlchemy `TimeoutError`, which the API returns as HTTP 500.
 
 ## Boundaries
 
