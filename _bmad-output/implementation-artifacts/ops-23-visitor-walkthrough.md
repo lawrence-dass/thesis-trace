@@ -52,13 +52,13 @@ visitor would see it. Fix only what is broken or wrong; everything else goes to 
 - [x] T5 Triage every finding; open issues; ask Lawrence about any blocking one.
 - [x] T6 Record the results below; PR closing #192.
 
-**AC 3 is not met on seven company pages at 375 px.** That is F1, and #218 fixes it.
+**AC 3 is not met on seven company pages at 375 px.** That is F1; #218 tracks its required fix.
 This story's job was to find and triage, so it closes with the finding recorded.
 
 ## Findings
 
 - **F1: the repayment schedule pans the page sideways at 375 px.** Triage: **blocking,
-  fixed in v1.0 as its own story, #218** (Lawrence, 2026-12-07: a page that pans sideways on
+  scheduled for v1.0 as its own story, #218; still open at review** (Lawrence, 2026-12-07: a page that pans sideways on
   every phone counts as broken there).
   AAPL, CP, CPB, MSFT overflow by 130 px; KO, QSR, ZTS by 101 px; both themes. Each
   `MaturityProfile.tsx` row (line 87) is one non-wrapping flex line: label `w-24`, bar,
