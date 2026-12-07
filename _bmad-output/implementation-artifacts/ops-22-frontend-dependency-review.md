@@ -1,6 +1,6 @@
 # Ops 22: No moderate-or-higher production dependency advisories
 
-Status: review
+Status: done (merged #216; Vercel served Next.js 16.5.0 from 07:25:34Z on 2026-12-07, and all 13 company pages returned 200 with their trend cards)
 Date: 2026-12-07
 Issue: closes #191 (M3: v1.0 released, due 2027-01-15).
 
