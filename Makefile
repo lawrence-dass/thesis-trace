@@ -26,6 +26,11 @@ WEB_PORT ?= 3001
 USER_VARS := ARGS F T Q M YES APPLY API_PORT WEB_PORT
 $(foreach v,$(USER_VARS),$(eval override $(v) := $$(value $(v))))
 export $(USER_VARS)
+# Make also copies every command-line value into MAKEFLAGS (via MAKEOVERRIDES) and hands
+# it to every recipe; GNU Make 4 EXPANDS that copy, so `$(shell ...)` in a value ran on
+# Linux/CI even with the line above (Make 3.81 on macOS does not). Every sub-make here
+# passes its values explicitly, and the exported literals above reach it anyway.
+MAKEOVERRIDES :=
 
 .DEFAULT_GOAL := help
 .PHONY: help test test-one lint api web web-lint web-test web-build web-types \
