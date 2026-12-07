@@ -27,7 +27,7 @@ export function MarketSourceChip({ source }: { source: MarketSourceData }) {
     <span
       data-market-source={source.kind}
       title={`${WHAT[source.kind]}: ${source.value_display} (${label}, ${source.date}). Market data, not an SEC filing.`}
-      className="inline-flex items-center gap-1 rounded-[var(--radius-chip)] border border-dashed border-[var(--color-border)] px-2 py-0.5 text-[var(--text-caption)] text-[var(--color-ink-faint)]"
+      className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-[var(--radius-chip)] border border-dashed border-[var(--color-border)] px-2 py-0.5 text-[var(--text-caption)] text-[var(--color-ink-faint)]"
     >
       <span>{label}</span>
       <span aria-hidden>·</span>

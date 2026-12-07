@@ -97,7 +97,10 @@ export function CitationChip({
   }, [open]);
 
   return (
-    <span ref={wrapperRef} className="relative inline-block">
+    // max-w-full + flex-wrap (Ops 29): a chip wider than its space wraps its parts onto a
+    // second line rather than sticking out of its card (a 260 px chip in a 230 px phone
+    // card). Where it fits, which is everywhere above a phone, nothing changes.
+    <span ref={wrapperRef} className="relative inline-block max-w-full">
       <button
         ref={chipRef}
         type="button"
@@ -106,7 +109,7 @@ export function CitationChip({
         aria-controls={cardId}
         aria-haspopup="dialog"
         style={{ font: "inherit" }}
-        className="inline-flex items-center gap-1 rounded-[var(--radius-chip)] border border-[var(--color-border)] bg-transparent px-2 py-0.5 text-[var(--text-caption)] text-[var(--color-ink-faint)] transition-colors hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-link)] aria-expanded:border-[var(--color-border-strong)] aria-expanded:text-[var(--color-ink)]"
+        className="inline-flex max-w-full flex-wrap items-center gap-1 rounded-[var(--radius-chip)] border border-[var(--color-border)] bg-transparent px-2 py-0.5 text-[var(--text-caption)] text-[var(--color-ink-faint)] transition-colors hover:border-[var(--color-border-strong)] hover:text-[var(--color-ink-muted)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-link)] aria-expanded:border-[var(--color-border-strong)] aria-expanded:text-[var(--color-ink)]"
       >
         <span>{label ?? canonicalConcept}</span>
         {label ? <span aria-hidden>·</span> : null}

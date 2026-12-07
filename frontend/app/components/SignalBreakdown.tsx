@@ -22,6 +22,7 @@
 // every API since Ops 17 does, even when empty. Vercel ships on merge, ahead of Render:
 // an older API's page stays exactly the four-column table Ops 14 drew, rather than a
 // Sources column of dashes the API never had the data to fill.
+import type { ReactNode } from "react";
 import conceptLabels from "../lib/conceptLabels.json";
 import signalLabels from "../lib/signalLabels.json";
 import { Badge, signalVariant } from "./ui/Badge";
@@ -77,20 +78,35 @@ export function SignalName({ signalKey }: { signalKey: string }) {
   return isTermId(signalKey) ? <Term id={signalKey}>{label}</Term> : <>{label}</>;
 }
 
-/** The column name, shown inside each cell only when the table stacks on a phone. */
+/** The column name, shown inside each cell only while the table is stacked. */
 function StackLabel({ children }: { children: string }) {
-  return <span className="mr-2 text-[var(--color-ink-faint)] sm:hidden">{children}</span>;
+  return <span className="mr-2 text-[var(--color-ink-faint)] @3xl:hidden">{children}</span>;
+}
+
+// Stacked or table follows the CARD's width, not the viewport's (Ops 29, D-29-1). The
+// component table needs ~725 px (Component, Input, Weight, Adds, and a 260 px source
+// chip), and at a 768 px viewport its card is only 678 px wide, so no viewport breakpoint
+// fits it without guessing the page's padding. `@3xl` is 48 rem (768 px) of card. The
+// scroll wrapper is a fallback only: a future, longer source label scrolls inside the
+// card rather than the page. The container is this div, never the table: an inline-size
+// container cannot size itself from its contents.
+function Fit({ children }: { children: ReactNode }) {
+  return (
+    <div className="@container" data-breakdown-container>
+      <div className="overflow-x-auto">{children}</div>
+    </div>
+  );
 }
 
 const TABLE = "w-full border-collapse text-sm";
-const HEAD = "hidden sm:table-header-group";
+const HEAD = "hidden @3xl:table-header-group";
 const TH =
   "border-b border-[var(--color-border)] px-2 py-1.5 text-left text-[0.6875rem] font-medium uppercase tracking-[var(--tracking-label)] text-[var(--color-ink-faint)]";
 const TH_NUM = `${TH} text-right`;
-const ROW = "block border-b border-[var(--color-border)] py-2 last:border-0 sm:table-row sm:py-0";
-const TD = "block px-0 py-0.5 sm:table-cell sm:px-2 sm:py-2 sm:align-middle";
-const TD_NUM = `${TD} font-mono tabular-nums text-[var(--color-ink-muted)] sm:text-right`;
-const FOOT = "block border-t border-[var(--color-border-strong)] pt-2 sm:table-row";
+const ROW = "block border-b border-[var(--color-border)] py-2 last:border-0 @3xl:table-row @3xl:py-0";
+const TD = "block px-0 py-0.5 @3xl:table-cell @3xl:px-2 @3xl:py-2 @3xl:align-middle";
+const TD_NUM = `${TD} font-mono tabular-nums text-[var(--color-ink-muted)] @3xl:text-right`;
+const FOOT = "block border-t border-[var(--color-border-strong)] pt-2 @3xl:table-row";
 
 /** A signal's sources: filing chips (linked to EDGAR), then market-data chips. */
 function SourcesCell({ signal, cik }: { signal: BreakdownSignal; cik?: string }) {
@@ -126,6 +142,7 @@ function SourcesCell({ signal, cik }: { signal: BreakdownSignal; cik?: string })
 function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
   const met = lens.signals.filter((s) => s.status === "pass").length;
   return (
+    <Fit>
     <table className={TABLE} data-breakdown="condition">
       <thead className={HEAD}>
         <tr>
@@ -134,7 +151,7 @@ function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
           <th className={TH}>Sources</th>
         </tr>
       </thead>
-      <tbody className="block sm:table-row-group">
+      <tbody className="block @3xl:table-row-group">
         {lens.signals.map((s) => (
           <tr key={s.signal_key} className={ROW} data-signal={s.signal_key}>
             <td className={TD} data-cell="result">
@@ -155,7 +172,7 @@ function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
         ))}
       </tbody>
       {lens.signals.length > 1 ? (
-        <tfoot className="block sm:table-footer-group">
+        <tfoot className="block @3xl:table-footer-group">
           <tr className={FOOT}>
             <td className={`${TD} font-medium text-[var(--color-ink)]`} colSpan={3} data-footer>
               {met} of {lens.signals.length} met
@@ -164,6 +181,7 @@ function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
         </tfoot>
       ) : null}
     </table>
+    </Fit>
   );
 }
 
@@ -175,6 +193,7 @@ function ArithmeticTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
   const unbroken = lens.signals.some((s) => s.status !== "insufficient_data" && s.contribution_display == null);
   return (
     <>
+    <Fit>
     <table className={TABLE} data-breakdown="component">
       <thead className={HEAD}>
         <tr>
@@ -185,14 +204,14 @@ function ArithmeticTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
           {withSources ? <th className={TH}>Sources</th> : null}
         </tr>
       </thead>
-      <tbody className="block sm:table-row-group">
+      <tbody className="block @3xl:table-row-group">
         {lens.signals.map((s) => {
           const missing = s.status === "insufficient_data";
           return (
             <tr key={s.signal_key} className={ROW} data-signal={s.signal_key}>
-              {/* One line from sm up: with the Sources column (Ops 17) a long name like
+              {/* One line as a table: with the Sources column (Ops 17) a long name like
                   "Market Value of Equity" wrapped, and its Term button centred the lines. */}
-              <td className={`${TD} font-medium text-[var(--color-ink)] sm:whitespace-nowrap`} data-cell="component">
+              <td className={`${TD} font-medium text-[var(--color-ink)] @3xl:whitespace-nowrap`} data-cell="component">
                 <SignalName signalKey={s.signal_key} />
                 {missing ? <span className="sr-only"> (insufficient data)</span> : null}
               </td>
@@ -215,27 +234,28 @@ function ArithmeticTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
         {lens.constant_display ? (
           <tr className={ROW} data-signal="constant">
             <td className={`${TD} text-[var(--color-ink-muted)]`}>Constant</td>
-            <td className={`${TD_NUM} hidden sm:table-cell`} />
-            <td className={`${TD_NUM} hidden sm:table-cell`} />
+            <td className={`${TD_NUM} hidden @3xl:table-cell`} />
+            <td className={`${TD_NUM} hidden @3xl:table-cell`} />
             <td className={TD_NUM} data-cell="adds">
               <StackLabel>= Adds</StackLabel>
               {lens.constant_display}
             </td>
-            {withSources ? <td className={`${TD} hidden sm:table-cell`} /> : null}
+            {withSources ? <td className={`${TD} hidden @3xl:table-cell`} /> : null}
           </tr>
         ) : null}
       </tbody>
-      <tfoot className="block sm:table-footer-group">
+      <tfoot className="block @3xl:table-footer-group">
         <tr className={FOOT}>
           <td className={`${TD} font-medium text-[var(--color-ink)]`}>Score</td>
-          <td className={`${TD} hidden sm:table-cell`} colSpan={2} />
+          <td className={`${TD} hidden @3xl:table-cell`} colSpan={2} />
           <td className={`${TD_NUM} font-semibold text-[var(--color-ink)]`} data-footer>
             {lens.aggregate_value === null ? "Insufficient data" : (lens.display_value ?? DASH)}
           </td>
-          {withSources ? <td className={`${TD} hidden sm:table-cell`} /> : null}
+          {withSources ? <td className={`${TD} hidden @3xl:table-cell`} /> : null}
         </tr>
       </tfoot>
     </table>
+    </Fit>
     {unbroken ? (
       <p className="text-xs text-[var(--color-ink-faint)]" data-unbroken-note>
         The breakdown of this score was not stored when it was computed, so its parts are not shown.
