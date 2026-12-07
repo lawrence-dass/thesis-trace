@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import importlib
 import os
 from pathlib import Path
+import runpy
 import subprocess
+import sys
+
+import pytest
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -35,3 +40,50 @@ def test_pipeline_rejects_shell_metacharacters_before_running_any_command(tmp_pa
     assert "refusing:" in result.stdout
     assert "UV_ARG=" not in result.stdout
     assert not any(line == "OPS35_UNSAFE_ARG" for line in result.stdout.splitlines())
+
+
+def test_make_pipeline_forwards_both_named_tickers(tmp_path) -> None:
+    result = _offline_make(tmp_path, "NVDA SHOP")
+
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines() == [
+        "UV_ARG=<run>", "UV_ARG=<python>", "UV_ARG=<-m>", "UV_ARG=<pipeline.run>",
+        "UV_ARG=<NVDA>", "UV_ARG=<SHOP>",
+    ]
+
+
+@pytest.mark.parametrize(("arguments", "expected", "exit_message"), [
+    (["shop", "NVDA"], ["0001045810", "0001594805"], "Pipeline finished with failures"),
+    ([], ["0001045810", "0001594805", "0000718940"], "Pipeline finished with failures"),
+    (["NVDA", "ZZZZ"], [], "Not in the universe: ZZZZ"),
+])
+def test_pipeline_module_applies_ticker_arguments_before_fetching(
+    monkeypatch, arguments, expected, exit_message,
+) -> None:
+    import app.db
+    import ingestion.edgar
+    import pipeline.universe
+
+    # Load dependencies with the real universe before executing the CLI afresh;
+    # their module-level metadata must not retain our small test universe.
+    importlib.import_module("pipeline.run")
+    # Run the actual __main__ block and main loop. The first provider boundary is
+    # inert and fails each selected issuer before any session or later fetch opens.
+    monkeypatch.setattr(app.db, "get_sessionmaker", lambda: object())
+    monkeypatch.setattr(pipeline.universe, "PHASE1_UNIVERSE", [
+        pipeline.universe.UniverseEntry("NVDA", "Nvidia", "0001045810"),
+        pipeline.universe.UniverseEntry("SHOP", "Shopify", "0001594805"),
+        pipeline.universe.UniverseEntry("BCE", "BCE", "0000718940"),
+    ])
+    fetched = []
+
+    async def offline_fetch(cik):
+        fetched.append(cik)
+        raise RuntimeError("offline command-boundary probe")
+
+    monkeypatch.setattr(ingestion.edgar, "fetch_company_facts", offline_fetch)
+    monkeypatch.setattr(sys, "argv", ["pipeline.run", *arguments])
+    monkeypatch.delitem(sys.modules, "pipeline.run", raising=False)
+    with pytest.raises(SystemExit, match=exit_message):
+        runpy.run_module("pipeline.run", run_name="__main__")
+    assert fetched == expected
