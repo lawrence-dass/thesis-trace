@@ -44,6 +44,8 @@ from api.schemas import (
     MaturityBucketOut,
     MaturityProfileOut,
     NearTermDebtShareOut,
+    PerDollarOut,
+    PerDollarPartOut,
     Provenance,
     ReportFooterOut,
     RewardRiskItemOut,
@@ -60,7 +62,7 @@ from api.schemas import (
 from canonicalization.mappings import DERIVATION_RULES, MAPPING_VERSION
 from debt.engine import DENOMINATOR_CONCEPT, NUMERATOR_CONCEPT, shares_for_facts
 from debt.profile import PROFILE_CONCEPTS, profile_for_facts
-from fundamentals.engine import FUNDAMENTALS_CONCEPTS, FundamentalsFigure, fundamentals_for_facts
+from fundamentals.engine import FUNDAMENTALS_CONCEPTS, FundamentalsFigure, fundamentals_for_facts, per_dollar
 from raw_store.market_prices import resolve_fye_price
 from report_footer.engine import FormulaVersion, build_report_footer
 from pipeline.universe import PHASE1_UNIVERSE
@@ -482,6 +484,22 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
             )
             for bar in fund.waterfall
         ]
+        # Ops 19: each part reuses its waterfall bar's serialized figure, so a
+        # legend chip cites exactly what that bar cited.
+        figure_by_stage = {bar.stage: bar.figure for bar in waterfall}
+        split = per_dollar(fund)
+        per_dollar_out = (
+            PerDollarOut(
+                parts=[
+                    PerDollarPartOut(stage=p.stage, cents=str(p.cents), figure=figure_by_stage[p.stage])
+                    for p in split.parts
+                ],
+                bar=split.bar,
+                bar_reason=split.bar_reason,
+            )
+            if split is not None
+            else None
+        )
 
         market_value = FundamentalsFigureOut(value=None, reason="No shares outstanding on file for this fiscal year")
         shares_fact = next(
@@ -522,6 +540,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
             earnings=_fundamentals_figure_out(fund.earnings, derived_concept="net_income", anchor=anchor),
             market_value=market_value,
             waterfall=waterfall,
+            per_dollar=per_dollar_out,
         )
 
     # Reverse DCF (Epic 6). READS THE MATERIALIZED ROW — it does not solve (AD-1).

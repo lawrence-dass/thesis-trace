@@ -7450,3 +7450,66 @@ ops_18b_citation_card:
     only; physical Enter activation was not independently verified (BrowserAct sent
     trusted Enter events without native button activation). Production remains
     unverified; the story remains review, never merged here.
+  production_verified_2026_12_06: >
+    Live KO "revenue FY2025" card: 47,941,000,000 USD, us-gaap:Revenues, Inline
+    viewer link to ko-20251231.htm. overview/changes/citations on Render all 200 with
+    generation 191c5f3728bd9af0722a5f777bd25be8.
+
+ops_19_per_dollar_render:
+  status: done
+  found: 2026-12-06
+  found_by: >
+    Ops 19 (closes #204): the Fundamentals block as "out of every $1 of revenue". No
+    EDGAR fetch, no mapping change: cents are computed in Python from the four
+    canonical facts Story 10.4 already verified.
+  question: >
+    Do the served cents sum to exactly $1.00 for every live filer, and do the page's
+    labels and widths show exactly those strings?
+  finding: >
+    HALF-UP ROUNDING MISSES $1.00 ON LIVE DATA: prod /overview figures (2026-12-06)
+    round to CCJ 99.9 (72.1/10.9/16.9) and OTEX 100.1 (26.3/61.5/12.3). Largest
+    remainder (D-19-1) gives CCJ 72.1/11.0/16.9 and OTEX 26.3/61.5/12.2. All 13 dev
+    filers then sum to 100.0, all profitable, all with a drawable bar. In every live
+    case cost + other + earnings equals revenue exactly; the D-19-5 guard (no split when
+    a filed gross profit breaks that) has no live instance. CPB differs between dev
+    (FY2025, 69.6/24.5/5.9) and prod (FY2026, 71.9/24.0/4.1) only because prod's nightly
+    run already has FY2026.
+  rendered_2026_12_06: >
+    make api + make web, Chrome, subjects by code path: KO (three parts, 38.4/34.3/27.3),
+    OTEX (largest remainder removes a tenth, 26.3/61.5/12.2), CCJ (adds one,
+    72.1/11.0/16.9), CP (no cost of revenue: two parts plus the not-disclosed reason,
+    middle definition reads "revenue minus earnings"). Dark and light theme. KO's
+    derived "other FY2025" chip opened Ops 18b's card: gross profit 29,544,000,000 -
+    net income 13,107,000,000, the fundamentals_v1 path Ops 18b recorded as not
+    reachable from any chip. No console errors.
+  phone_width: >
+    The window could not be resized, so the card was narrowed to 358px in place (no
+    breakpoints fire). That found two defects, both fixed before review: the legend's
+    name column (1fr) would not shrink, pushing amounts and cents 21px out of the card
+    (now minmax(0,1fr)); and a narrow segment clipped its label (CCJ 11.0 in 35px), now
+    hidden by a CSS container query under 3rem. Real phone breakpoints are unverified.
+  method_note: >
+    T6 mutations, each confirmed caught then restored: floor -> half-up, floor ->
+    truncate toward zero, smallest remainder gets the tenth, ties to the later part,
+    bar always true, bar for value >= 0 (SURVIVED until
+    test_per_dollar_break_even_draws_no_bar was added), absent stage as a zero part,
+    no add-up check, every part cites earnings (API), segment width from the amount,
+    middle definition never revenue-based, zero-cents segments drawn, "lost" keeps the
+    minus sign. Contrast of each segment label on its fill computed from the theme hex
+    values: lowest 4.67 (light, earnings).
+  codex_review_2026_12_06: >
+    Two blocking fixes: exact Decimal quotient/remainder allocation replaces
+    recurring division, which chose the wrong winner for 4/1/25 of 30 and raised
+    InvalidOperation on valid extreme NUMERIC inputs; the loss wording now follows
+    the served amount's sign when its cents allocate to 0.0. Two verification gaps
+    fixed: actual company-page name/CIK/citation wiring, and literal API figures
+    instead of comparison only to the same response's waterfall. The identity test
+    now asserts the complete stage list before looping. Separate commits and
+    reproductions are recorded in the story. Real 375x812 viewport checked in both
+    themes; CCJ's narrow labels hide correctly and every legend value remains.
+    Actual contrast minimum 4.67. Local read-only sweep: 14 currently served filers
+    sum to 100.0 cents; KO/CCJ/OTEX/CP match literals. Final checks after the last
+    edit: backend 1143 passed, frontend 358 passed (32 files), lint/types clean,
+    scripts/verify_per_dollar_guards.py 20/20 assertion-only mutations killed.
+    No dev/production writes or financial-provider requests; SEC URLs inspected
+    only. No migration/rescore needed. Story remains review; production unverified.

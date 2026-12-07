@@ -1,14 +1,17 @@
-// Fundamentals summary and earnings waterfall (Story 10.4, D12). Canonical
-// facts only — no ThesisTrace judgment, unlike RewardsRisks or the debt cards,
-// so there is no `attribution` field to render (AD-8). "Other" (gross profit,
-// or revenue when gross profit is not disclosed, down to net income) is plain
-// arithmetic between two filed figures, cited as derived rather than filed
-// (AD-19) — same shape as reverse DCF's free_cash_flow operand.
+// Fundamentals: "out of every $1 of revenue" (Ops 19, #204; replaces Story 10.4's
+// waterfall). Canonical facts only, and no ThesisTrace judgment, so there is no
+// `attribution` field (AD-8).
+//
+// THE CENTS ARE THE API'S. Each part's `cents` is a decimal string the backend
+// computed so the parts sum to exactly 100.0 (D-19-1). The page prints that string
+// and sizes the bar segment from it, and does no arithmetic on figures, so the
+// label and the width cannot disagree.
 
 import { Card } from "./ui/Card";
 import { CitationChip } from "./ui/CitationChip";
-import { DERIVATION_LABEL, edgarFilingUrl } from "./ui/citations";
 import { compactAmount } from "./ui/format";
+import { Term } from "./ui/Term";
+import type { TermId } from "./ui/termDefinitions";
 
 export type Provenance = {
   accession_number: string;
@@ -27,10 +30,27 @@ export type FundamentalsFigure = {
 
 export type WaterfallStage = "revenue" | "cost_of_revenue" | "gross_profit" | "other" | "earnings";
 
+/** Still served (D-19-4); the page reads only an absent stage's reason from it. */
 export type WaterfallBar = {
   stage: WaterfallStage;
   bar_type: "total" | "decrease";
   figure: FundamentalsFigure;
+};
+
+export type PerDollarStage = "cost_of_revenue" | "other" | "earnings";
+
+export type PerDollarPart = {
+  stage: PerDollarStage;
+  /** Cents of each revenue dollar, one decimal place: "38.4", "-10.0". */
+  cents: string;
+  figure: FundamentalsFigure;
+};
+
+export type PerDollar = {
+  parts: PerDollarPart[];
+  /** False when a part is zero or negative: no bar, `bar_reason` instead. */
+  bar: boolean;
+  bar_reason: string | null;
 };
 
 export type Fundamentals = {
@@ -39,219 +59,53 @@ export type Fundamentals = {
   earnings: FundamentalsFigure;
   market_value: FundamentalsFigure;
   waterfall: WaterfallBar[];
+  /** Optional: an `/overview` cached from before Ops 19 has none, and the API sends
+   *  null when there is no honest split (D-19-5). The card then shows no bar. */
+  per_dollar?: PerDollar | null;
 };
 
-const STAGE_LABEL: Record<WaterfallStage, string> = {
-  revenue: "Revenue",
-  cost_of_revenue: "Cost of revenue",
-  gross_profit: "Gross profit",
-  other: "Other",
-  earnings: "Earnings",
+const PART_STYLE: Record<PerDollarStage, { fill: string; text: string }> = {
+  // WCAG AA for the label on each fill, both themes (Ops 19, computed): cost
+  // 4.71 dark / 4.95 light, other 8.16 / 14.17, earnings 7.23 / 4.67.
+  cost_of_revenue: { fill: "var(--color-ink-faint)", text: "var(--color-surface)" },
+  other: { fill: "var(--color-brand-100)", text: "var(--color-ink)" },
+  earnings: { fill: "var(--color-brand-500)", text: "var(--color-surface)" },
 };
 
-export type WaterfallSegment = {
-  stage: WaterfallStage;
-  label: string;
-  barType: "total" | "decrease";
-  present: boolean;
-  top: number;
-  bottom: number;
-  value: number | null;
-  reason: string | null;
-  provenance: Provenance | null;
-};
+const OTHER_FROM_REVENUE = "fundamentals_v1.other_from_revenue_minus_earnings";
 
-/** Turns the API's bar list into drawable [top, bottom] rectangles.
- *
- *  An ABSENT bar is skipped without moving the running total — the engine
- *  already computes "other" relative to whichever anchor actually resolved
- *  (gross profit when known, revenue when cost detail is not disclosed at
- *  all), so the sequence of PRESENT bars alone closes correctly on earnings
- *  with no reconciliation needed here. Never draws an absent bar as a
- *  zero-height rectangle (Story 10.4 AC) — it is omitted from `segments` and
- *  the caller renders its `reason` instead.
- */
-export function waterfallSegments(bars: WaterfallBar[]): WaterfallSegment[] {
-  let runningTotal = 0;
-  const segments: WaterfallSegment[] = [];
-  for (const bar of bars) {
-    const value = bar.figure.value;
-    if (value === null) {
-      segments.push({
-        stage: bar.stage,
-        label: STAGE_LABEL[bar.stage],
-        barType: bar.bar_type,
-        present: false,
-        top: runningTotal,
-        bottom: runningTotal,
-        value: null,
-        reason: bar.figure.reason,
-        provenance: null,
-      });
-      continue;
-    }
-    if (bar.bar_type === "total") {
-      segments.push({
-        stage: bar.stage,
-        label: STAGE_LABEL[bar.stage],
-        barType: "total",
-        present: true,
-        top: value,
-        bottom: 0,
-        value,
-        reason: null,
-        provenance: bar.figure.provenance,
-      });
-      runningTotal = value;
-    } else {
-      const next = runningTotal - value;
-      segments.push({
-        stage: bar.stage,
-        label: STAGE_LABEL[bar.stage],
-        barType: "decrease",
-        present: true,
-        top: runningTotal,
-        bottom: next,
-        value,
-        reason: null,
-        provenance: bar.figure.provenance,
-      });
-      runningTotal = next;
-    }
-  }
-  return segments;
+function otherTermId(part: PerDollarPart): TermId {
+  return part.figure.provenance?.derivation === OTHER_FROM_REVENUE
+    ? "running-the-business-from-revenue"
+    : "running-the-business-from-gross-profit";
 }
 
-// Fixed-pixel-like viewBox (NOT a 0-100 percentage box). A percentage viewBox
-// paired with `preserveAspectRatio="none"` independently stretches X and Y to
-// fill the container, and this card's container is far wider than it is
-// tall — that anisotropic stretch mangled every text glyph into an illegible
-// smear (confirmed live 2026-08-27, CP and Suncor both). The fix is a viewBox
-// shaped like the chart actually is, scaled UNIFORMLY: `width: 100%` with no
-// CSS height lets the browser derive height from the viewBox's own aspect
-// ratio, so text and bars scale together and stay legible at any card width.
-const WIDTH = 700;
-const BAR_AREA_HEIGHT = 140;
-const TOP_PADDING = 26; // room for a value label above the tallest bar
-const BOTTOM_PADDING = 26; // room for a stage label below the baseline
-const BASELINE_Y = TOP_PADDING + BAR_AREA_HEIGHT;
-const TOTAL_HEIGHT = BASELINE_Y + BOTTOM_PADDING;
-const BAR_GAP = 20;
+/** Plain text for one part, used in the bar's accessible name. */
+function partName(stage: PerDollarStage, lost: boolean): string {
+  if (stage === "cost_of_revenue") return "cost of making what it sold";
+  if (stage === "other") return "running the business, interest and tax";
+  return lost ? "lost" : "kept as earnings";
+}
 
-function WaterfallChart({ bars, cik }: { bars: WaterfallBar[]; cik?: string }) {
-  const segments = waterfallSegments(bars);
-  const present = segments.filter((s) => s.present);
-  const maxValue = Math.max(1, ...present.flatMap((s) => [s.top, s.bottom]));
-  const scale = (v: number) => (v / maxValue) * BAR_AREA_HEIGHT;
+/** "-10.0" → "10.0", for the "it lost N¢" sentence. Text only, no arithmetic. */
+function unsigned(cents: string): string {
+  return cents.startsWith("-") ? cents.slice(1) : cents;
+}
 
-  const n = segments.length;
-  const barWidth = (WIDTH - BAR_GAP * (n - 1)) / n;
-
+function Chip({ figure, cik }: { figure: FundamentalsFigure; cik?: string }) {
+  if (!cik || !figure.provenance) return null;
   return (
-    // NOT role="img": that tells assistive tech to flatten everything inside
-    // into one non-interactive picture, which would make the per-bar
-    // citation links below unreachable by keyboard or screen reader even
-    // though they are real <a> elements in the DOM. aria-label alone still
-    // gives the chart as a whole an accessible name.
-    <svg
-      viewBox={`0 0 ${WIDTH} ${TOTAL_HEIGHT}`}
-      className="block w-full"
-      aria-label="Revenue to earnings waterfall"
-    >
-      {segments.map((seg, i) => {
-        const x = i * (barWidth + BAR_GAP);
-        if (!seg.present) {
-          // Absent bar: a dashed baseline marker, never a drawn rectangle —
-          // the reason is surfaced as text beneath the chart, not in the SVG,
-          // so it stays readable to a screen reader (AD-16).
-          return (
-            <g key={seg.stage}>
-              <line
-                x1={x}
-                x2={x + barWidth}
-                y1={BASELINE_Y}
-                y2={BASELINE_Y}
-                stroke="var(--color-border-strong)"
-                strokeWidth={1.5}
-                strokeDasharray="5,4"
-              />
-              <text
-                x={x + barWidth / 2}
-                y={BASELINE_Y + 20}
-                textAnchor="middle"
-                fontSize={16}
-                fill="var(--color-ink-faint)"
-                className="uppercase"
-              >
-                {seg.label}
-              </text>
-            </g>
-          );
-        }
-        const yTop = BASELINE_Y - scale(Math.max(seg.top, seg.bottom));
-        const height = Math.max(scale(Math.abs(seg.top - seg.bottom)), 2);
-        const fill = seg.barType === "total" ? "var(--color-brand-500)" : "var(--color-ink-faint)";
-        const content = (
-          <g>
-            <rect x={x} y={yTop} width={barWidth} height={height} rx={4} fill={fill} />
-            <text
-              x={x + barWidth / 2}
-              y={yTop - 8}
-              textAnchor="middle"
-              fontSize={18}
-              fill="var(--color-ink-muted)"
-              className="font-mono tabular-nums"
-            >
-              {compactAmount(seg.value ?? 0)}
-            </text>
-            <text
-              x={x + barWidth / 2}
-              y={BASELINE_Y + 20}
-              textAnchor="middle"
-              fontSize={16}
-              fill="var(--color-ink-faint)"
-              className="uppercase"
-            >
-              {seg.label}
-            </text>
-          </g>
-        );
-        // Every present bar cites its own provenance (Story 10.4 AC) — a
-        // derived bar (gross profit, other) says so rather than implying a
-        // filed line item (AD-19). A `title` ATTRIBUTE, never an SVG <title>
-        // child: a child causes a real hydration mismatch (Story 10.2).
-        if (cik && seg.provenance) {
-          const derivation = seg.provenance.derivation ?? null;
-          const title = derivation
-            ? `Derived, not filed: computed as ${DERIVATION_LABEL[derivation] ?? derivation}. Opens the source filing for that balance-sheet date (accession ${seg.provenance.accession_number}) — it contains the inputs, not this figure.`
-            : `View source filing on SEC EDGAR (accession ${seg.provenance.accession_number})`;
-          return (
-            <a
-              key={seg.stage}
-              href={edgarFilingUrl(cik, seg.provenance.accession_number)}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={title}
-            >
-              {content}
-            </a>
-          );
-        }
-        return <g key={seg.stage}>{content}</g>;
-      })}
-    </svg>
+    <CitationChip
+      cik={cik}
+      accessionNumber={figure.provenance.accession_number}
+      canonicalConcept={figure.provenance.canonical_concept}
+      fiscalYear={figure.provenance.fiscal_year}
+      derivation={figure.provenance.derivation ?? null}
+    />
   );
 }
 
-function StatTile({
-  label,
-  figure,
-  cik,
-}: {
-  label: string;
-  figure: FundamentalsFigure;
-  cik?: string;
-}) {
+function StatTile({ label, figure, cik }: { label: string; figure: FundamentalsFigure; cik?: string }) {
   return (
     <div className="space-y-1">
       <div className="text-caption font-semibold uppercase tracking-[var(--tracking-label)] text-[var(--color-ink-faint)]">
@@ -263,13 +117,7 @@ function StatTile({
             {compactAmount(figure.value)}
           </div>
           {figure.provenance && cik ? (
-            <CitationChip
-              cik={cik}
-              accessionNumber={figure.provenance.accession_number}
-              canonicalConcept={figure.provenance.canonical_concept}
-              fiscalYear={figure.provenance.fiscal_year}
-              derivation={figure.provenance.derivation ?? null}
-            />
+            <Chip figure={figure} cik={cik} />
           ) : figure.as_of ? (
             <p className="text-caption text-[var(--color-ink-faint)]">
               As of {figure.as_of}
@@ -284,10 +132,156 @@ function StatTile({
   );
 }
 
-export function FundamentalsCard({ data, cik }: { data: Fundamentals | null | undefined; cik?: string }) {
-  if (!data) return null;
+function PerDollarBar({ parts, lost }: { parts: PerDollarPart[]; lost: boolean }) {
+  const label = `Of each dollar of revenue: ${parts
+    .map((p) => `${p.cents} cents ${partName(p.stage, lost)}`)
+    .join(", ")}`;
+  return (
+    // role="img" is safe here, unlike the old SVG: the bar holds no links, and the
+    // chips live in the legend below.
+    <div
+      role="img"
+      aria-label={label}
+      data-testid="per-dollar-bar"
+      className="flex h-11 overflow-hidden rounded border border-[var(--color-border)]"
+    >
+      {parts
+        // A part whose cents round to 0.0 has no width (AD-16); its row still shows.
+        .filter((p) => p.cents !== "0.0")
+        .map((p) => (
+          <div
+            key={p.stage}
+            data-stage={p.stage}
+            style={{ width: `${p.cents}%`, background: PART_STYLE[p.stage].fill, color: PART_STYLE[p.stage].text }}
+            // A container query hides the label when the segment is narrower than
+            // the label (CCJ's 11.0¢ at phone width): pure CSS, no measuring and no
+            // arithmetic on the figure. The legend and aria-label still give it.
+            className="@container flex items-center justify-center overflow-hidden whitespace-nowrap font-mono text-label font-semibold tabular-nums"
+          >
+            <span className="@max-[3rem]:invisible">{p.cents}¢</span>
+          </div>
+        ))}
+    </div>
+  );
+}
 
-  const absentStages = data.waterfall.filter((b) => b.figure.value === null);
+function LegendRow({
+  swatch,
+  name,
+  figure,
+  cents,
+  cik,
+  total = false,
+}: {
+  swatch: string | null;
+  name: React.ReactNode;
+  figure: FundamentalsFigure;
+  cents: string;
+  cik?: string;
+  total?: boolean;
+}) {
+  const rule = total ? "border-t border-[var(--color-border)] pt-2" : "";
+  return (
+    <div className={`col-span-4 grid grid-cols-subgrid items-baseline ${rule}`} data-testid="legend-row">
+      {/* Top-aligned, so an open Term definition doesn't pull the swatch down. */}
+      <span aria-hidden className="mt-1 h-3 w-3 self-start rounded-sm" style={swatch ? { background: swatch } : undefined} />
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-label text-[var(--color-ink)]">
+        {name}
+        <Chip figure={figure} cik={cik} />
+      </span>
+      <span className="text-right font-mono text-label tabular-nums text-[var(--color-ink-muted)]">
+        {figure.value !== null ? compactAmount(figure.value) : ""}
+      </span>
+      <span className="text-right font-mono text-label tabular-nums text-[var(--color-ink)]">{cents}</span>
+    </div>
+  );
+}
+
+function PerDollarView({
+  data,
+  perDollar,
+  companyName,
+  cik,
+}: {
+  data: Fundamentals;
+  perDollar: PerDollar;
+  companyName: string;
+  cik?: string;
+}) {
+  const earnings = perDollar.parts.find((p) => p.stage === "earnings");
+  // Rounding can allocate 0.0 cents to a small loss. Choose words from the
+  // served amount's sign; continue printing the served cents without arithmetic.
+  const lost = earnings !== undefined && earnings.figure.value !== null && earnings.figure.value < 0;
+  const absentCost = data.waterfall.find((b) => b.stage === "cost_of_revenue" && b.figure.value === null);
+
+  return (
+    <div className="space-y-3">
+      {earnings ? (
+        <p className="text-body leading-relaxed text-[var(--color-ink)]" data-testid="per-dollar-sentence">
+          Out of every <b>$1.00</b> {companyName} brought in, it{" "}
+          {lost ? (
+            <>
+              lost <b>{unsigned(earnings.cents)}¢</b>.
+            </>
+          ) : (
+            <>
+              kept <b>{earnings.cents}¢</b> as earnings.
+            </>
+          )}
+        </p>
+      ) : null}
+
+      {perDollar.bar ? (
+        <PerDollarBar parts={perDollar.parts} lost={lost} />
+      ) : (
+        <p className="text-caption leading-relaxed text-[var(--color-ink-faint)]" data-testid="per-dollar-bar-reason">
+          {perDollar.bar_reason}
+        </p>
+      )}
+      {absentCost?.figure.reason ? (
+        <p className="text-caption leading-relaxed text-[var(--color-ink-faint)]">{absentCost.figure.reason}</p>
+      ) : null}
+
+      {/* minmax(0,1fr): the name column shrinks and wraps at phone width rather than
+          pushing the amount and cents out of the card. */}
+      <div className="grid grid-cols-[0.75rem_minmax(0,1fr)_auto_auto] gap-x-3 gap-y-2">
+        {perDollar.parts.map((p) => (
+          <LegendRow
+            key={p.stage}
+            swatch={PART_STYLE[p.stage].fill}
+            name={
+              p.stage === "cost_of_revenue" ? (
+                "Cost of making what it sold"
+              ) : p.stage === "other" ? (
+                <Term id={otherTermId(p)}>Running the business, interest &amp; tax</Term>
+              ) : lost ? (
+                "Lost"
+              ) : (
+                "Kept as earnings"
+              )
+            }
+            figure={p.figure}
+            cents={`${p.cents}¢`}
+            cik={cik}
+          />
+        ))}
+        <LegendRow swatch={null} name="Revenue" figure={data.revenue} cents="$1.00" cik={cik} total />
+      </div>
+    </div>
+  );
+}
+
+export function FundamentalsCard({
+  data,
+  cik,
+  companyName,
+}: {
+  data: Fundamentals | null | undefined;
+  cik?: string;
+  companyName?: string;
+}) {
+  if (!data) return null;
+  const perDollar = data.per_dollar ?? null;
 
   return (
     <Card className="space-y-4">
@@ -298,26 +292,26 @@ export function FundamentalsCard({ data, cik }: { data: Fundamentals | null | un
         <span className="text-caption text-[var(--color-ink-faint)]">FY{data.fiscal_year}</span>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <StatTile label="Revenue" figure={data.revenue} cik={cik} />
-        <StatTile label="Earnings" figure={data.earnings} cik={cik} />
-        <StatTile label="Market value" figure={data.market_value} cik={cik} />
-      </div>
-
-      <div>
-        <WaterfallChart bars={data.waterfall} cik={cik} />
-        {absentStages.length > 0 ? (
-          <p className="mt-1 text-caption leading-relaxed text-[var(--color-ink-faint)]">
-            {absentStages.map((b) => b.figure.reason).filter(Boolean)[0]}
+      {perDollar ? (
+        <>
+          <PerDollarView data={data} perDollar={perDollar} companyName={companyName ?? "The company"} cik={cik} />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StatTile label="Market value" figure={data.market_value} cik={cik} />
+          </div>
+          <p className="border-t border-[var(--color-border)] pt-2 text-caption leading-relaxed text-[var(--color-ink-faint)]">
+            Cents are each figure ÷ revenue, computed by ThesisTrace from the filed figures (one decimal, so
+            they sum to $1.00).
           </p>
-        ) : null}
-      </div>
-
-      <p className="border-t border-[var(--color-border)] pt-2 text-caption leading-relaxed text-[var(--color-ink-faint)]">
-        &quot;Other&quot; is gross profit minus earnings (or revenue minus earnings when cost of
-        revenue is not disclosed) — operating expenses, interest and tax combined, computed by
-        ThesisTrace from filed figures rather than filed itself.
-      </p>
+        </>
+      ) : (
+        // No split to show (a stale cached response, or D-19-5): the filed figures
+        // alone, never cents computed here.
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <StatTile label="Revenue" figure={data.revenue} cik={cik} />
+          <StatTile label="Earnings" figure={data.earnings} cik={cik} />
+          <StatTile label="Market value" figure={data.market_value} cik={cik} />
+        </div>
+      )}
     </Card>
   );
 }

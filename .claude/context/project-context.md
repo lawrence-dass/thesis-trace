@@ -368,3 +368,9 @@
   column (KO FY2016 → FY2018 10-K), and an EDGAR path built from the accession's filer-agent
   prefix instead of the company CIK points to a folder that doesn't exist.
   [Source: `.mockups/citations/index.html`, issue #207]
+- **After a deploy, a fallback can hide a fault as easily as stale data. Call the
+  production API directly before you trust it.** Right after the 18b deploy, the live KO
+  page showed filing-only cards. That is what a stale Vercel cache produces, and also what
+  a snapshot failing behind Supabase's pooler would produce. Only curling
+  thesis-trace.onrender.com's three endpoints (all 200, one shared `generation`) told
+  the two apart. [Source: PR #209 deploy, 2026-12-06]

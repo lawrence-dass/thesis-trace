@@ -1,6 +1,8 @@
 # Ops 18b: Citations open a card, then the filing's main document
 
-Status: review
+Status: done (merged #209; live card verified on KO 2026-12-06: 47,941,000,000 USD,
+us-gaap:Revenues, Inline XBRL link to ko-20251231.htm; overview/changes/citations share
+generation 191c5f37)
 Date: 2026-12-06
 Issue: closes #207 (M2: Page ready, due 2027-01-08). Ops 18a (#208, merged and in production
 2026-12-06) stored each filing's main document and Inline XBRL flag.

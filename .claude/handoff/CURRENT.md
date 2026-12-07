@@ -1,49 +1,53 @@
-# Handover — 2026-12-06 08:01 | Claude Code (Opus 5.5)
+# Handover — 2026-12-06 17:59 | Claude Code (Opus 5.5)
 
 ## Mode
 Task complete
 
 ## Focus
-- **Task**: Ops 18a — every filing knows its main document (part of #207, M2)
-- **Branch**: claude/207-citation-card-2026-12-05 (worktree .worktrees/207-citations)
-- **State**: complete-pending-review (PR #208, awaiting Codex)
-- **Progress**: all ACs met except AC 9 (production backfill, after merge)
+- **Task**: Ops 18b — citation card (#207, closed by PR #209)
+- **Branch**: main @ 84a990f (all work merged; no open PR)
+- **State**: complete — one post-deploy check outstanding
+- **Progress**: 18a + 18b merged and backend deployed; M2 left: #204, #205, #206
 
 ## Resume Point
-When Codex's review of PR #208 lands: check each Codex commit one by one (CLAUDE.md
-story rule 6), re-run `make test`, `make lint`, `make py F=scripts/verify_filing_document_guards.py`,
-then tell Lawrence "safe to merge" or what is wrong. Never merge. After he merges and deploys:
-`make prod-check` (expect e5b9a3c7d214) → `make prod-filing-documents` (dry run, expect 211)
-→ YES=1 only after his explicit yes → dry run again (expect 0). Then start Ops 18b.
+Confirm the live citation card, then start #204. The backend deploy
+(dep-dcb076t9el5s73avojdg) went live 00:55Z. At 00:58Z the live KO page showed
+filing-only cards ("couldn't be loaded") because Vercel's cached /overview predates the
+`generation` stamp. Direct API calls proved the backend healthy (all three endpoints 200,
+same generation 191c5f37…). Open https://thesis-trace.vercel.app/company/KO, click
+"revenue FY2025": expect 47,941,000,000 USD, us-gaap:Revenues, and an "Open the 10-K"
+link to the sec.gov/ix viewer. If still filing-only after 02:00Z, compare the generation
+of thesis-trace.onrender.com/api/companies/KO/{overview,changes,citations} first.
 
 ## Uncommitted Files
-None in this worktree. Main checkout: `frontend/next-env.d.ts` (Next.js regenerates it; harmless).
+- `.claude/settings.local.json.bak-2026-10-08` (never commit)
+- this handover (CURRENT.md + archive copy) — carry into the next session's first PR
 
 ## What Happened This Session
-- 13.8b merged (#203) and deployed (034829b); Epic 13 done; M1 + M2 issues closed early.
-- Mockups chosen: Fundamentals "out of every $1" + breakdown (#204, #205), score trend cards (#206), citation card (#207). All four pulled INTO v1.0 M2 by Lawrence.
-- #207 split: Ops 18a (this PR) stores filings.primary_document / is_inline_xbrl; Ops 18b serves a per-page citation map + builds the card and closes #207.
-- Live EDGAR submissions fetched for 14 filers (approved); 211/211 annual filings covered; recorded `ops_18a_filing_documents`.
+- 18a: reviewed Codex's 9 commits, merged #208, deployed, wrote 194 prod filings with Lawrence's yes; CPB FY2026 filled by the 18:48Z nightly run (prod: 195 filings, 0 missing)
+- 18b: story, endpoint, card, browser pass, 19/19 mutations; PR #209
+- Codex round on #209: 6 blocking + 1 should-fix, all fixed by Codex; I checked all 9 commits and fixed one more gap myself (998050c: fundamentals_v1 inputs must share the chip's accession); 32/32 mutations
+- #209 merged; backend deployed; prod-check up to date (e5b9a3c7d214, no migration)
 
 ## Decisions Made
-- Card data = ONE citation map per page (new /api/companies/{ticker}/citations, fetched server-side, client provider). Do NOT extend the 7 provenance shapes. No CORS exists; no click-time fetch.
-- Production applies the committed snapshot backend/ingestion/snapshots/filing_documents.json; never re-fetches EDGAR.
-- 40-F card note says statements MAY be in an exhibit (BCE FY2025 yes, CP FY2014 no).
-- Viewer link only when is_inline_xbrl is true; no date heuristic. EDGAR paths use the COMPANY CIK, never the accession prefix.
-- Build order after 18b: #204 → #205 → #206, then M3 (#191-#194).
+- D-18b-2 (Lawrence, A): restated keys show filing + reason, never a value, tag or inputs
+- Page uses the citation map only when overview/changes/citations share a `generation`; otherwise filing-only cards (Codex 0be984f, accepted)
+- Citation values are exact decimal strings, not floats (1e31d3a)
 
 ## Context Needed
-- Approved card design: .mockups/citations/index.html (4 paths: filed, derived, 40-F, comparative-year filing). .mockups is NOT in .gitignore — don't commit it.
-- Derived inputs come from derivations spec operands (canonicalization/mappings/specs/derivations_v6.yaml); fundamentals_v1.* rules separately.
-- Chip call sites: grep `<CitationChip` in frontend/app (WhatChanged, Fundamentals, SignalBreakdown, ReverseDcf, MaturityProfile, AcquiredBrands, ProvenanceFooter, page.tsx).
+- Production DB sits behind Supabase's pooler; the REPEATABLE READ, READ ONLY snapshot works there (verified)
+- `make web-build` defaults to :8000 (riskpulse); run it with NEXT_PUBLIC_API_BASE_URL=http://localhost:8001
+- Story file still says `Status: review`; set it to done after the live check
 
 ## Next Action
-Codex had already pushed 9 commits (a1cc8e3..083acbb) when this handover was written; get its written verdict from Lawrence, then check those commits one by one as in Resume Point.
+1. Live-card check above; then set the 18b story Status to done in its first PR.
+2. `git worktree remove .worktrees/18b-citation-card` and `.worktrees/pr-ops18b-review` (both merged).
+3. Start #204 (fundamentals "out of every $1", M2 due Jan 8): story file first, from the 2026-12-05 mockup choice.
 
 ## References
-- _bmad-output/implementation-artifacts/ops-18a-every-filing-knows-its-main-document.md
-- GitHub issue #207 (spec + split comment), PR #208
-- project-context.md: .claude/context/project-context.md (Learnings — 2026-12-06 added)
+- _bmad-output/implementation-artifacts/ops-18b-citations-open-a-card-then-the-main-document.md
+- _bmad-output/implementation-artifacts/engineering-findings.yaml (ops_18b_citation_card)
+- project-context.md: .claude/context/project-context.md (new 2026-12-06 learning: verify a post-deploy fallback via the API)
 
 ---
-*Generated by /session-end — 2026-12-06 08:01*
+*Generated by /session-end — 2026-12-06 17:59*
