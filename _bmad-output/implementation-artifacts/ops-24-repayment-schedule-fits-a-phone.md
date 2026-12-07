@@ -164,5 +164,5 @@ deployment status or `grid-cols-[6rem_minmax`, which only this component carries
 - 375 px was checked in a same-origin iframe in desktop Chrome, not on a real phone.
 - The tests pin classes, not layout (jsdom has none); the revised evidence is in the Codex
   review above. Check shared bar widths around the 640 px citation-column breakpoint.
-- Checked on the dev DB. Only AAPL's schedule was compared to production (identical six
-  figures); the other six are verified on production after deploy.
+- The development review compared only AAPL's schedule with production. The completed
+  post-deploy check above covers all seven filers and 39 rows; real phones remain unchecked.
