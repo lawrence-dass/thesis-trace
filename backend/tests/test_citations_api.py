@@ -160,6 +160,26 @@ async def test_citation_map_entries_are_literal(client) -> None:
 
 
 @requires_db
+async def test_ifrs_filing_keeps_its_taxonomy_and_form(client) -> None:
+    async with client as c:
+        r = await c.get("/api/companies/BCE/citations")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["state"] == "ok"
+    assert (body["ticker"], body["cik"], body["mapping_version"]) == ("BCE", OTHER_CIK, MAPPING_VERSION)
+    assert body["facts"] == [
+        {"canonical_concept": "revenue", "fiscal_year": 2025, "accession_number": ACC_OTHER,
+         "value": 1.0, "unit": "USD", "derivation": None,
+         "source_tag": "ifrs-full:Revenues", "restated": False},
+    ]
+    assert body["filings"] == {
+        ACC_OTHER: {"form_type": "40-F", "filing_date": "2026-03-06", "fiscal_year": 2025,
+                    "fiscal_year_end": "2025-12-31", "primary_document": "d86374d40f.htm",
+                    "is_inline_xbrl": True},
+    }
+
+
+@requires_db
 async def test_rules_carry_each_declared_operand_list(client) -> None:
     async with client as c:
         rules = (await c.get("/api/companies/KO/citations")).json()["rules"]
