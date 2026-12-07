@@ -76,7 +76,7 @@ parts only when it does not fit. At 320 px they render on two lines inside the c
 
 **After the fix (AC 1–3).** All 13 filers (AAPL, BCE, CCJ, CP, CPB, KO, MSFT, NVDA, OTEX,
 QSR, SHOP, SU, ZTS; 44–84 breakdown tables each), at 320, 375, 640–1104 in 16 px steps
-and 1280 px (32 widths): page overflow 0, inside 0, mode mismatches 0 at every width. The
+and 1280 px (33 listed widths): page overflow 0, inside 0, mode mismatches 0 at every width. The
 table first appears at an 864 px viewport (card 774 px); at 848 px (card 758) it stacks.
 The scroll fallback is never used by today's data.
 
