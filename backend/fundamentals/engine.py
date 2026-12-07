@@ -31,7 +31,7 @@ filer's taxonomy exposes.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import ROUND_FLOOR, Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, localcontext
 
 REVENUE_CONCEPT = "revenue"
 COST_CONCEPT = "cogs"
@@ -216,7 +216,6 @@ NEGATIVE_PART_REASON = (
 )
 
 _TENTH = Decimal("0.1")
-_WHOLE_DOLLAR = Decimal("100.0")
 
 
 @dataclass(frozen=True)
@@ -236,6 +235,18 @@ class PerDollar:
     bar_reason: str | None
 
 
+def _per_dollar_precision(values: list[Decimal]) -> int:
+    # Cover the full input digit span, scaling by 1000, and cancellation of
+    # offsetting parts. Neither division nor the add-up guard may inherit an
+    # ambient precision too small for otherwise valid stored NUMERIC values.
+    return max(
+        1,
+        max(value.adjusted() for value in values)
+        - min(value.as_tuple().exponent for value in values)
+        + 10,
+    )
+
+
 def cents_summing_to_a_dollar(values: list[Decimal], whole: Decimal) -> list[Decimal]:
     """Each value's share of `whole` in cents to one decimal, summing to exactly
     100.0 (D-19-1, largest remainder).
@@ -248,13 +259,26 @@ def cents_summing_to_a_dollar(values: list[Decimal], whole: Decimal) -> list[Dec
     Requires `sum(values) == whole`; the caller checks it, because forcing a
     mismatched set to 100.0 would hide the mismatch.
     """
-    raw = [value * 100 / whole for value in values]
-    floors = [share.quantize(_TENTH, rounding=ROUND_FLOOR) for share in raw]
-    missing_tenths = int((_WHOLE_DOLLAR - sum(floors)) / _TENTH)
-    by_remainder = sorted(range(len(raw)), key=lambda i: (-(raw[i] - floors[i]), i))
-    for i in by_remainder[:missing_tenths]:
-        floors[i] += _TENTH
-    return floors
+    with localcontext() as context:
+        context.prec = max(context.prec, _per_dollar_precision([*values, whole]))
+        tenths: list[int] = []
+        remainders: list[Decimal] = []
+        for value in values:
+            # Work in integer tenths and compare exact remainders over the
+            # common denominator. Recurring division can make equal remainders
+            # appear unequal when the shares have different magnitudes.
+            quotient, remainder = divmod(value * 1000, whole)
+            # Decimal divmod truncates toward zero; D-19-1 requires floor.
+            if remainder < 0:
+                quotient -= 1
+                remainder += whole
+            tenths.append(int(quotient))
+            remainders.append(remainder)
+        missing_tenths = 1000 - sum(tenths)
+        by_remainder = sorted(range(len(values)), key=lambda i: (-remainders[i], i))
+        for i in by_remainder[:missing_tenths]:
+            tenths[i] += 1
+        return [Decimal(value) * _TENTH for value in tenths]
 
 
 def per_dollar(fund: Fundamentals) -> PerDollar | None:
@@ -275,8 +299,10 @@ def per_dollar(fund: Fundamentals) -> PerDollar | None:
         bar for bar in fund.waterfall if bar.stage in PER_DOLLAR_STAGES and bar.figure.value is not None
     ]
     values = [bar.figure.value for bar in present]
-    if sum(values) != revenue:
-        return None
+    with localcontext() as context:
+        context.prec = max(context.prec, _per_dollar_precision([*values, revenue]))
+        if sum(values) != revenue:
+            return None
     cents = cents_summing_to_a_dollar(values, revenue)
     parts = [
         PerDollarPart(stage=bar.stage, cents=c, figure=bar.figure) for bar, c in zip(present, cents, strict=True)
