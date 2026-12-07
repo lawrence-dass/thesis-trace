@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -69,6 +69,9 @@ from canonicalization.taxonomies import ORIGINAL_ANNUAL_FORM_TYPES, is_amendment
 # Filtering to full-year spans before grouping resolves the true annual figure
 # cleanly instead of flagging it ambiguous_selection against a quarter.
 _MIN_FULL_YEAR_DAYS = 300  # excludes quarterly (~90d) and half-year (~180d) spans
+# How far before a filing's stored year end its real statement period may end (Ops 32).
+# Measured late by 5-43 days; a comparative year ends ~365 days earlier.
+_LATE_YEAR_END_WINDOW = 180
 
 # A new-accounting-standard adoption (e.g. ASC 606/842) is commonly disclosed
 # with a cumulative-effect balance "as of the beginning of the year" — an
@@ -139,30 +142,32 @@ def _filing_period_years(
     AD-3's "as originally filed" compares a figure's year (`period_end.year`) with its
     filing's year, so both must be measured the same way. `Filing.fiscal_year` is
     EDGAR's `fy` label, which is wrong on real filings: NVDA's 10-K for the year ending
-    2014-01-26 is labelled 2013, SHOP's FY2023 40-F is labelled 2022. The stored
-    `fiscal_year_end` is not a safe substitute either: BCE's FY2019 40-F carries
-    2020-02-05 (Ops 32 T1). The filing's own statement period is right for every
-    annual filing measured:
+    2014-01-26 is labelled 2013, SHOP's FY2023 40-F is labelled 2022.
 
-    1. the latest end of a full-year duration fact that ends on or before the filing
-       date: a statement period cannot end after the report covering it was filed, so
-       a later one is guidance (the same bound ingestion applies). Full-year only:
-       QSR's 10-Ks tag the dividend declared in February as a one-day duration
-       before the filing date, which would otherwise move all eight to next year;
-    2. else the stored `fiscal_year_end`'s year. Only a narrow amendment has no
-       full-year statement, and its latest balance-sheet date may be a comparative,
-       so it is not used. The stored year end was wrong only on filings that DO have
-       full-year statements (Ops 32 T1), where step 1 applies instead.
+    The stored `fiscal_year_end` (ingestion's own derivation) is the base. It was wrong
+    on 5 of 211 annual filings (Ops 32 T1), every time 1-6 weeks LATE: a
+    subsequent-event date picked up after the real year end (BCE's FY2019 40-F carries
+    2020-02-05). So it is corrected to the latest full-year statement period ending on
+    or before it and no more than `_LATE_YEAR_END_WINDOW` days earlier. The window
+    separates the two cases with a wide margin: a late-dated year end sits within a
+    filing deadline of the real one, a comparative year about 365 days before it. A
+    filing carrying only comparatives (a narrow amendment) keeps its stored year end.
+
+    Full-year statement periods only: QSR's 10-Ks tag the dividend declared in
+    February as a one-day duration, which would otherwise move all eight forward.
     """
     statement_ends: dict[str, date] = {}
     for rf in raw_facts:
         if rf.period_end is None or rf.period_start is None:
             continue
         if (rf.period_end - rf.period_start).days < _MIN_FULL_YEAR_DAYS:
-            continue  # quarterly or half-year breakdown: not the filing's period
+            continue  # quarterly, half-year or one-day: not the filing's period
         filing = filings.get(rf.accession_number)
-        if filing is None or rf.period_end > filing.filing_date:
+        if filing is None or filing.fiscal_year_end is None:
             continue
+        stored = filing.fiscal_year_end
+        if not (stored - timedelta(days=_LATE_YEAR_END_WINDOW) <= rf.period_end <= stored):
+            continue  # a comparative year, or guidance ending after the year end
         if rf.period_end > statement_ends.get(rf.accession_number, date.min):
             statement_ends[rf.accession_number] = rf.period_end
     years: dict[str, int | None] = {}
@@ -170,6 +175,40 @@ def _filing_period_years(
         end = statement_ends.get(accession) or filing.fiscal_year_end
         years[accession] = end.year if end is not None else None
     return years
+
+
+def _plain_amount(value: Decimal) -> str:
+    """7060000000.000000 -> '7,060,000,000'; 0.25 stays '0.25'. Never rounds."""
+    text = format(value, ",f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def _resolve_ambiguity(issue: DataQualityIssue, value: Decimal, filing: Filing) -> None:
+    """Close an open ambiguity the selection rules now decide (Ops 32).
+
+    Marked `resolved`, never deleted: the API serves only `needs_review` rows, so the
+    page stops showing it while the record stays. `resolution` is reader-facing
+    (plain language, no story numbers); a hand-written disposition it replaces is
+    kept under `previous_disposition`.
+    """
+    detail = dict(issue.detail or {})
+    if "disposition" in detail:
+        detail["previous_disposition"] = {
+            "disposition": detail.pop("disposition"),
+            "resolution": detail.get("resolution"),
+        }
+    detail["resolution"] = (
+        f"Resolved: ThesisTrace's source-selection rules now choose {_plain_amount(value)} "
+        f"from the {filing.form_type} filed {filing.filing_date.isoformat()}."
+    )
+    detail["disposition"] = {
+        "verdict": "resolved",
+        "by": "canonicalization",
+        "decided": date.today().isoformat(),
+        "accession_number": filing.accession_number,
+    }
+    issue.detail = detail
+    issue.status = IssueStatus.resolved
 
 
 def _matches_fiscal_year_end(rf: RawFact, fye_day: int | None) -> bool:
@@ -235,6 +274,7 @@ async def canonicalize_issuer(
         "canonical_facts_added": 0,
         "canonical_facts_superseded": 0,
         "ambiguities_flagged": 0,
+        "ambiguities_resolved": 0,
         # Member-scoped facts are counted separately: they land in a different
         # table under a different key, and a caller reading "canonical_facts_added"
         # must not silently include facts that never reached canonical_facts.
@@ -287,6 +327,24 @@ async def canonicalize_issuer(
         ).scalars()
         if d
     }
+    # The OPEN ones, so a warning the rules now decide closes itself (Ops 32). Without
+    # this a warning stayed on the page after its figure was selected, and the only way
+    # to close it was a hand-written disposition per row.
+    open_ambiguities: dict[tuple[str, int], list[DataQualityIssue]] = defaultdict(list)
+    for issue in (
+        await session.execute(
+            select(DataQualityIssue)
+            .join(Filing, Filing.accession_number == DataQualityIssue.accession_number)
+            .where(
+                Filing.issuer_cik == issuer_cik,
+                DataQualityIssue.raised_by == "canonicalization",
+                DataQualityIssue.issue_type == "ambiguous_selection",
+                DataQualityIssue.status == IssueStatus.needs_review,
+            )
+        )
+    ).scalars():
+        detail = issue.detail or {}
+        open_ambiguities[(detail.get("canonical_concept"), detail.get("fiscal_year"))].append(issue)
 
     # Group candidate raw_facts by (canonical_concept, fiscal_year).
     fye_day = _issuer_fye_day(filings)
@@ -422,6 +480,13 @@ async def canonicalize_issuer(
             )
             counts["ambiguities_flagged"] += 1
             continue
+
+        # The rules decide this concept-year now: close any open warning about it
+        # BEFORE the same-winner shortcut below, so a figure selected on an earlier
+        # pass still closes its warning.
+        for issue in open_ambiguities.pop((canonical, fiscal_year), []):
+            _resolve_ambiguity(issue, best_value, filings[best.accession_number])
+            counts["ambiguities_resolved"] += 1
 
         if current is not None:
             if current.selected_from_raw_fact_id == best.id:
