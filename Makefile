@@ -8,29 +8,29 @@
 #
 # `make` with no target lists what is available.
 
-ROOT := $(shell pwd)
-LOADENV := set -a && . $(ROOT)/.env && set +a
-DC := thesistrace-pg
 # Overridable so a second worktree can serve beside the first:
 # `make api API_PORT=8011` and `make web WEB_PORT=3011 API_PORT=8011`. Never 8000 (riskpulse).
+# Defaults BEFORE the block below, which defines every user value (`?=` skips a defined one).
 API_PORT ?= 8001
 WEB_PORT ?= 3001
 
-# User-supplied values never become shell code (Ops 35 review, 2026-12-07). Two holes
-# closed together: (1) Make EXPANDS a command-line value, so `ARGS='$(shell ...)'` ran
-# inside Make before any recipe; `$(value ...)` keeps each as literal text. (2) A recipe
-# that pasted `$(ARGS)` into its command line let `;`, quotes and backticks become
-# commands; exported, each is read by the shell as data (`$$ARGS`), whatever it holds.
+# User-supplied values never become shell code (Ops 35 review, 2026-12-07). Holes closed:
+# (1) Make EXPANDS a command-line value, so `ARGS='$(shell ...)'` ran inside Make itself.
+#     `$(value ...)` keeps each as literal text. This block MUST stay above every
+#     `$(shell ...)`: since GNU Make 4.4 a `$(shell ...)` call expands every exported
+#     variable into its environment, and command-line values are exported, so the
+#     `ROOT := $(shell pwd)` below ran the value on Linux/CI before a later fix could.
+# (2) A recipe that pasted `$(ARGS)` into its command line let `;`, quotes and backticks
+#     become commands; exported, each is read by the shell as data (`$$ARGS`).
 # `Bash(make *)` pre-approves every target, so this is what stands between a crafted
 # value and a command that runs without a prompt. Add any new user value here.
 USER_VARS := ARGS F T Q M YES APPLY API_PORT WEB_PORT
 $(foreach v,$(USER_VARS),$(eval override $(v) := $$(value $(v))))
 export $(USER_VARS)
-# Make also copies every command-line value into MAKEFLAGS (via MAKEOVERRIDES) and hands
-# it to every recipe; GNU Make 4 EXPANDS that copy, so `$(shell ...)` in a value ran on
-# Linux/CI even with the line above (Make 3.81 on macOS does not). Every sub-make here
-# passes its values explicitly, and the exported literals above reach it anyway.
-MAKEOVERRIDES :=
+
+ROOT := $(shell pwd)
+LOADENV := set -a && . $(ROOT)/.env && set +a
+DC := thesistrace-pg
 
 .DEFAULT_GOAL := help
 .PHONY: help test test-one lint api web web-lint web-test web-build web-types \

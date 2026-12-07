@@ -278,3 +278,14 @@ file in an empty temporary project whose programs are inert stand-ins. The pre-f
 Makefile fails 59; four single-hole mutations fail 15, 1, 3 and 9. Real targets still
 work: `psql` with quotes, `dq-dispositions`, `prod-check`, the production gate,
 `test-one`. `make test` 1,332 passed; `make lint` clean.
+
+**CI caught a Make-version difference.** The first push failed on CI: GNU Make 4 (Linux)
+still ran `$(shell ...)` from a value, while Make 3.81 (macOS) did not. A guessed fix
+(`MAKEOVERRIDES :=`) did not help and was removed. With GNU Make 4.4.1 installed
+locally as `gmake` (Lawrence's yes), the cause reproduced at parse time: since Make 4.4
+a `$(shell ...)` call expands every exported variable into its environment, and
+`ROOT := $(shell pwd)` ran before the literal-value block. The block now sits above
+every `$(shell ...)`, with the port defaults above it (`?=` skips a defined variable).
+`tests/test_make_user_values.py` (116 tests, incl. port defaults) passes under both Make
+3.81 and 4.4.1; six mutations, including moving the block below `$(shell pwd)`, are each
+caught under Make 4.4.

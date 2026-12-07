@@ -7781,7 +7781,10 @@ make_user_values_ran_as_shell_code:
     USER_VARS (ARGS F T Q M YES APPLY API_PORT WEB_PORT) are re-stored with
     `override V := $(value V)` (literal, never expanded by Make) and exported; recipes
     read them as $$V, so the shell treats them as data; `set -f` stops globbing. The
-    guard reads the environment and never prints the value.
+    guard reads the environment and never prints the value. The block sits above every
+    $(shell ...): since GNU Make 4.4 a $(shell) call expands exported variables into its
+    environment, so ROOT := $(shell pwd) ran the value on Linux/CI (Make 3.81 on macOS
+    did not). Port defaults (?=) sit above the block, which defines every user value.
   verification: >
     tests/test_make_user_values.py: 7 attacks x 15 target/value pairs, each trying to
     create a marker file in an empty project with inert stand-ins for uv, docker, npm

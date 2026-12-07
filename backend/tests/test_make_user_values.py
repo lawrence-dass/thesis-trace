@@ -105,3 +105,12 @@ def test_the_production_gate_still_refuses_without_yes(tmp_path) -> None:
     assert result.returncode != 0
     assert "writes to PRODUCTION: re-run as make prod-migrate YES=1" in result.stdout
     assert "UV_ARG=" not in result.stdout
+
+
+@pytest.mark.parametrize(("values", "port"), [({}, "8001"), ({"API_PORT": "8011"}, "8011")])
+def test_the_api_port_default_survives_and_can_be_overridden(tmp_path, values, port) -> None:
+    """The literal-value block defines every user value, so a `?=` default placed after
+    it would never apply; the defaults sit above it."""
+    result = _make(tmp_path, "api", **values)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[-3:] == ["UV_ARG=<--port>", f"UV_ARG=<{port}>", "UV_ARG=<--reload>"]
