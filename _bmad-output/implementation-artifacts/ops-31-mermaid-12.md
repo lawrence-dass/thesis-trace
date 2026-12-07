@@ -28,6 +28,11 @@ measuring found that is not enough (T3), so `MermaidDiagram` pins **four** optio
 `layout: 'dagre'`, `look: 'classic'`, and mermaid 11's flowchart defaults
 `wrappingWidth: 200` (12: 120) and `minNodeWidth: 0` (12 adds a 120 px minimum).
 
+D-31-2 (Lawrence, 2026-12-07): accept mermaid 12's wider stadium outline on the
+Investor / Analyst node (234.5 → 247.0 SVG units; position, label, colours and every
+other node unchanged). No config option restores it; matching 11 would need a renderer
+patch. Recorded as a known, accepted difference.
+
 ## Boundaries
 
 - `mermaid` version and the four pinned options only. No diagram source edits.
@@ -80,7 +85,11 @@ config defaults (`flowchart` section) showed why: `wrappingWidth` 200 → 120 an
 counts, labels, centres and colour sets. They are not identical in every node size:
 Mermaid 12 widens the Investor / Analyst stadium outline (see the Codex review below).
 No error box or console error. Whether that upstream shape correction satisfies
-D-31-1's unchanged-output intent is awaiting Lawrence's decision.
+D-31-1's unchanged-output intent: accepted by Lawrence (D-31-2).
+
+My comparison measured node positions and the size of `rect` nodes only; a stadium is
+drawn as a `path`, so its width was never compared. The "identical" claim was wrong for
+that one node; Codex's measurement above is the correct record.
 
 **Each option is necessary** (one removed at a time, re-measured, restored):
 - no `layout` → both flowcharts fully re-laid out (pipeline 1011 × 5058); 62 positions moved
@@ -117,7 +126,7 @@ but the strict unchanged-output decision remains pending; status stays `review`.
   its transform remains `translate(2466.71875, 47)`. At the fitted 1440 px viewport,
   width changes 98.10217 → 103.36536 px. Node, edge and label counts, all other measured
   node/cluster geometry and all viewBoxes match. This is real geometry, not antialiasing.
-- [ ] [Review][Decision] Q1: does the wider stadium satisfy D-31-1? Recommendation:
+- [x] [Review][Decision] Q1, answered 2026-12-07: accepted (D-31-2). Recommendation:
   accept and document the upstream shape correction. No labels, centres, colours or
   overall diagram dimensions change. A config option cannot restore the old outline:
   Mermaid 12's stadium renderer adds cap-width minimums for multiline labels, while 11
