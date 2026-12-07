@@ -138,6 +138,7 @@ CURATED_SECTIONS = (
     "story_13_8b_dispositions",
     "ops_18a_filing_documents",
     "ops_18b_citation_card",
+    "ops_19_per_dollar_render",
     "story_13_5a_cpb_segment_concepts_mapped",
     "story_13_5b_segment_payloads_materialized",
     "story_13_5c_segment_kinds_recorded",

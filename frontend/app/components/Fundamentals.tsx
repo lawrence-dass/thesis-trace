@@ -153,9 +153,12 @@ function PerDollarBar({ parts, lost }: { parts: PerDollarPart[]; lost: boolean }
             key={p.stage}
             data-stage={p.stage}
             style={{ width: `${p.cents}%`, background: PART_STYLE[p.stage].fill, color: PART_STYLE[p.stage].text }}
-            className="flex items-center justify-center overflow-hidden whitespace-nowrap font-mono text-label font-semibold tabular-nums"
+            // A container query hides the label when the segment is narrower than
+            // the label (CCJ's 11.0¢ at phone width): pure CSS, no measuring and no
+            // arithmetic on the figure. The legend and aria-label still give it.
+            className="@container flex items-center justify-center overflow-hidden whitespace-nowrap font-mono text-label font-semibold tabular-nums"
           >
-            {p.cents}¢
+            <span className="@max-[3rem]:invisible">{p.cents}¢</span>
           </div>
         ))}
     </div>
@@ -180,15 +183,16 @@ function LegendRow({
   const rule = total ? "border-t border-[var(--color-border)] pt-2" : "";
   return (
     <div className={`col-span-4 grid grid-cols-subgrid items-baseline ${rule}`} data-testid="legend-row">
-      <span aria-hidden className="h-3 w-3 self-center rounded-sm" style={swatch ? { background: swatch } : undefined} />
-      <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-label text-[var(--color-ink)]">
+      {/* Top-aligned, so an open Term definition doesn't pull the swatch down. */}
+      <span aria-hidden className="mt-1 h-3 w-3 self-start rounded-sm" style={swatch ? { background: swatch } : undefined} />
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-label text-[var(--color-ink)]">
         {name}
         <Chip figure={figure} cik={cik} />
       </span>
       <span className="text-right font-mono text-label tabular-nums text-[var(--color-ink-muted)]">
         {figure.value !== null ? compactAmount(figure.value) : ""}
       </span>
-      <span className="min-w-16 text-right font-mono text-label tabular-nums text-[var(--color-ink)]">{cents}</span>
+      <span className="text-right font-mono text-label tabular-nums text-[var(--color-ink)]">{cents}</span>
     </div>
   );
 }
@@ -236,7 +240,9 @@ function PerDollarView({
         <p className="text-caption leading-relaxed text-[var(--color-ink-faint)]">{absentCost.figure.reason}</p>
       ) : null}
 
-      <div className="grid grid-cols-[0.75rem_1fr_auto_auto] gap-x-3 gap-y-2">
+      {/* minmax(0,1fr): the name column shrinks and wraps at phone width rather than
+          pushing the amount and cents out of the card. */}
+      <div className="grid grid-cols-[0.75rem_minmax(0,1fr)_auto_auto] gap-x-3 gap-y-2">
         {perDollar.parts.map((p) => (
           <LegendRow
             key={p.stage}

@@ -1,6 +1,6 @@
 # Ops 19: The Fundamentals block reads as "out of every $1 of revenue"
 
-Status: ready-for-dev
+Status: review
 Date: 2026-12-06
 Issue: closes #204 (M2: Page ready, due 2027-01-08). #205 (the "See the full breakdown" table)
 follows it and is NOT part of this story.
@@ -41,6 +41,11 @@ Made while writing this story (2026-12-06):
   block stays cited. The chip uses the existing derived provenance
   (`fundamentals_v1.other_from_*`), and Ops 18b's card already explains it as derived, not
   filed. The mockup's hover definition stays too, as a `Term`.
+- **D-19-5 (found while implementing): parts that don't add up to revenue get no split.** If a
+  filer's FILED gross profit differs from revenue minus its filed cost of revenue, cost + other
+  + earnings ≠ revenue, and forcing the cents to $1.00 would hide that. `per_dollar` is then
+  null and the card shows the filed tiles. Revenue at or below zero is treated the same way.
+  No live filer has either case (all 13 add up exactly).
 - **D-19-4: the API's `waterfall` field stays.** The page stops rendering it, but the citation
   map's derived keys and a stale cached `/overview` both still refer to it. #205 decides
   whether it goes.
@@ -93,51 +98,51 @@ Made while writing this story (2026-12-06):
 
 ## Tasks
 
-- [ ] T1 Engine (AC 1, 2): `PerDollarPart` / `PerDollar` dataclasses and a
+- [x] T1 Engine (AC 1, 2): `PerDollarPart` / `PerDollar` dataclasses and a
   `per_dollar(fund)` function in `fundamentals/engine.py`, plus the largest-remainder helper.
-  - [ ] Tests in `test_fundamentals.py` with LITERAL expectations: KO, CCJ, OTEX, CP (values
+  - [x] Tests in `test_fundamentals.py` with LITERAL expectations: KO, CCJ, OTEX, CP (values
         from the table in Dev Notes), a synthetic loss year (revenue 100, cost 70, other 40,
         earnings −10 → `70.0/40.0/-10.0`, `bar` false), a tie case, and "always sums to 100.0"
         over every case.
-- [ ] T2 API (AC 1, 7): `PerDollarPartOut` / `PerDollarOut` in `api/schemas.py`; serialize in
+- [x] T2 API (AC 1, 7): `PerDollarPartOut` / `PerDollarOut` in `api/schemas.py`; serialize in
   `repository.py` with `_fundamentals_figure_out` so each part's provenance is identical to its
   waterfall bar's. API test asserting KO's `per_dollar` over the dev DB or fixture.
-- [ ] T3 Frontend types and card (AC 3-6, 8): rewrite `FundamentalsCard`'s body. Add
+- [x] T3 Frontend types and card (AC 3-6, 8): rewrite `FundamentalsCard`'s body. Add
   `per_dollar` to the `Fundamentals` type as OPTIONAL. If it is missing (a stale cached
   `/overview` from before the deploy), the card shows the header, market value and chips for
   revenue and earnings, and no bar. It never computes cents itself.
-- [ ] T4 Remove the waterfall rendering (AC 9), then grep by behaviour: `toFixed`, `/ revenue`,
+- [x] T4 Remove the waterfall rendering (AC 9), then grep by behaviour: `toFixed`, `/ revenue`,
   `* 100`, `Math.round` in `Fundamentals.tsx` must find nothing that computes a figure.
-- [ ] T5 Frontend tests: a `Fundamentals.render.test.tsx` (vitest + @testing-library/react +
+- [x] T5 Frontend tests: a `Fundamentals.render.test.tsx` (vitest + @testing-library/react +
   jsdom; copy `WhatChanged.render.test.tsx`'s setup, including however it supplies the
   citation provider that `CitationChip` needs) that renders KO (3 segments, widths
   `38.4%/34.3%/27.3%`), CP (2 segments plus the reason), the loss case (no bar, "lost 10.0¢"),
   and a missing `per_dollar` (no bar, no crash).
-- [ ] T6 Pre-review checks (CLAUDE.md story rule 5): full suite after the last edit
+- [x] T6 Pre-review checks (CLAUDE.md story rule 5): full suite after the last edit
   (`make test` and the frontend tests); mutations, each confirmed caught: (a) swap floor for
   half-up in the remainder step, (b) give the leftover tenth to the smallest remainder,
   (c) drop the `value > 0` check behind `bar`, (d) take the frontend segment width from the
   amount instead of `cents`, (e) remove the absent-stage filter. Record results in the PR body.
-- [ ] T7 Live-data DoD:
-  - [ ] (1) engineering-findings.yaml: no existing answer for the cents. Checked 2026-12-06,
+- [x] T7 Live-data DoD:
+  - [x] (1) engineering-findings.yaml: no existing answer for the cents. Checked 2026-12-06,
         no entry covers per-dollar presentation (grep `per_dollar|cents`).
-  - [ ] (2) Per-year coverage against data.sec.gov: **not applicable**, since no concept,
+  - [x] (2) Per-year coverage against data.sec.gov: **not applicable**, since no concept,
         mapping or ingestion changes. The inputs are the four canonical facts Story 10.4
         already verified live.
-  - [ ] (3) Mapping-spec notes: not applicable, for the same reason. CP and QSR having no cost
+  - [x] (3) Mapping-spec notes: not applicable, for the same reason. CP and QSR having no cost
         of revenue is the recorded decision in `engine.py`'s docstring.
-  - [ ] (4) Golden fixture: no golden entry is added. Cents are presentation arithmetic, pinned
+  - [x] (4) Golden fixture: no golden entry is added. Cents are presentation arithmetic, pinned
         by T1's literals taken from prod values.
-  - [ ] (5) Browser, local (`make api` + `make web`, :8001/:3001), subjects by code path:
+  - [x] (5) Browser, local (`make api` + `make web`, :8001/:3001), subjects by code path:
         **KO** (three parts, plain rounding), **OTEX** (largest remainder takes away a tenth),
         **CCJ** (largest remainder adds one), **CP** (no cost of revenue). Light and dark
         theme, one phone width. Click one chip per part type (filed, derived) to confirm Ops
         18b's card opens.
-  - [ ] (6) Record `ops_19_per_dollar_render` in engineering-findings.yaml: subjects, the
+  - [x] (6) Record `ops_19_per_dollar_render` in engineering-findings.yaml: subjects, the
         cents shown, and that they summed to $1.00.
-  - [ ] (7) Triage anything found: blocking only if it contradicts these ACs or shows a wrong
+  - [x] (7) Triage anything found: blocking only if it contradicts these ACs or shows a wrong
         figure.
-- [ ] T8 Story file: Review focus filled, Status → review; PR body `Closes #204`.
+- [x] T8 Story file: Review focus filled, Status → review; PR body `Closes #204`.
 
 ## Dev Notes
 
@@ -193,6 +198,19 @@ re-derivation; never a zero-width part (AD-16).
 - Registry names in the sentence ("COCA COLA CO") when `display_name` is missing: same
   fallback as ReverseDcfCard, so not new. Backlog if it reads badly.
 - Phone-width overflow elsewhere on the page: already in the backlog from 13.8a.
+- `Term`'s trigger centres its text when it wraps ("Running the business, interest & tax" at
+  phone width). That's styling in the shared `Term` component, used on every model page.
+  Backlog.
+
+## Implementation notes — 2026-12-06
+
+- Verification lives in `engineering-findings.yaml#ops_19_per_dollar_render`.
+- Narrowing the card to 358px found two defects in this story's own layout, fixed before
+  review: the legend overflowed (name column now `minmax(0,1fr)`), and a narrow segment
+  clipped its label (now hidden by a CSS container query under 3rem). Real phone breakpoints
+  were not exercised because the browser window couldn't be resized.
+- Mutation `value > 0` → `>= 0` survived until `test_per_dollar_break_even_draws_no_bar`
+  was added. The other 12 were caught on first try.
 
 ## Review focus
 
@@ -200,4 +218,7 @@ re-derivation; never a zero-width part (AD-16).
 - Can a legend chip ever cite something different from the amount beside it? Each part's
   `figure` must come from the same `_fundamentals_figure_out` call as its waterfall bar.
 - The stale-cache path (`per_dollar` missing) right after deploy.
-- Not verified until after merge: production rendering on Vercel and Render.
+- The container-query label hiding (`@container` / `@max-[3rem]:invisible`): jsdom can't
+  evaluate it, so no test covers it.
+- Not verified: real phone breakpoints, and production rendering on Vercel and Render after
+  merge.
