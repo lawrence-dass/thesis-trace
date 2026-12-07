@@ -1,26 +1,26 @@
-# Handover — 2026-12-07 11:25 MST | Codex
+# Handover — 2026-12-07 11:45 MST | Codex
 
 ## Mode
-Task complete pending final checks and push
+Round 2 complete pending final checks and push
 
 ## Focus
-- **Task**: Ops 32 filing-year review, PR #235 / issue #230
+- **Task**: Ops 32 filing-year review, round 2, PR #235 / issue #230
 - **Branch**: claude/ops-32-filing-year-2026-12-07
 - **Worktree**: .worktrees/pr-ops32-review (detached; explicit push to PR branch)
 - **State**: review; never merge or mark done before merge
 
 ## Resume Point
-Read the dated Codex review and complete evidence tables in the Ops 32 story.
-Finding commits: a0154ca, 1d38400, 51db78f, 2947cd8, decdb5c.
+Read the dated round-2 review in the Ops 32 story. Target was dab9ef9;
+the three original fixes are correct. Test-only coverage fixes: 6503b88, acd542e.
 The final review reply records checks run after this handover's last edit and push ID.
 If that reply is absent, run the required gates, commit the review record and push.
 
 ## What Happened
-- Fixed hidden recurrence after automatic resolution and incorrect resolution provenance.
-- Excluded nonfinancial/future periods from reporting-year inference; literal regressions added.
-- Published every one of 211 filings, 35 changed fact records and 10 changed scores.
-- Browser: 16 local renders across NVDA/SHOP/SU/BCE; no overflow or console errors.
-- Fourteen mutations require named assertion failures, never crash-only catches.
+- Re-ran original probes/mutations for a0154ca, 1d38400 and 51db78f: all fixed.
+- Found two test coverage gaps; no new blocking or production defect.
+- Added replacement-resolution, valid IFRS and inclusive filing-day controls.
+- Expanded audit to 18 mutations, with baseline success and named assertions required.
+- Production source remains byte-identical to dab9ef9; original browser/data evidence stands.
 
 ## Decisions and Limits
 - No dev/prod writes, financial-provider requests, deploy, merge or cache purge.
@@ -36,8 +36,9 @@ If that reply is absent, run the required gates, commit the review record and pu
 Review record and this handover before final commit; other checkouts untouched.
 
 ## Next Action
-Check PR #235's final review reply/remote head, then arrange the required second review
-round for the original blocking findings. Do not deploy or merge from this session.
+Check PR #235's final review reply/remote head and CI before Lawrence merges.
+The required second review is complete; no new blocker requires a third round.
+Do not deploy or merge from this session; production T7 remains after merge.
 
 ## References
 - _bmad-output/implementation-artifacts/ops-32-a-filings-year-comes-from-its-period.md

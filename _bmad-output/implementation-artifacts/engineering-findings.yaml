@@ -7706,6 +7706,9 @@ edgar_fy_label_breaks_originally_filed:
     The resolution cites the canonical source actually retained under the equal-value
     policy. An automatic resolution preserves history without suppressing a later
     new conflict; manual dismissed/resolved decisions remain untouched.
+    Round-2 review confirms those fixes and adds literal regression controls for a
+    changed-value replacement's resolution, accepted IFRS reporting periods, and an
+    annual period ending exactly on filing day; no production logic changed in round 2.
   verification: >
     Dev, full before/after diff of every current canonical fact and score on all 14
     filers: 0 shown figures changed value, 0 removed, 34 figures filled (NVDA FY2014 13,

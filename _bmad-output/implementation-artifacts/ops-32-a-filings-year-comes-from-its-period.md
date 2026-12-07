@@ -643,3 +643,89 @@ canonicalization or score arithmetic to rebuild its expected values.
   were not verified. Current stored raw sources are not described as fresh filings.
 - No frontend code changed, no mapping/formula/version bump, no migration, no story
   marked done, and no manual disposition policy was broadened.
+
+## Codex review round 2 (2026-12-07)
+
+Target: dab9ef9; focused on a0154ca, 1d38400 and 51db78f, as requested.
+The three production fixes are correct. No new blocking defect was confirmed.
+Four review layers completed with no failed layer. Two should-fix coverage gaps
+were reproduced and fixed with tests only, one commit per finding.
+
+### Original fixes re-probed
+
+`make test-one T=tests/test_canonicalization_filing_period.py` initially exited 0,
+10 passed. `make py F=backend/.venv/ops32_mutations.py` exited 0 with
+`14/14 named assertion failures; source restored`.
+
+| Commit | Probe / mutation | Result | Verdict |
+|---|---|---|---|
+| a0154ca | Resolve an old warning, introduce a new conflict, rerun twice; separately preserve manual dismissed/resolved decisions. Reinstall the old dedup behavior. | Baseline passes; mutation exits 2: `FAILED tests/test_canonicalization_filing_period.py::test_a_new_conflict_after_automatic_resolution_gets_a_visible_warning`. Removing manual-decision protection also exits 2 in `test_a_manual_ambiguity_decision_is_not_reopened[resolved]`. | FIXED |
+| 1d38400 | Equal-valued amendment retains the original row and its resolution source. Mutate selected_accession back to best.accession_number. | Baseline passes; mutation exits 2: `FAILED tests/test_canonicalization_filing_period.py::test_resolution_cites_the_filing_the_equal_value_policy_actually_retains`. | FIXED |
+| 51db78f | Add nonfinancial or post-filing annual periods around a late FYE; independently remove each evidence guard. | Baseline passes; each mutation exits 2 in `test_only_filed_financial_periods_can_correct_a_stored_year_end`, respectively `[nonfinancial]` and `[future]`. The stored-end upper-bound mutation also still fails independently. | FIXED |
+
+Every caught mutation is an assertion failure, not an exception-only/crash verdict.
+canonicalize.py is restored byte for byte; it is unchanged from dab9ef9 in round 2.
+
+### New findings (fixed)
+
+**[SHOULD-FIX] R2-F1: replacement resolution had no regression protection**
+- Where: backend/tests/test_canonicalization_filing_period.py:441.
+- Proof: independently change selected_accession and selected_value to use current
+  whenever current exists, including when it is being superseded. For each mutation,
+  `make test-one T=tests/test_canonicalization_filing_period.py` originally exits 0,
+  `10 passed`. No existing resolution assertion exercised a changed-value replacement.
+- Fix: 6503b88 adds `test_resolution_cites_the_replacement_filing_and_its_changed_value`:
+  literal 13,200,000,000, the amendment accession/date, old-row supersession and exact
+  resolution text. Both mutations now exit 2 at that named test; one rejects the old
+  accession, the other rejects the old value in the resolution.
+- Production code was right; missing test coverage was wrong. No selection or
+  idempotency policy changed.
+
+**[SHOULD-FIX] R2-F2: the evidence filter lacked positive acceptance controls**
+- Where: backend/tests/test_canonicalization_filing_period.py:237 and :294.
+- Proof: replace the taxonomy guard with us-gaap-only, or change period_end > filing_date
+  to >=. Each mutation originally exits 0, `10 passed`, with the same make test-one
+  command. The negative controls alone did not require valid IFRS or same-day evidence.
+- Fix: acd542e adds a BCE-shaped 40-F regression with an anomalously late stored FYE,
+  and a literal year-boundary control for an annual period ending exactly on filing day.
+  IFRS rejection now exits 2 at `test_an_ifrs_statement_period_corrects_a_late_stored_year_end`
+  (`assert 1 == 0`). The off-by-one guard now exits 2 at
+  `test_a_statement_period_ending_on_filing_day_is_not_rejected` (2024 versus 2025).
+- Expectations are literals, not rebuilt with the implementation. The integration
+  test asserts one stored result before checking its value/source. The date-boundary
+  control uses valid metadata (stored end equals filing day).
+
+### Criteria and scope
+
+| AC | Round-2 assessment |
+|---|---|
+| 1 | Not re-reviewed; complete round-1 inventory remains unchanged. |
+| 2 | Met: both original-year paths retain their regression checks; financial/filed-date exclusions and valid IFRS/same-day controls pass. |
+| 3 | Not re-reviewed; round-1 stored-source evidence and fresh-SEC limitation stand. |
+| 4 | Not re-reviewed; complete published diff and fresh-SEC limitation stand. |
+| 5 | No new production logic or data writes; round-1 full-diff verification stands. |
+| 6 | Met: all original mutations rerun plus four independent new cases; literal expectations, populated results and named assertion failures required. |
+| 7 | Met for the focused fixes: recurring conflicts surface, manual decisions/history survive, and both retained/replaced source resolutions are correct. |
+| 8 | Not rerendered; no frontend/API/figure change in round 2, round-1 browser evidence stands. |
+| 9 | Final gate: run make test, make lint, make web-test and the expanded mutation audit after this record's last edit; exact results in the final review reply. |
+| 10 | Not performed; production remains a separately confirmed post-merge task. |
+
+### Final gate and triage notes
+
+The expanded local audit is `make py F=backend/.venv/ops32_round2_mutations.py`:
+first assert the unmodified focused suite passes, then run the original fourteen
+mutations and four extra cases (replacement accession, replacement value, IFRS
+acceptance, inclusive filing day). Each extra case requires its specific FAILED
+test name and AssertionError and restores the source in a finally block. These
+temporary review helpers are not shipped. Exact final counts are in the review reply.
+
+The speculative future-stored-end fallback concern is not a new reachable defect:
+ingestion/company_facts.py already bounds candidate ends by filing day and fails
+closed when none remain (or sets filing day to the selected end when absent).
+The current inventory previously verified all statement-bearing filings. No affected
+legacy filing was identified; the accepted fallback is unchanged and not reopened.
+
+No new production defect, migration, version bump, frontend change, provider request,
+dev/production write, merge or deploy. Story status stays review. The original blocking
+findings have now had their requested second review; these coverage fixes do not need
+another blocking review round under docs/CODE_REVIEW.md.
