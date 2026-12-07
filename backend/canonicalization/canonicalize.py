@@ -9,7 +9,9 @@ ordered rules:
      it amends; competing amendments remain ambiguous;
   1b. in every tier, an amendment replaces the filing it amends for every year that
      filing carries, not only its own (D-33-1, Ops 33): that filing's candidates are
-     dropped when the amendment shows the same figure. "The filing it amends" is the
+     dropped only for the same source concept, unit and exact period shown in the
+     amendment. A fallback measurement does not restate a preferred concept.
+     "The filing it amends" is the
      one original of the same form family and reporting period filed before it
      (`_amended_originals`); an amendment showing no figure (Part III) drops nothing;
   2. concept priority (when several source XBRL concepts map to one canonical
@@ -489,12 +491,17 @@ async def canonicalize_issuer(
         # filing carries. Only an amendment that itself shows this figure displaces
         # anything, so a Part III amendment (no financial facts) leaves the original's
         # figure in place, and the amendment is never left without a candidate.
+        def measurement(rf: RawFact) -> tuple:
+            return (rf.taxonomy, rf.concept, rf.unit, rf.period_start, rf.period_end)
+
         replaced = {
-            amended_original[c.accession_number]
+            (amended_original[c.accession_number], measurement(c))
             for c in candidates
             if c.accession_number in amended_original
         }
-        candidates = [c for c in candidates if c.accession_number not in replaced]
+        candidates = [
+            c for c in candidates if (c.accession_number, measurement(c)) not in replaced
+        ]
 
         def report_date(rf: RawFact) -> date:
             # D-33-2's "earliest report". An amendment stands in the place of the

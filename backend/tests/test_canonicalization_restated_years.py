@@ -147,6 +147,41 @@ async def test_a_part_iii_amendment_displaces_nothing(db_session) -> None:
 
 
 @requires_db
+async def test_an_amendments_fallback_does_not_displace_a_different_measurement(db_session) -> None:
+    """Weighted-average shares in an amendment do not restate closing shares."""
+    await _filer(db_session)
+    await _filing(db_session, AAPL_10K, form="10-K", filed=date(2009, 10, 27),
+                  year_end=FY09, revenue={FY09: 36_537})
+    await _filing(db_session, AAPL_10KA, form="10-K/A", filed=date(2010, 1, 25),
+                  year_end=FY09, revenue={FY09: 42_905})
+    for accession, concept, start, value in [
+        (AAPL_10K, "CommonStockSharesOutstanding", None, 100_000_000),
+        (AAPL_10KA, "WeightedAverageNumberOfSharesOutstandingBasic", FY08 - timedelta(days=364),
+         90_000_000),
+    ]:
+        db_session.add(RawFact(
+            accession_number=accession, taxonomy="us-gaap", concept=concept, unit="shares",
+            period_start=start, period_end=FY08, value=value, source="company_facts",
+            content_hash=f"shares-{accession}",
+            fetched_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        ))
+    await db_session.flush()
+
+    await canonicalize_issuer(db_session, CIK)
+
+    (shares,) = (
+        await db_session.execute(select(CanonicalFact).where(
+            CanonicalFact.issuer_cik == CIK,
+            CanonicalFact.canonical_concept == "shares_outstanding",
+            CanonicalFact.fiscal_year == 2008,
+            CanonicalFact.superseded.is_(False),
+        ))
+    ).scalars()
+    assert shares.value == Decimal("100000000")
+    assert shares.accession_number == AAPL_10K
+
+
+@requires_db
 async def test_two_different_amendments_of_one_filing_stay_flagged(db_session) -> None:
     """Both amendments replace the same 10-K and neither replaces the other: the
     rules cannot choose, so the year stays blank with a warning."""

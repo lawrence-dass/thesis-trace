@@ -189,10 +189,12 @@ included. 2 derived figures checked by arithmetic: MSFT FY2009 SG&A 3,700M + 12,
   just its calendar year (`canonicalize.py`, `_amended_originals`). Reproduced with a
   June original and December amendment in 2009: FY2008 revenue incorrectly became
   37,491M instead of 32,479M. The regression now requires the June original to remain.
-- [ ] [Review][Patch][Blocking] Limit replacement to the same filed concept and
+- [x] [Review][Patch][Blocking] Limit replacement to the same filed concept and
   period (`canonicalize.py`, `replaced`). Reproduced with 100M closing shares in an
   original and 90M weighted-average shares in its amendment: selection silently
-  dropped the preferred 100M measurement and stored 90M.
+  dropped the preferred 100M measurement and stored 90M. Replacement now matches
+  source taxonomy/concept, unit, period start and period end; the regression requires
+  100M closing shares from the original.
 - [ ] [Review][Patch][Should-fix] Make the published report-selection description
   accurate (`SourceSelection.tsx`): source-concept priority precedes report date;
   amendments inherit a uniquely matched original's date; an existing selection stays
