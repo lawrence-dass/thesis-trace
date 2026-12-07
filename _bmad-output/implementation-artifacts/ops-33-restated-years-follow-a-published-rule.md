@@ -113,6 +113,33 @@ an academic model and the reverse DCF (`page.headings.test.tsx`); dropping the s
 from one model fails it. Rendered on dev: altman and reverse_dcf at 1728 px, and both in
 a 320 px frame with no page or section overflow. vitest 405 passed, eslint clean.
 
+**T4, local half (dev, concepts_v21, `scripts/recanonicalize.py` then `make rescore`, 864
+runs).** Every current canonical fact, member fact, score and open warning on all 14
+filers, before and after (`.mockups/ops33_snapshot.py`, 6,684 → 6,686 keys):
+
+| Change | Count | Detail |
+|---|---|---|
+| Shown figure changed value | **0** | |
+| Shown figure removed | **0** | |
+| Member facts changed | **0** | |
+| Figures filled | 45 | the 43 warning keys, each at the table's expected value, plus 2 derived: MSFT FY2009 `sga` 16,579M, NKE FY2009 `total_liabilities` 4,556.5M |
+| Warnings closed | 43 | AAPL 17, NKE 11, CP 9, KO 3, BCE 2, MSFT 1; none left open on dev |
+
+Sources: AAPL all 17 from the 10-K/A of 2010-01-25 (0001193125-10-012091); CP all 9
+from the 40-F/A of 2011-04-04 (0000950123-11-032464); NKE from the FY2010 10-K
+(0001193125-10-161874); KO FY2017 from the FY2018 10-K, FY2010 from the FY2011 10-K;
+BCE from the FY2017 40-F; MSFT from the FY2010 10-K.
+
+Scores (old → new), each in a year that gained a figure or whose prior year did: AAPL
+Piotroski FY2008 1 → 4, FY2009 3 → 6; AAPL Sloan FY2009 none → -0.045989; CP Piotroski
+FY2009 1 → 2, FY2010 3 → 4; KO Altman FY2017 none → 3.435117; KO Beneish FY2017 none →
+-2.818448, FY2018 none → -2.527021; KO Piotroski FY2017 5 → 6, FY2018 6 → 7; MSFT
+Beneish FY2010 none → -2.612151; NKE Beneish FY2010 none → -3.004633; NKE Piotroski
+FY2009 0 → 3, FY2010 5 → 7. The Piotroski rises are missing inputs that previously
+counted as unmet signals.
+
+Live check: pending (`.mockups/ops33_live_verify.py`, six CIKs named above).
+
 ## Review focus
 
 - "The filing it amends" must match one filing exactly; a 10-K/A that amends only Part III
