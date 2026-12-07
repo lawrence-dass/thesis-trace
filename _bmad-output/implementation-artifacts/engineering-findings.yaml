@@ -7433,3 +7433,20 @@ ops_18b_citation_card:
     19 assertion-only mutations across the endpoint, the card logic and the chip, 19
     killed. Its first run found a real gap: the only value-differs fixture also changed
     its tag, so the value clause was untested; a same-tag amendment fixture was added.
+  codex_review_2026_12_06: >
+    Corrected the earlier broad unclipped-card claim: ReverseDcf's overflow-hidden
+    panel clipped its last card; body-portaled, viewport-clamped cards now remain
+    readable, including at 375px. Also fixed mismatched cached report/map generations
+    and an inter-query commit race (read-only repeatable snapshots), older derived
+    chips expanding current operands, missing-operand wording, and pre-existing
+    illegal Next route helper exports, and float conversion losing valid stored
+    decimal digits (the new citation map now carries exact decimal strings).
+    Literal BCE endpoint coverage now rejects
+    hardcoded US-GAAP tags and 10-K metadata. Separate fix commits and reproductions
+    are in the story's Codex review section. After the final edit: backend 1125
+    passed, frontend 346 passed, lint/types clean, assertion-only audit 31/31 killed.
+    KO HTML added 133860 bytes (4005263 vs 3871403), below the 150KB stop. No dev or
+    production writes or external financial-provider requests. SEC URLs inspected
+    only; physical Enter activation was not independently verified (BrowserAct sent
+    trusted Enter events without native button activation). Production remains
+    unverified; the story remains review, never merged here.

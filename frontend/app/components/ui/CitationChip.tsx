@@ -140,7 +140,7 @@ export function CitationChip({
             </button>
           </span>
           {card.value ? (
-            <span className="mb-2 block font-mono text-base tabular-nums text-[var(--color-ink)]">{card.value}</span>
+            <span className="mb-2 block break-all font-mono text-base tabular-nums text-[var(--color-ink)]">{card.value}</span>
           ) : null}
           {card.derivationLabel ? (
             <span className="mb-2 block border-l-2 border-[var(--color-signal-caveat)] py-1 pl-2">
@@ -162,7 +162,7 @@ export function CitationChip({
                       <code className="block break-all text-[0.72rem] text-[var(--color-ink-faint)]">{input.sourceTag}</code>
                     ) : null}
                   </span>
-                  <span className="whitespace-nowrap font-mono tabular-nums">
+                  <span className="max-w-full break-all font-mono tabular-nums">
                     {input.missing
                       ? "not in the current facts"
                       : input.value

@@ -17,6 +17,8 @@ LOGIC = "frontend/app/components/ui/citations.ts"
 CHIP = "frontend/app/components/ui/CitationChip.tsx"
 FT = "app/components/ui/CitationChip.test.ts"
 RT = "app/components/ui/CitationChip.render.test.tsx"
+PAGE = "frontend/app/company/[ticker]/CompanyReport.tsx"
+PT = "app/company/[ticker]/page.snapshot.test.tsx"
 
 # (name, file, before, after, runner, test file, test name substring)
 CASES = [
@@ -34,11 +36,16 @@ CASES = [
     ("operands_swapped", "backend/fundamentals/engine.py", "DERIVATION_GROSS_PROFIT: (REVENUE_CONCEPT, COST_CONCEPT),",
      "DERIVATION_GROSS_PROFIT: (COST_CONCEPT, REVENUE_CONCEPT),", "py", BT,
      "test_fundamentals_rule_operands_match_the_arithmetic"),
+    ("ifrs_tag_hardcoded_to_us_gaap", API, 'source_tag=f"{taxonomy}:{concept}" if taxonomy and concept else None,',
+     'source_tag=f"us-gaap:{concept}" if taxonomy and concept else None,', "py", BT,
+     "test_ifrs_filing_keeps_its_taxonomy_and_form"),
+    ("form_hardcoded_to_ten_k", API, "form_type=filing.form_type,", 'form_type="10-K",', "py", BT,
+     "test_ifrs_filing_keeps_its_taxonomy_and_form"),
     ("any_accession_matches", LOGIC, "candidate && candidate.accession_number === chip.accessionNumber ? candidate : null",
      "candidate ?? null", "js", FT, "a different accession for the same concept and year is not a match"),
     ("restated_value_shown", LOGIC, "const trusted = fact && !fact.restated ? fact : null;", "const trusted = fact;",
      "js", FT, "a restated key shows the filing but never a value or a tag"),
-    ("restated_inputs_listed", LOGIC, "derivation && !fact?.restated ? index.rules[derivation] : undefined",
+    ("restated_inputs_listed", LOGIC, "derivation && !fact?.restated && (trusted || apiRule) ? index.rules[derivation] : undefined",
      "derivation ? index.rules[derivation] : undefined", "js", FT, "a restated derived key lists no inputs"),
     ("viewer_unless_false", LOGIC, "if (isInlineXbrl === true) {", "if (isInlineXbrl !== false) {", "js", FT,
      "opens a filing EDGAR does not flag Inline XBRL as the plain document"),
@@ -53,7 +60,7 @@ CASES = [
      "with no map at all"),
     ("escape_ignored", CHIP, 'if (e.key === "Escape") close(true);', "if (false) close(true);", "js", RT,
      "Esc closes it"),
-    ("outside_click_ignored", CHIP, "!wrapperRef.current.contains(e.target as Node)", "false", "js", RT,
+    ("outside_click_ignored", CHIP, "!wrapperRef.current?.contains(e.target as Node) && !cardRef.current?.contains(e.target as Node)", "false", "js", RT,
      "a click outside closes it"),
     ("focus_not_returned", CHIP, "if (returnFocus) chipRef.current?.focus();", "if (false) chipRef.current?.focus();",
      "js", RT, "✕ closes it and returns focus"),
@@ -63,6 +70,33 @@ CASES = [
      "  const setOpen = (next: boolean) => (setOpenId ? setOpenId(next ? id : null) : setLocalOpen(next));",
      "  const open = localOpen;\n  const setOpen = (next: boolean) => setLocalOpen(next);",
      "js", RT, "opening a second card closes the first"),
+    ("old_derived_inputs_listed", LOGIC, "&& (trusted || apiRule)", "", "js",
+     "app/components/ui/CitationFallback.test.ts", "an earlier derived citation never lists"),
+    ("missing_operand_claims_filing_absence", CHIP, '"not in the current facts"',
+     '"not a filed figure this year"', "js", "app/components/ui/CitationMissing.render.test.tsx",
+     "a missing operand states only"),
+    ("card_back_inside_clipping_parent", CHIP, "</span>, document.body,", "</span>, wrapperRef.current!,",
+     "js", "app/components/ui/CitationPortal.render.test.tsx", "the citation dialog escapes"),
+    ("card_not_clamped_to_phone", "frontend/app/components/ui/citationPosition.ts",
+     "Math.max(margin, Math.min(anchor.left, viewport.width - card.width - margin))", "anchor.left", "js",
+     "app/components/ui/citationPosition.test.ts", "keeps a phone card inside"),
+    ("report_accepts_stale_map", PAGE, "citationMap?.generation === data.generation", "Boolean(citationMap)",
+     "js", PT, "rejects an older cached map even when its accession matches"),
+    ("report_ignores_changes_generation", PAGE,
+     '(changes.state !== "ok" || changes.generation === data.generation)', "true", "js", PT,
+     "rejects a map matching overview when successful changes came from another generation"),
+    ("report_reads_commits_between_queries", "backend/api/snapshot.py",
+     "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY",
+     "SET TRANSACTION ISOLATION LEVEL READ COMMITTED, READ ONLY", "py", "tests/test_citation_snapshot.py",
+     "test_commit_between_restated_and_current_queries_cannot_mix_snapshots"),
+    ("ordinary_helpers_back_in_route_exports", "frontend/app/company/[ticker]/page.tsx",
+     'export { default, generateStaticParams } from "./CompanyReport";',
+     'export { default, generateStaticParams, sectionFreshness } from "./CompanyReport";', "js",
+     "app/routeExports.test.ts", "keeps testable report helpers out of Next route exports"),
+    ("stored_decimal_through_float", API, 'value=format(fact.value, "f"),', 'value=str(float(fact.value)),',
+     "py", BT, "test_citation_operand_keeps_every_stored_decimal_digit"),
+    ("card_decimal_through_number", LOGIC, 'String(value).split(".")', 'String(Number(value)).split(".")',
+     "js", "app/components/ui/CitationPrecision.test.ts", "preserves all six stored decimal digits"),
 ]
 
 

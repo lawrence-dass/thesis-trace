@@ -13,6 +13,6 @@ it("a missing operand states only that it is absent from current facts", () => {
     <CitationChip cik="21344" accessionNumber="a" canonicalConcept="total_liabilities" fiscalYear={2025} />
   </CitationProvider>);
   fireEvent.click(screen.getByRole("button", { name: /total_liabilities/ }));
-  expect(screen.getAllByText("not in the current facts")).toHaveLength(2);
+  expect(screen.queryAllByText("not in the current facts")).toHaveLength(2);
   expect(screen.queryByText("not a filed figure this year")).toBeNull();
 });

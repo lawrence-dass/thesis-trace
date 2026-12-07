@@ -48,7 +48,8 @@ Made while writing this story (2026-12-06). Each follows from "never show a wron
 1. **Endpoint.** `GET /api/companies/{ticker}/citations` returns `{facts, rules}`, read-only
    and computed on request:
    - `facts`: one entry per CURRENT canonical fact (non-superseded, `MAPPING_VERSION`):
-     `canonical_concept`, `fiscal_year`, `accession_number`, `value`, `unit`, `derivation`,
+     `canonical_concept`, `fiscal_year`, `accession_number`, `value` (exact fixed-point
+     decimal string), `unit`, `derivation`,
      `source_tag` (`taxonomy:concept` of the selected raw fact; None when derived),
      `restated` (D-18b-2), and its filing's `form_type`, `filing_date`, `fiscal_year`
      (the FILING's), `fiscal_year_end`, `primary_document` and `is_inline_xbrl`.
@@ -103,7 +104,7 @@ Made while writing this story (2026-12-06). Each follows from "never show a wron
    without the map, recorded in the PR. **If it adds more than 150 KB uncompressed, stop
    and ask** before trimming.
 7. **Tests with literal expectations.** Backend: endpoint shape for one filed, one derived and
-   one restated key; 404; a filing with no document. Frontend: the URL builder (AC 3); card
+   one restated key; unknown ticker's 200 `not_available` (as AC 1); a filing with no document. Frontend: the URL builder (AC 3); card
    rendering for the four mockup paths plus restated and not-in-map, from literal fixtures;
    Esc/✕/outside-click close and return focus. Each key line is mutated and a test fails
    (CLAUDE.md rule 5).
@@ -189,6 +190,60 @@ inside a table row (MaturityProfile, Fundamentals' breakdown) can be clipped by
 - Jumping to the fact inside the viewer: there is no documented SEC URL parameter.
 - Which 40-F exhibit holds the statements: the card states the limit.
 - Phone-width overflow (already in the backlog from 13.8a).
+
+## Codex review — 2026-12-06
+
+Reviewed f388d3b against main e1a0538, using docs/CODE_REVIEW.md and independent
+acceptance, blind, edge-case and verification-gap reviews. Confirmed findings were
+fixed in separate commits; the story remains **review**, and nothing was merged.
+
+| Finding | Severity | Reproduction and fix |
+|---|---|---|
+| Cached map can disagree with report; separate SQL reads can straddle a correction | Blocking | `make web-test` exited 2: `rejects an older cached map even when its accession matches the refreshed report` opened `100 USD` beside the refreshed report. With READ COMMITTED, `make test-one T=tests/test_citation_snapshot.py` fails `test_commit_between_restated_and_current_queries_cannot_mix_snapshots` (`assert 200.0 == 100`). Fixed in 0be984f: read-only repeatable snapshots plus a canonical-history/content generation on overview, changes and citations; mismatches safely use filing-only cards. All three initial requests now start in parallel (AC 6). Existing last-good-response caches remain. |
+| Earlier derived chip expands today's different-filing operands | Blocking | `make web-test` exited 2: `an earlier derived citation never lists a different filing's current operands` found two inputs instead of `[]`. Fixed in 7a8e28c: a canonical rule needs a trusted matching parent. API-only fundamentals rules retain their fallback. |
+| Cards are clipped by report panels | Blocking | Browser probe: ReverseDcf's last FY2025 chip produced a card ending at y2622 inside an overflow-hidden panel ending y2380.84. `the citation dialog escapes an overflow-hidden report card` failed. Fixed in 393e2a7: body portal, viewport positioning, scrollable height and wrapping operand rows. The original finding's claim that all table cards were unclipped was too broad; the code, rather than the visibility requirement, needed correction. |
+| Missing operand claims the filer never filed it | Blocking | AC 4 requires “not in the current facts”; the component printed “not a filed figure this year”. The new literal render assertion fails under that mutation. Fixed in 3b253aa; the audit also requires an assertion failure, not a missing-text query exception. |
+| BCE fixture was never requested | Should-fix | Hardcoding `us-gaap` or `10-K` still passed the original four endpoint tests. Both now fail `test_ifrs_filing_keeps_its_taxonomy_and_form` on literal response equality. Fixed in 53c294d. |
+| Ordinary helper exports violate Next route contracts (pre-existing on main) | Blocking deploy check | After rendering both routes, `make web-types` exited 2 for `sectionFreshness` and `cellKey` in generated Next validators. Fixed in 4312979: unchanged report implementations live in ordinary modules; thin route files export only route entry points. A regression assertion rejects the offending helper exports even without generated `.next` types. |
+| Full filed figures lose digits through floating point | Blocking | `make web-test` exited 2: `preserves all six stored decimal digits for a large filed amount` expected `47,941,000,000.123456 USD` but got `47,941,000,000.12346 USD`; the safe-integer case expected `9,007,199,254,740,993 USD` but got `9,007,199,254,740,992 USD`. Fixed in 1e31d3a: only the new citation map's values become exact decimal strings, grouped without numeric conversion. Literal endpoint and card regressions cover both cases. No affected current live value is claimed; these are valid stored NUMERIC(28,6) inputs. |
+
+ACs 1–7 are met after these fixes. AC 7's stale “404” wording was wrong: AC 1
+explicitly corrects that contract to the standard 200 envelope; its wording now agrees.
+AC 8 was rechecked locally for KO FY2025 revenue and derived total liabilities,
+KO FY2016 comparative revenue, BCE FY2025 IFRS revenue and OTEX SG&A FY2010
+(restated: no value, tag or operands). Forcing apiGet's citations request to throw
+left KO rendered with a filing-only card; the temporary mutation was restored.
+The API-only fundamentals path remains unreachable on a page and is unit-tested.
+SEC links were inspected, not opened, because the guide forbids SEC requests.
+BrowserAct delivered trusted Enter key events but did not activate the native button;
+physical Enter activation was not independently verified in this review. Esc/close,
+focus return, outside click and single-card behavior have DOM regression coverage.
+
+Phone check: a 375×667 iframe rendered the full derived card at x12–363,
+y127.23–655, parent BODY, scrollWidth=clientWidth=349. Both operand labels, tags,
+values and both links remained present. The pre-existing whole-page phone overflow
+stays deferred. This fix addresses the new card, not that broader layout.
+
+Payload remeasured on the same local KO URL with no-cache requests, using the real
+provider map and then temporarily setting only that map to null: **4,005,263 vs
+3,871,403 bytes, +133,860 bytes uncompressed**, below 150 KB. Source restored.
+The three live read endpoints returned the same generation. No dev/production rows
+were changed, and no SEC, Tiingo or Bank of Canada requests were made.
+
+Existing HTTP tests that lent an already-active transaction to a request were also
+adapted to start the read snapshot after their fixture writes commit (or their direct
+read ends), matching production request ownership.
+
+Final checks after the last review edit: `make test` **1,125 passed** (one existing
+warning); `make lint` clean; `make web-test` **346 passed in 30 files**;
+`make web-types` and `make web-lint` clean; `make py
+F=scripts/verify_citation_card_guards.py` **31/31 assertion-only mutations killed**.
+The original 19 mutations remain, with anchors updated for the fixes, plus twelve
+regressions for cache generations, the SQL race, clipping, fallback operands,
+missing-input wording, IFRS/40-F, route exports and exact decimal digits. Every mutation restores sources.
+Production rendering and deployment were not verified. No migration or rescore is
+needed; deploy backend and frontend, with old/mismatched cache generations degrading
+to filing-only cards until all responses agree.
 
 ## Review focus
 
