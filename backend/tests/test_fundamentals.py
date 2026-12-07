@@ -19,8 +19,10 @@ from fundamentals.engine import (
     DERIVATION_GROSS_PROFIT,
     DERIVATION_OTHER_FROM_GROSS_PROFIT,
     DERIVATION_OTHER_FROM_REVENUE,
+    NEGATIVE_PART_REASON,
     NO_COST_DETAIL_REASON,
     fundamentals_for_facts,
+    per_dollar,
 )
 
 
@@ -143,3 +145,121 @@ def test_revenue_and_earnings_are_filed_not_derived() -> None:
     assert fund.revenue.fact is not None
     assert fund.earnings.derivation is None
     assert fund.earnings.fact is not None
+
+
+# --- Ops 19: "out of every $1 of revenue" ------------------------------------
+# Expected cents are LITERALS (CLAUDE.md story rule 5). The inputs are the prod
+# API's /overview figures on 2026-12-06; CCJ and OTEX are the two live filers
+# whose half-up shares miss $1.00 (99.9 and 100.1), so they pin D-19-1.
+
+
+def _fund(revenue, net_income, cogs=None, gross_profit=None):
+    facts = [FakeFact("revenue", 2025, Decimal(revenue)), FakeFact("net_income", 2025, Decimal(net_income))]
+    if cogs is not None:
+        facts.append(FakeFact("cogs", 2025, Decimal(cogs)))
+    if gross_profit is not None:
+        facts.append(FakeFact("gross_profit", 2025, Decimal(gross_profit)))
+    fund = fundamentals_for_facts(facts)
+    assert fund is not None
+    return fund
+
+
+def _cents(pd) -> list[str]:
+    return [str(p.cents) for p in pd.parts]
+
+
+def test_per_dollar_ko_fy2025_live_figures() -> None:
+    pd = per_dollar(_fund("47941000000", "13107000000", cogs="18397000000", gross_profit="29544000000"))
+    assert pd is not None
+    assert [p.stage for p in pd.parts] == ["cost_of_revenue", "other", "earnings"]
+    assert _cents(pd) == ["38.4", "34.3", "27.3"]
+    assert pd.bar is True
+    assert pd.bar_reason is None
+
+
+def test_per_dollar_ccj_gets_the_missing_tenth_by_largest_remainder() -> None:
+    # Half-up: 72.1 / 10.9 / 16.9 = 99.9. Remainders .033 / .034 / .031.
+    pd = per_dollar(_fund("3481933000", "589542000", cogs="2511660000", gross_profit="970273000"))
+    assert pd is not None
+    assert _cents(pd) == ["72.1", "11.0", "16.9"]
+
+
+def test_per_dollar_otex_loses_the_extra_tenth_by_largest_remainder() -> None:
+    # Half-up: 26.3 / 61.5 / 12.3 = 100.1. Floors 26.2 / 61.4 / 12.2 = 99.8;
+    # the two tenths go to remainders .078 and .064, not to 12.256's .056.
+    pd = per_dollar(_fund("5246401000", "643022000", cogs="1377940000", gross_profit="3868461000"))
+    assert pd is not None
+    assert _cents(pd) == ["26.3", "61.5", "12.2"]
+
+
+def test_per_dollar_cp_has_two_parts_and_never_a_zero_cost_part() -> None:
+    pd = per_dollar(_fund("15078000000", "4141000000"))
+    assert pd is not None
+    assert [p.stage for p in pd.parts] == ["other", "earnings"]
+    assert _cents(pd) == ["72.5", "27.5"]
+    assert pd.parts[0].figure.derivation == DERIVATION_OTHER_FROM_REVENUE
+    assert pd.bar is True
+
+
+def test_per_dollar_a_loss_year_keeps_signed_rows_and_draws_no_bar() -> None:
+    # Revenue 100, cost 70, gross profit 30, earnings -10, so other = 40.
+    pd = per_dollar(_fund("100", "-10", cogs="70"))
+    assert pd is not None
+    assert _cents(pd) == ["70.0", "40.0", "-10.0"]
+    assert pd.bar is False
+    assert pd.bar_reason == NEGATIVE_PART_REASON
+
+
+def test_per_dollar_negative_part_with_a_remainder_floors_toward_negative_infinity() -> None:
+    # Revenue 3, cost 2, earnings -0.5, so other 1.5. Shares 66.66.., 50.0, -16.66..
+    # Floors 66.6 / 50.0 / -16.7 (toward negative infinity) = 99.9. Remainders
+    # .0666 / 0 / .0333, so the tenth goes to 66.6. Truncating toward zero would
+    # give -16.6 and a different answer.
+    pd = per_dollar(_fund("3", "-0.5", cogs="2"))
+    assert pd is not None
+    assert _cents(pd) == ["66.7", "50.0", "-16.7"]
+    assert pd.bar is False
+
+
+def test_per_dollar_tie_goes_to_the_earlier_part() -> None:
+    # Three equal thirds: floors 33.3 each = 99.9, equal remainders.
+    pd = per_dollar(_fund("3", "1", cogs="1"))
+    assert pd is not None
+    assert _cents(pd) == ["33.4", "33.3", "33.3"]
+
+
+def test_per_dollar_refuses_parts_that_do_not_add_up_to_revenue() -> None:
+    # D-19-5: a filed gross profit of 650 against revenue 1000 - cogs 400 = 600.
+    # cost 400 + other 500 + earnings 150 = 1050, not 1000: no forced split.
+    assert per_dollar(_fund("1000", "150", cogs="400", gross_profit="650")) is None
+
+
+def test_per_dollar_refuses_zero_revenue() -> None:
+    assert per_dollar(_fund("0", "-5")) is None
+
+
+def test_per_dollar_always_sums_to_exactly_one_dollar() -> None:
+    cases = [
+        _fund("47941000000", "13107000000", cogs="18397000000", gross_profit="29544000000"),
+        _fund("3481933000", "589542000", cogs="2511660000", gross_profit="970273000"),
+        _fund("5246401000", "643022000", cogs="1377940000", gross_profit="3868461000"),
+        _fund("15078000000", "4141000000"),
+        _fund("100", "-10", cogs="70"),
+        _fund("3", "-0.5", cogs="2"),
+        _fund("3", "1", cogs="1"),
+        _fund("7", "1", cogs="3"),
+    ]
+    for fund in cases:
+        pd = per_dollar(fund)
+        assert pd is not None
+        assert sum(p.cents for p in pd.parts) == Decimal("100.0")
+        assert all(p.cents == p.cents.quantize(Decimal("0.1")) for p in pd.parts)
+
+
+def test_per_dollar_part_figures_are_the_waterfall_figures() -> None:
+    """A legend chip must cite exactly what the old bar cited."""
+    fund = _fund("1000", "150", cogs="400")
+    pd = per_dollar(fund)
+    assert pd is not None
+    for part in pd.parts:
+        assert part.figure is _bar(fund, part.stage).figure

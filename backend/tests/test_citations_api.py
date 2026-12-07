@@ -249,3 +249,29 @@ def test_fundamentals_rule_operands_match_the_arithmetic() -> None:
         "fundamentals_v1.other_from_gross_profit_minus_earnings": 50,
         "fundamentals_v1.other_from_revenue_minus_earnings": 80,
     }
+
+
+@requires_db
+async def test_overview_serves_per_dollar_cents_citing_what_the_waterfall_cites(client) -> None:
+    """Ops 19 (#204). The seed's current KO FY2025 facts: revenue 47,941M, cogs
+    18,324M, net income 13,108M, so derived other = 16,509M. Shares 38.222 /
+    34.436 / 27.342: half-up gives 38.2 / 34.4 / 27.3 = 99.9, and the largest
+    remainder (.0419) moves earnings to 27.4."""
+    async with client as c:
+        r = await c.get("/api/companies/KO/overview")
+    assert r.status_code == 200
+    fundamentals = r.json()["fundamentals"]
+    pd = fundamentals["per_dollar"]
+    assert [(p["stage"], p["cents"]) for p in pd["parts"]] == [
+        ("cost_of_revenue", "38.2"),
+        ("other", "34.4"),
+        ("earnings", "27.4"),
+    ]
+    assert pd["bar"] is True
+    assert pd["bar_reason"] is None
+    waterfall = {bar["stage"]: bar["figure"] for bar in fundamentals["waterfall"]}
+    for part in pd["parts"]:
+        assert part["figure"] == waterfall[part["stage"]]
+    assert pd["parts"][1]["figure"]["provenance"]["derivation"] == (
+        "fundamentals_v1.other_from_gross_profit_minus_earnings"
+    )

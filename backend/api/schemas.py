@@ -447,6 +447,25 @@ class WaterfallBarOut(BaseModel):
     figure: FundamentalsFigureOut
 
 
+class PerDollarPartOut(BaseModel):
+    """One part of "out of every $1 of revenue" (Ops 19, #204)."""
+
+    stage: Literal["cost_of_revenue", "other", "earnings"]
+    #: Cents of each revenue dollar, exactly one decimal place ("38.4", "-10.0").
+    #: A string, so the page prints and sizes the bar from the very value
+    #: ThesisTrace computed (D-19-1) with no float round-trip.
+    cents: str
+    #: The same figure (value + provenance) as this stage's waterfall bar.
+    figure: FundamentalsFigureOut
+
+
+class PerDollarOut(BaseModel):
+    parts: list[PerDollarPartOut]
+    #: False when a part is zero or negative: the page then shows no bar.
+    bar: bool
+    bar_reason: str | None = None
+
+
 class FundamentalsOut(BaseModel):
     """Fundamentals summary and earnings waterfall (Story 10.4, D12). The
     latest fiscal year that resolves both revenue and net income — not
@@ -461,7 +480,12 @@ class FundamentalsOut(BaseModel):
     #: "market value where price data exists" (Story 10.4 AC), never a
     #: required figure for the block to render.
     market_value: FundamentalsFigureOut
+    #: No longer rendered (Ops 19); kept for the citation map's derived keys and
+    #: for #205 to retire (D-19-4).
     waterfall: list[WaterfallBarOut]
+    #: None when revenue is not above zero, or the parts don't add up to it
+    #: (D-19-5): the page then shows no per-dollar view rather than a forced one.
+    per_dollar: PerDollarOut | None = None
 
 
 class DataSourceOut(BaseModel):

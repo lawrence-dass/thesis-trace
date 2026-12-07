@@ -31,7 +31,7 @@ filer's taxonomy exposes.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_FLOOR, Decimal, InvalidOperation
 
 REVENUE_CONCEPT = "revenue"
 COST_CONCEPT = "cogs"
@@ -202,3 +202,84 @@ def fundamentals_for_facts(facts) -> Fundamentals | None:
         earnings=earnings_figure,
         waterfall=waterfall,
     )
+
+
+# --- "Out of every $1 of revenue" (Ops 19, #204) -----------------------------
+
+#: The waterfall stages that split revenue, in bar order. Revenue is the whole;
+#: gross profit is a subtotal, not a part.
+PER_DOLLAR_STAGES: tuple[str, ...] = ("cost_of_revenue", "other", "earnings")
+
+NEGATIVE_PART_REASON = (
+    "One part is zero or negative this year, so a bar of the whole dollar can't show it. "
+    "The rows below give each part's signed share."
+)
+
+_TENTH = Decimal("0.1")
+_WHOLE_DOLLAR = Decimal("100.0")
+
+
+@dataclass(frozen=True)
+class PerDollarPart:
+    stage: str
+    #: Share of revenue in cents, one decimal place, as computed by
+    #: `cents_summing_to_a_dollar` — never re-derived downstream.
+    cents: Decimal
+    figure: FundamentalsFigure
+
+
+@dataclass(frozen=True)
+class PerDollar:
+    parts: list[PerDollarPart]
+    #: True only when every part is above zero: a negative part has no width.
+    bar: bool
+    bar_reason: str | None
+
+
+def cents_summing_to_a_dollar(values: list[Decimal], whole: Decimal) -> list[Decimal]:
+    """Each value's share of `whole` in cents to one decimal, summing to exactly
+    100.0 (D-19-1, largest remainder).
+
+    Floor every share to a tenth (toward negative infinity, so a negative part
+    floors the same way as a positive one), then hand the missing tenths to the
+    parts with the largest remainders. Ties go to the earlier part. Half-up
+    rounding of each part alone gives CCJ FY2025 99.9 and OTEX FY2026 100.1.
+
+    Requires `sum(values) == whole`; the caller checks it, because forcing a
+    mismatched set to 100.0 would hide the mismatch.
+    """
+    raw = [value * 100 / whole for value in values]
+    floors = [share.quantize(_TENTH, rounding=ROUND_FLOOR) for share in raw]
+    missing_tenths = int((_WHOLE_DOLLAR - sum(floors)) / _TENTH)
+    by_remainder = sorted(range(len(raw)), key=lambda i: (-(raw[i] - floors[i]), i))
+    for i in by_remainder[:missing_tenths]:
+        floors[i] += _TENTH
+    return floors
+
+
+def per_dollar(fund: Fundamentals) -> PerDollar | None:
+    """Revenue split into the parts the page draws as one 100% bar (Ops 19).
+
+    A pure function over `fundamentals_for_facts`'s result: no query (AD-1).
+    An absent stage (CP's cost of revenue) is left out, never given 0.0.
+
+    Returns None when there is no honest split to show: revenue at or below
+    zero, or parts that don't add up to revenue exactly (D-19-5). The second
+    can happen only when a filer's FILED gross profit differs from revenue
+    minus its filed cost of revenue; no live filer does that today.
+    """
+    revenue = fund.revenue.value
+    if revenue is None or revenue <= 0:
+        return None
+    present = [
+        bar for bar in fund.waterfall if bar.stage in PER_DOLLAR_STAGES and bar.figure.value is not None
+    ]
+    values = [bar.figure.value for bar in present]
+    if sum(values) != revenue:
+        return None
+    cents = cents_summing_to_a_dollar(values, revenue)
+    parts = [
+        PerDollarPart(stage=bar.stage, cents=c, figure=bar.figure) for bar, c in zip(present, cents, strict=True)
+    ]
+    bar = all(value > 0 for value in values)
+    return PerDollar(parts=parts, bar=bar, bar_reason=None if bar else NEGATIVE_PART_REASON)
