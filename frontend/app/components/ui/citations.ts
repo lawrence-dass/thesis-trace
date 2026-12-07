@@ -236,7 +236,10 @@ export function citationCard(index: CitationIndex, chip: ChipCitation): Citation
 
   const rule = derivation && !fact?.restated && (trusted || apiRule) ? index.rules[derivation] : undefined;
   const inputs: CardInput[] = (rule?.operands ?? []).map((concept, i) => {
-    const operand = index.facts.get(key(concept, chip.fiscalYear)) ?? null;
+    const found = index.facts.get(key(concept, chip.fiscalYear)) ?? null;
+    // An API-only rule has no parent fact to pin the filing, so each input must come
+    // from the chip's own filing: an older figure never lists a newer filing's inputs.
+    const operand = found && (!apiRule || found.accession_number === chip.accessionNumber) ? found : null;
     const shown = operand && !operand.restated ? operand : null;
     return {
       concept,

@@ -245,6 +245,26 @@ Production rendering and deployment were not verified. No migration or rescore i
 needed; deploy backend and frontend, with old/mismatched cache generations degrading
 to filing-only cards until all responses agree.
 
+### Author's check of the Codex commits — 2026-12-06
+
+All nine commits checked one by one. `4312979` is an exact move (sorted-line comparison:
+only three comment lines and the re-export differ) and `next build` gives the same route
+types as main (`ƒ /company/[ticker]`, 19/19 static pages). `canonical_generation` costs
+3–137 ms on dev (OTEX, 6,152 rows, is the worst), on responses cached for an hour; the
+API layer issues no writes, so `READ ONLY` cannot break a read. The two adapted
+pre-existing tests only move transaction boundaries; no assertion changed.
+
+One should-fix, same class as `7a8e28c` on the other path: an API-only
+(`fundamentals_v1`) rule has no parent fact to pin its filing, so its inputs were looked up
+by concept and year alone and could list a newer filing's figure. Unreachable on a page
+today, but #204/#205 redesign that block. Inputs of an API-only rule now must share the
+chip's accession; test `an API-only rule lists only inputs from the chip's own filing`,
+mutation `api_rule_inputs_from_any_filing`. After this edit: backend 1,125 passed;
+frontend 347 passed; ruff, eslint, `tsc` clean; mutations **32/32**.
+
+Note for later: `make web-build` defaults to `:8000` (riskpulse's port) for its build-time
+reads. Run it as `NEXT_PUBLIC_API_BASE_URL=http://localhost:8001 make web-build`.
+
 ## Review focus
 
 - D-18b-2's restated set: can a chip ever show a value that differs from the figure it sits

@@ -18,3 +18,21 @@ it("an earlier derived citation never lists a different filing's current operand
   expect(card.inputs).toEqual([]);
   expect(card.notes.some(n => n.kind === "not_in_map")).toBe(true);
 });
+
+it("an API-only rule lists only inputs from the chip's own filing", () => {
+  const rule = "fundamentals_v1.gross_profit_from_revenue_minus_cogs";
+  const map: CitationMap = {
+    facts: [
+      { canonical_concept: "revenue", fiscal_year: 2025, accession_number: "new",
+        value: "100", unit: "USD", derivation: null, source_tag: "us-gaap:Revenues", restated: false },
+      { canonical_concept: "cogs", fiscal_year: 2025, accession_number: "old",
+        value: "30", unit: "USD", derivation: null, source_tag: "us-gaap:CostOfRevenue", restated: false },
+    ], filings: {}, rules: { [rule]: { operation: "subtract", operands: ["revenue", "cogs"] } },
+  };
+  const card = citationCard(indexCitations(map), { cik: "21344", accessionNumber: "old",
+    canonicalConcept: "gross_profit", fiscalYear: 2025, derivation: rule });
+  expect(card.inputs.map((i) => [i.concept, i.value, i.missing])).toEqual([
+    ["revenue", null, true],
+    ["cogs", "30 USD", false],
+  ]);
+});
