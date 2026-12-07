@@ -56,7 +56,7 @@ failing FY2024 and FY2025, `x4_market_value_equity` 0.988 → 0.731 → 0.526, Z
 All four lenses — **Value, Growth, Quality/Health, Integrity & Evidence** — ship in the finished product. Sequencing:
 
 - **Phase 1:** Integrity + Quality/Health lenses (Piotroski, Altman, Beneish, Sloan — fully mechanical from XBRL), with field-level provenance.
-- **Phase 2:** Value lens (DCF, reverse DCF, Graham Number, yields, multiples) and Growth lens join; first portfolio-complete release includes all four lenses.
+- **Phase 2:** Value lens (DCF, reverse DCF, Graham Number, yields, multiples) and Growth lens join; first portfolio-complete release includes all four lenses. *(Re-timed by **D13**, 2026-12-07: v1.0 is portfolio-complete with the reverse DCF as its only Value piece and no Growth lens. The four-lens end state stands.)*
 - Rationale: the core assumption to validate first is *deterministic forensic scores computed from raw XBRL with provenance are achievable and trustworthy*. Valuation modeling is judgment-heavy and belongs after that foundation exists.
 
 ## Standing constraints carried forward from the consolidation review
@@ -158,6 +158,7 @@ genuinely researching, rather than as parallel Value / Growth / Filing-Q&A / The
 This **reorders D5, it does not overturn it** — all four lenses still ship, and the Value and Growth
 lenses remain Phase 2. What changes is that they are built in the order and to the depth that one
 complete investment decision actually demands, instead of to their full specified breadth up front.
+*(What v1.0 actually ships of each lens is recorded in **D13**, 2026-12-07.)*
 
 **Why.** Phase 1 validated a *technical* hypothesis — reliable deterministic scoring from raw filing
 data is achievable — and validated it well: 7 filers, two reporting regimes, 7 of 7 hand-verified
@@ -369,6 +370,54 @@ capability. D9's binding gate governs which *capability* is built next, so it do
 Epic 10 is buildable now, while Epics 7-9 remain blocked on the first decision packet (D10).
 If Epic 10's build starts consuming new data or computing new figures, it has left this
 decision's cover and D9 applies again.
+
+## D13 — What v1.0 ships (re-times D5, keeps its end state, 2026-12-07)
+
+**Decision.** v1.0 (M3, due 2027-01-15) is the first portfolio-complete release, and it ships
+two of D5's four lenses in full and one piece of a third. D5's four-lens end state stands:
+the rest of the Value lens and the Growth lens are still to come, built in the order and depth
+D9 sets, after v1.0. What changes is D5's claim that the *first* portfolio-complete release
+holds all four. (Lawrence, 2026-12-07: re-time, keep the end state.)
+
+| D5 lens | In v1.0 | Not in v1.0 |
+|---|---|---|
+| Quality/Health | Piotroski, Altman, near-term debt share, debt maturity profile | — |
+| Integrity & Evidence | Beneish, Sloan, data-quality warnings, field-level citations | — |
+| Value | Reverse DCF (the "Valuation" section), D9 step 2 | DCF, Graham Number, yields, multiples |
+| Growth | — | Growth-trajectory metrics (FR-17) |
+
+The page also carries surfaces D5 does not name: the "out of every $1" fundamentals and their
+full breakdown, the model-score trend cards, what changed since the latest filing, and
+acquired brands. They re-present filed or already-computed figures; none is a Growth metric.
+The page's own "Pending lenses (future phase): value, growth" line (`PENDING_LENSES` in
+`api/repository.py`) therefore stays true at v1.0 and needs no change.
+
+**Why.** D9 replaced lens-by-lens breadth with one real decision at a time, and the
+v1.0 release plan (2026-12-03) froze the list. Building the rest of two lenses before
+January would mean exactly the "wide but shallow research dashboard" D9 exists to avoid.
+
+**Filers.** 13 live: SHOP, CP, QSR, OTEX, CCJ, BCE, SU, CPB, ZTS, AAPL, MSFT, NVDA, KO.
+- **Hand-verified (9):** SHOP, CP, QSR, OTEX, CCJ, BCE, SU, CPB, ZTS. `phase1_golden.yaml`
+  pins their four model scores, reverse DCF, near-term debt share and debt maturity profile
+  (or the stated reason a filer has none),
+  each recomputed from real EDGAR data by code that imports nothing from the scoring modules.
+- **Not hand-verified (4):** AAPL, MSFT, NVDA, KO. Added in Ops 4-5 as the names a first
+  visitor tries. Scored nightly and reviewed, but `pending_fixture`: no golden entry pins a
+  value, so SM-1 does not hold for them.
+- The fundamentals breakdown re-presents canonical facts and is not part of the golden set.
+
+**Deliberately left out of v1.0** (all backlog, none on a milestone):
+- #213 Production DB pool can hold all 15 Supabase session slots. Caused one failed deploy
+  start (retried live, nothing user-visible). Promote if a 500 or failed deploy recurs.
+- #215 vitest 3 → 5 and mermaid 11 → 12. Includes the one accepted production advisory:
+  `katex` inside mermaid 11, low (GHSA-238p-pmpm-9mq7), unreachable because no diagram uses
+  math (Ops 22 AC 1). The vitest advisories never ship to the site.
+- #219 Methodology pages use the model key (`piotroski`) as their heading. Cosmetic.
+- #222 MSFT's Integrity & Evidence section overflows at 320–340 px. Below the 375 px target;
+  no figure is wrong.
+
+**What this does not change.** D5's four-lens end state, D9's selection rule, D12's
+visual-blend prohibition, and the deterministic/LLM boundary.
 
 ## Open items before PRD
 
