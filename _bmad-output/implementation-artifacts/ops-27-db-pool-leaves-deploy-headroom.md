@@ -81,6 +81,58 @@ before starting their own service/job; `db/migrations/env.py` closes/disposes Nu
 **After the last edit:** `make test` 1,193 passed (1,190 + 3 new), 1 existing
 pending-golden warning; `make lint` clean.
 
+## Codex review (2026-12-07)
+
+**Verdict: approve after one should-fix wording correction and one budget nit. No
+blocking runtime defect was found in the pool configuration.** All four review layers
+completed; constants remain 3 and 2, pre-ping remains enabled, and NullPool is unchanged.
+
+### Review findings
+
+- [x] **R1, should-fix — saturation was incorrectly described as never failing.** Original
+  `app/db.py:24`, this story's budget paragraph and the finding said requests wait rather
+  than fail. `make py F=_scratchpad/ops27_pool_probe.py` exited 0 and reproduced
+  `PASS: sixth checkout raises TimeoutError` using the configured engine's queue-pool
+  class with five fake connections and a 0.02-second wait. The actual engine's unchanged
+  timeout is 30 seconds. Returning a held slot allowed another checkout. No database
+  connection was made. SQLAlchemy's `pool/impl.py:152–172` and `app/main.py:32–34` confirm
+  timeout becomes HTTP 500. The comments were wrong; queue behavior was correct. Fixed
+  the three descriptions in `58bf41a`, without adding a setting or changing error handling.
+- [x] **R2, nit — the budget counted mutually exclusive startup phases.** Original table
+  lines 21–30 counted the new API and its own migration together. `render.yaml` starts
+  Alembic before Uvicorn; `.github/workflows/pipeline.yml` migrates before its pipeline;
+  `db/migrations/env.py` closes/disposes its NullPool. Corrected the cap-based budget to
+  11 during Render migration and 15 during old/new API overlap (one capped nightly job).
+  The sequential pipeline has one active checkout, so those totals are 7 and 11 at its
+  current concurrency. Also named the first-rollout limitation: the old process still
+  has its former cap of 15. Fixed in `92f475b`; no claim of production load capacity is made.
+
+### Acceptance and mutation evidence
+
+- **AC 1–2:** `make test-one T=tests/test_db_pool.py` exited 0, **3 passed**. Tests inspect
+  SQLAlchemy's constructed pool and compare with literal 3, 2 and True, rather than
+  module constants. Settings/globals are isolated and no connection is opened by them.
+- Re-ran the three original mutations plus `pool_pre_ping=False`, sequentially through
+  `make test-one T=tests/test_db_pool.py`. Each exits 2 at the make layer with an assertion
+  failure: reverting either size or removing the kwargs fails
+  `test_pool_holds_at_most_five_connections`; disabling pre-ping fails
+  `test_pool_still_pings_before_use`. The driver restores source in `finally`; final
+  tests/lint and the four mutation checks are rerun after this review record's last edit.
+- **AC 3:** the existing finding key records the phase budget and rollout/timeout limits.
+  No new finding key or migration was introduced.
+- **AC 4:** final full-suite and lint counts are reported with the review after the last
+  edit. No frontend file changed, so frontend suites and page rendering do not apply.
+
+### Review triage and limits
+
+The blind, edge and acceptance layers' timeout reports are the same R1. The blind
+review's startup-overlap and first-rollout observations are addressed by R2. A load or
+bounded production-concurrency test was not added: this story pins a conservative pool
+configuration, and the fake-connection probe verifies only queue behavior, not capacity.
+The verification-gap layer found no missing configuration regression. Independent admin
+clients, live Supabase limits, Render dashboard settings and success under production
+load remain unverified. No dev/production writes, provider requests, deploy or merge.
+
 ## Review focus
 
 - Is 5 per process enough for the API? Not load-tested; the argument is above.
