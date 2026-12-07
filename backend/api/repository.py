@@ -137,7 +137,8 @@ def _fundamentals_figure_out(
 ) -> FundamentalsFigureOut:
     """One fundamentals headline figure or waterfall bar (Story 10.4).
 
-    A filed figure cites its own fact directly. A derived one (gross profit
+    A stored canonical figure cites its own fact and preserves its derivation
+    when canonicalization computed it. An engine-derived figure (gross profit
     from revenue minus cost, or the catch-all "other" bucket) cites `anchor` —
     always the revenue fact, which is present whenever this module produces
     anything at all — as the provenance root, the same "correct root, no such
@@ -154,7 +155,7 @@ def _fundamentals_figure_out(
             canonical_concept=f.canonical_concept,
             fiscal_year=f.fiscal_year,
             period_end=f.period_end.isoformat() if f.period_end else None,
-            derivation=None,
+            derivation=getattr(f, "derivation", None),
         )
     else:
         provenance = Provenance(
