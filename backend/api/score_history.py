@@ -67,7 +67,10 @@ def histories_for_scores(
             reason = "Shared band shading is omitted because historical formula versions use different band definitions."
 
         if not scored:
-            reading = "No scored year is available. " + years[0].missing_reason
+            latest_run = by_year[max(by_year)]
+            reading = f"No scored year is available. FY{latest_run.fiscal_year}: " + _missing_reason(latest_run)
+            if latest_run.fiscal_year < last:
+                reading += f" No stored run for the most recent year, FY{last}."
         elif scored[0].fiscal_year < last:
             reading = f"No score since FY{scored[0].fiscal_year}; the most recent year, FY{last}, has no score."
         else:

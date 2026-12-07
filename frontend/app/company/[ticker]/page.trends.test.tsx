@@ -58,14 +58,14 @@ const HISTORIES: ModelHistory[] = Object.keys(categories).map((model) => ({
   bands_unavailable_reason: model === "beneish" ? "Shared band shading is omitted because historical formula versions use different band definitions." : null,
 }));
 
-function setup(histories: ModelHistory[] | null = HISTORIES, generation = "one-snapshot") {
+function setup(histories: ModelHistory[] | null = HISTORIES, generation = "one-snapshot", scores: LensScore[] = SCORES) {
   vi.stubGlobal("fetch", vi.fn(async (input: string) => {
     const path = new URL(input).pathname;
     const body = path.endsWith("/overview") ? {
       state: "ok", generation, cik: "0000021344", ticker: "KO", name: "History company",
-      scores: SCORES, ...(histories === null ? {} : { model_histories: histories }),
+      scores, ...(histories === null ? {} : { model_histories: histories }),
     } : path.endsWith("/explanation") ? {
-      explanations: SCORES.map((s) => ({ model: s.model, fiscal_year: s.fiscal_year, text: `${s.model} explanation for FY${s.fiscal_year}.`, citations: [] })),
+      explanations: scores.map((s) => ({ model: s.model, fiscal_year: s.fiscal_year, text: `${s.model} explanation for FY${s.fiscal_year}.`, citations: [] })),
     } : path.endsWith("/changes") ? { state: "ok", generation, comparison_state: "no_prior_state" }
       : path.endsWith("/citations") ? {
         state: "ok", generation: "one-snapshot", facts: [{
@@ -95,7 +95,7 @@ describe("company report trend wiring", () => {
     expect(headline.textContent).toContain("FY2023");
     expect(headline.textContent).not.toContain("FY2025");
     expect(screen.getByText("No score since FY2023; the most recent year, FY2025, has no score.")).toBeTruthy();
-    expect(screen.getAllByText("See every year (2 scored of 4)").length).toBe(4);
+    expect(screen.queryAllByText("See every year (2 scored of 4)")).toHaveLength(4);
     for (const summary of screen.getAllByText("See every year (2 scored of 4)")) {
       expect(summary.closest("details")?.hasAttribute("open")).toBe(false);
     }
@@ -120,16 +120,19 @@ describe("company report trend wiring", () => {
     const row = table.querySelector('[data-history-year="2023"]')!;
     const yearDetails = row.querySelector("details")!;
     expect(yearDetails.open).toBe(false);
-    expect(yearDetails.querySelector("summary")?.getAttribute("aria-label")).toBe("FY2023 Altman Z-Score breakdown");
+    expect(yearDetails.querySelector("summary")?.getAttribute("aria-label")).toBe("FY2023 Altman Z-Score breakdown; 2.987; Grey; Caveat; Stored altman direction FY2023; FY2022 → FY2023");
+    expect(table.querySelector('[data-history-year="2025"] summary')?.getAttribute("aria-label")).toBe("FY2025 Altman Z-Score breakdown; No score; Insufficient data: missing Market Value of Equity.; Stored altman direction FY2025; FY2024 → FY2025");
     yearDetails.open = true;
     expect(row.textContent).toContain("altman explanation for FY2023.");
     expect(row.textContent).not.toContain("altman explanation for FY2025.");
     expect(row.textContent).toContain("altman stored caveat FY2023");
+    expect(row.textContent).toContain("Formula version: altman_v1");
     expect(row.textContent).toContain("Stored altman direction FY2023");
     expect(row.querySelector('a[href="/methodology/altman"]')).toBeTruthy();
     expect(row.querySelector('[data-market-source="market_price"]')?.getAttribute("title")).toBe("Fiscal-year-end closing price: 106.20 USD (Tiingo close, 2023-12-29). Market data, not an SEC filing.");
-    const source = within(row as HTMLElement).getByRole("button", { name: /Net income.*FY2023/ });
-    fireEvent.click(source);
+    const sources = within(row as HTMLElement).queryAllByRole("button", { name: /Net income.*FY2023/ });
+    expect(sources).toHaveLength(1);
+    fireEvent.click(sources[0]);
     const dialog = screen.getByRole("dialog");
     expect(dialog.textContent).toContain("200 USD");
     expect(dialog.querySelector("a")?.getAttribute("href")).toBe("https://www.sec.gov/ix?doc=/Archives/edgar/data/21344/000162828024010047/ko-20231231.htm");
@@ -158,7 +161,21 @@ describe("company report trend wiring", () => {
     expect(chart.className).toContain("overflow-x-auto");
     expect(chart.querySelector("svg")?.classList.contains("min-w-[720px]")).toBe(true);
     expect(chart.querySelectorAll("[data-history-segment]").length).toBe(2);
+    expect([...chart.querySelectorAll("[data-history-segment]")].map((line) =>
+      line.getAttribute("points")!.trim().split(/\s+/).map((point) => point.split(",").map(Number)),
+    )).toEqual([
+      [...chart.querySelectorAll("circle")].slice(0, 2).map((point) => [Number(point.getAttribute("cx")), Number(point.getAttribute("cy"))]),
+      [...chart.querySelectorAll("circle")].slice(2).map((point) => [Number(point.getAttribute("cx")), Number(point.getAttribute("cy"))]),
+    ]);
+    expect([...chart.querySelectorAll("circle")].map((point) => Number(point.getAttribute("cx")))).toEqual([24, 176, 480]);
+    const circleYs = [...chart.querySelectorAll("circle")].map((point) => Number(point.getAttribute("cy")));
+    // Literal values 0 < 2.987 < 20.84 must rise on this SVG's inverted y axis.
+    expect(circleYs[0]).toBeGreaterThan(circleYs[1]);
+    expect(circleYs[1]).toBeGreaterThan(circleYs[2]);
     expect([...chart.querySelectorAll("circle")].map((p) => p.getAttribute("aria-label"))).toEqual([
+      "FY2022: 0.00; Distress", "FY2023: 2.987; Grey", "FY2025: 20.84; Safe",
+    ]);
+    expect([...chart.querySelectorAll("circle title")].map((title) => title.textContent)).toEqual([
       "FY2022: 0.00; Distress", "FY2023: 2.987; Grey", "FY2025: 20.84; Safe",
     ]);
     for (const point of chart.querySelectorAll("circle")) {
@@ -168,26 +185,98 @@ describe("company report trend wiring", () => {
     }
     expect(container.querySelectorAll("[data-history-zone]").length).toBe(3);
     for (const zone of chart.querySelectorAll("[data-history-zone]")) {
-      const rect = zone.querySelector("rect")!, text = zone.querySelector("text")!;
+      const rect = chart.querySelector(`[data-history-zone-background="${zone.getAttribute("data-history-zone")}"]`)!, text = zone.querySelector("text")!;
+      const leader = zone.querySelector("[data-zone-leader]")!;
       expect(text.textContent).toBe(zone.getAttribute("data-history-zone"));
-      expect(Number(text.getAttribute("y"))).toBeGreaterThan(Number(rect.getAttribute("y")));
-      expect(Number(text.getAttribute("y"))).toBeLessThan(Number(rect.getAttribute("y")) + Number(rect.getAttribute("height")));
+      expect(Number(leader.getAttribute("y1"))).toBeCloseTo(Number(rect.getAttribute("y")) + Number(rect.getAttribute("height")) / 2, 12);
+      expect(leader.getAttribute("y2")).toBe(text.getAttribute("y"));
     }
   });
 
-  it("shows an explicit never-scored/excluded history with no invented headline FY or chart", async () => {
-    const missing = { ...HISTORIES[0], latest_scored_fiscal_year: null, scored_count: 0,
-      reading: "No scored year is available. Excluded from this model's scope.",
-      years: HISTORIES[0].years.map((y) => ({ ...y, aggregate_value: null, display_value: null, band_label: null, applicability: "excluded_out_of_scope", missing_reason: "Excluded from this model's scope." })),
+  it("separates compressed band labels for a literal large outlier without moving their zone centres or clipping scores", async () => {
+    const outlier = { ...HISTORIES[0], latest_scored_fiscal_year: 2025, years: [
+      { ...HISTORIES[0].years[0], aggregate_value: 10000000000.014999, display_value: "10000000000.01", band_label: "Safe" },
+      ...HISTORIES[0].years.slice(1),
+    ] };
+    setup([outlier, ...HISTORIES.slice(1)]);
+    render(await CompanyPage({ params: Promise.resolve({ ticker: "KO" }) }));
+    const chart = screen.getByRole("region", { name: "Altman Z-Score chart; scroll horizontally on smaller screens" });
+    const labels = [...chart.querySelectorAll("[data-history-zone] text")];
+    expect(labels.map((text) => text.textContent)).toEqual(["Safe", "Grey", "Distress"]);
+    const labelYs = labels.map((text) => Number(text.getAttribute("y")));
+    expect(labelYs[1]).toBe(124);
+    expect(labelYs[2]).toBe(140);
+    expect(labelYs[1] - labelYs[0]).toBeGreaterThanOrEqual(16);
+    expect(labelYs[2] - labelYs[1]).toBeGreaterThanOrEqual(16);
+    for (const zone of chart.querySelectorAll("[data-history-zone]")) {
+      const rect = chart.querySelector(`[data-history-zone-background="${zone.getAttribute("data-history-zone")}"]`)!;
+      const leader = zone.querySelector("[data-zone-leader]")!;
+      expect(Number(leader.getAttribute("y1"))).toBeCloseTo(Number(rect.getAttribute("y")) + Number(rect.getAttribute("height")) / 2, 12);
+      expect(leader.getAttribute("y2")).toBe(zone.querySelector("text")?.getAttribute("y"));
+    }
+    expect(chart.querySelector('[data-history-zone="Grey"] line')?.getAttribute("y1")).not.toBe("124");
+    const points = [...chart.querySelectorAll("circle")];
+    expect(points.map((point) => point.getAttribute("aria-label"))).toEqual([
+      "FY2022: 0.00; Distress", "FY2023: 2.987; Grey", "FY2025: 10000000000.01; Safe",
+    ]);
+    for (const point of points) {
+      expect(Number(point.getAttribute("cy"))).toBeGreaterThan(16);
+      expect(Number(point.getAttribute("cy"))).toBeLessThan(146);
+    }
+  });
+
+  it("centres the one year label with a single-year score", async () => {
+    const single = { ...HISTORIES[0], latest_scored_fiscal_year: 2023, latest_observed_fiscal_year: 2023,
+      scored_count: 1, total_count: 1, years: [HISTORIES[0].years[2]],
     };
-    setup([missing, ...HISTORIES.slice(1)]);
+    setup([single]);
+    render(await CompanyPage({ params: Promise.resolve({ ticker: "KO" }) }));
+    const chart = screen.getByRole("region", { name: "Altman Z-Score chart; scroll horizontally on smaller screens" });
+    const yearLabels = [...chart.querySelectorAll("svg text")].filter((text) => text.textContent === "FY2023");
+    expect(yearLabels).toHaveLength(1);
+    expect(yearLabels[0].getAttribute("x")).toBe("252");
+    expect(yearLabels[0].getAttribute("text-anchor")).toBe("middle");
+    expect(chart.querySelector("circle")?.getAttribute("cx")).toBe("252");
+  });
+
+  it("identifies a historical formula version when shared band shading is omitted", async () => {
+    const historical = { ...HISTORIES[2], years: HISTORIES[2].years.map((year) => year.fiscal_year === 2023 ? { ...year, formula_version: "beneish_legacy_v0" } : year) };
+    setup([HISTORIES[0], HISTORIES[1], historical, HISTORIES[3]]);
+    render(await CompanyPage({ params: Promise.resolve({ ticker: "KO" }) }));
+    const table = screen.getByRole("table", { name: "Beneish M-Score every fiscal year", hidden: true });
+    table.closest("details")!.open = true;
+    const row = table.querySelector('[data-history-year="2023"]')!;
+    row.querySelector("details")!.open = true;
+    expect(row.textContent).toContain("Formula version: beneish_legacy_v0");
+    expect(row.textContent).not.toContain("Formula version: beneish_v1");
+    expect(screen.getByText("Shared band shading is omitted because historical formula versions use different band definitions.")).toBeTruthy();
+  });
+
+  it("dates an older excluded run separately from a later missing run without a fabricated score or chart", async () => {
+    const missing = { ...HISTORIES[0], latest_scored_fiscal_year: null, scored_count: 0,
+      reading: "No scored year is available. FY2024: Excluded from this model's scope. No stored run for the most recent year, FY2025.",
+      years: HISTORIES[0].years.map((y) => ({ ...y, aggregate_value: null, display_value: null, band_label: null,
+        formula_version: y.fiscal_year === 2024 ? "altman_v1" : null,
+        applicability: y.fiscal_year === 2024 ? "excluded_out_of_scope" : null,
+        missing_reason: y.fiscal_year === 2024 ? "Excluded from this model's scope." : "No stored run for this fiscal year.",
+      })),
+    };
+    const excluded = { ...lens("altman", 2024, null, null, null), applicability: "excluded_out_of_scope" };
+    setup([missing, ...HISTORIES.slice(1)], "one-snapshot", [excluded, ...SCORES.filter((score) => score.model !== "altman")]);
     const { container } = render(await CompanyPage({ params: Promise.resolve({ ticker: "KO" }) }));
     const headline = container.querySelector('[data-model-trend="altman"]')!;
     expect(headline.textContent).toContain("No scored year");
-    expect(headline.textContent).not.toContain("FY");
+    expect(headline.textContent).toContain("Latest stored run: FY2024");
+    expect(headline.textContent).toContain("Out of scope");
+    expect(headline.textContent).toContain("Excluded from this model's scope.");
+    expect(headline.textContent).not.toContain("FY2025");
     expect(screen.queryByRole("region", { name: /Altman Z-Score chart/ })).toBeNull();
     expect(screen.getByText("See every year (0 scored of 4)")).toBeTruthy();
-    expect(screen.getAllByText("Excluded from this model's scope.").length).toBe(4);
+    const table = screen.getByRole("table", { name: "Altman Z-Score every fiscal year", hidden: true });
+    expect(table.querySelector('[data-history-year="2025"]')?.textContent).toBe("FY2025—No stored run for this fiscal year.");
+    expect(table.querySelector('[data-history-year="2025"] details')).toBeNull();
+    expect(table.querySelector('[data-history-year="2024"]')?.textContent).toContain("Out of scope");
+    expect(screen.getByText("No scored year is available. FY2024: Excluded from this model's scope. No stored run for the most recent year, FY2025.")).toBeTruthy();
   });
 
   it("keeps the existing yearly cards when the old API lacks history metadata", async () => {

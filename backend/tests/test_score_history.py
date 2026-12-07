@@ -47,8 +47,11 @@ def test_latest_scored_year_is_not_latest_observed_and_gaps_are_explicit():
 def test_zero_is_scored_and_caveat_never_alters_it():
     zero = score(2025, 0, "0", model="piotroski", band="Weak",
                  applicability="computed_with_caveat", caveat_reason="Filed costs are approximate.")
-    history, = histories_for_scores([zero], _spec_raw)
-    assert (history.latest_scored_fiscal_year, history.scored_count, history.total_count) == (2025, 1, 1)
+    # The positive control keeps a broken zero filter on an assertion path,
+    # instead of mistaking a crash in the all-empty branch for a test verdict.
+    prior = score(2024, 1, "1", model="piotroski", band="Weak")
+    history, = histories_for_scores([zero, prior], _spec_raw)
+    assert (history.latest_scored_fiscal_year, history.scored_count, history.total_count) == (2025, 2, 2)
     assert (history.years[0].aggregate_value, history.years[0].display_value) == (0, "0")
     assert history.years[0].applicability == "computed_with_caveat"
     assert zero.caveat_reason == "Filed costs are approximate."
@@ -61,12 +64,16 @@ def test_never_scored_and_excluded_have_no_invented_scored_fy():
     ], _spec_raw)
     altman, beneish = histories
     assert altman.latest_scored_fiscal_year is None
-    assert altman.reading == "No scored year is available. Insufficient data."
+    assert altman.reading == "No scored year is available. FY2025: Insufficient data."
     assert beneish.latest_scored_fiscal_year is None
     assert (beneish.scored_count, beneish.total_count) == (0, 2)
     assert beneish.years[0].missing_reason == "No stored run for this fiscal year."
     assert beneish.years[1].missing_reason == "Excluded from this model's scope."
     assert beneish.years[1].applicability == "excluded_out_of_scope"
+    assert beneish.years[1].formula_version == "beneish_v1"
+    assert beneish.years[0].formula_version is None
+    assert beneish.years[0].applicability is None
+    assert beneish.reading == "No scored year is available. FY2024: Excluded from this model's scope. No stored run for the most recent year, FY2025."
 
 
 def test_band_streak_breaks_at_null_absent_year_or_changed_stored_band():

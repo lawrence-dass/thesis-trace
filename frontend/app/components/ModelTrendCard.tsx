@@ -65,17 +65,28 @@ export function HistoryChart({ history, label }: { history: ModelHistory; label:
     } else segment.push(`${x(i)},${y(year.aggregate_value)}`);
   });
   if (segment.length) segments.push(segment);
+  const zones = history.bands.flatMap((band) => {
+    const bottom = Math.max(lo, band.min ?? band.above ?? lo);
+    const top = Math.min(hi, band.max ?? band.below ?? hi);
+    const centre = (y(top) + y(bottom)) / 2;
+    return top > bottom ? [{ band, bottom, top, centre, labelY: centre }] : [];
+  }).sort((a, b) => a.centre - b.centre);
+  // Label placement alone moves when an outlier compresses neighbouring zones.
+  // The backgrounds and leaders' starting points retain their true coordinates.
+  zones.forEach((zone, i) => {
+    zone.labelY = Math.max(zone.centre, i === 0 ? 22 : zones[i - 1].labelY + 16);
+  });
+  for (let i = zones.length - 1; i >= 0; i--) {
+    zones[i].labelY = Math.min(zones[i].labelY, i === zones.length - 1 ? 140 : zones[i + 1].labelY - 16);
+  }
   return <figure className="space-y-2" aria-label={`${label} score history`}>
     <div className="max-w-full overflow-x-auto" role="region" tabIndex={0} aria-label={`${label} chart; scroll horizontally on smaller screens`}>
     <svg viewBox="0 0 720 178" className="block w-full min-w-[720px]" role="img" aria-label={`${label} by fiscal year; missing years break the line. Exact values are in the year table.`}>
-      {history.bands.map((b) => {
-        const bottom = Math.max(lo, b.min ?? b.above ?? lo);
-        const top = Math.min(hi, b.max ?? b.below ?? hi);
-        return top > bottom ? <g key={b.label} data-history-zone={b.label}>
-          <rect x="24" y={y(top)} width="672" height={y(bottom) - y(top)} fill={TONE_BG[bandTone(b.label)]} />
-          <text x="510" y={(y(top) + y(bottom)) / 2} dominantBaseline="middle" fontSize="11" fill="var(--color-ink-muted)">{b.label}</text>
-        </g> : null;
-      })}
+      {zones.map(({ band, top, bottom }) => <rect key={band.label} data-history-zone-background={band.label} x="24" y={y(top)} width="672" height={y(bottom) - y(top)} fill={TONE_BG[bandTone(band.label)]} />)}
+      {zones.map(({ band, centre, labelY }) => <g key={band.label} data-history-zone={band.label}>
+        <line data-zone-leader x1="492" y1={centre} x2="506" y2={labelY} stroke="var(--color-ink-faint)" />
+        <text x="510" y={labelY} dominantBaseline="middle" fontSize="11" fill="var(--color-ink-muted)">{band.label}</text>
+      </g>)}
       {history.bands.flatMap((b) => [b.min, b.max, b.above, b.below]).filter((v, i, all): v is number => v != null && all.indexOf(v) === i).map((edge) => (
         <line key={edge} x1="24" x2="696" y1={y(edge)} y2={y(edge)} stroke="var(--color-border)" strokeDasharray="3 4" />
       ))}
@@ -89,8 +100,10 @@ export function HistoryChart({ history, label }: { history: ModelHistory; label:
           <title>{`FY${year.fiscal_year}: ${year.display_value}; ${year.band_label ?? "No stored band"}`}</title>
         </circle>
       ))}
-      <text x="24" y="172" fill="var(--color-ink-faint)" fontSize="11">FY{years[0].fiscal_year}</text>
-      <text x="480" y="172" textAnchor="end" fill="var(--color-ink-faint)" fontSize="11">FY{years[years.length - 1].fiscal_year}</text>
+      {years.length === 1 ? <text x="252" y="172" textAnchor="middle" fill="var(--color-ink-faint)" fontSize="11">FY{years[0].fiscal_year}</text> : <>
+        <text x="24" y="172" fill="var(--color-ink-faint)" fontSize="11">FY{years[0].fiscal_year}</text>
+        <text x="480" y="172" textAnchor="end" fill="var(--color-ink-faint)" fontSize="11">FY{years[years.length - 1].fiscal_year}</text>
+      </>}
     </svg>
     </div>
     <figcaption className="space-y-1 text-xs text-[var(--color-ink-faint)]">
@@ -112,6 +125,7 @@ export function ModelTrendCard({ history, label, lenses, renderYear }: {
 }) {
   const latest = history.years.find((y) => y.fiscal_year === history.latest_scored_fiscal_year);
   const latestLens = lenses.find((l) => l.fiscal_year === history.latest_scored_fiscal_year);
+  const latestStored = history.years.find((year) => year.formula_version !== null);
   const byYear = new Map(lenses.map((lens) => [lens.fiscal_year, lens]));
   return <Card className="min-w-0 space-y-4" >
     <div data-model-trend={history.model} className="flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -121,7 +135,13 @@ export function ModelTrendCard({ history, label, lenses, renderYear }: {
         <ScoreState year={latest} />
         <span className="text-sm text-[var(--color-ink-faint)]">FY{latest.fiscal_year}</span>
         <TrajectoryChip trajectory={latestLens?.trajectory} />
-      </> : <Badge variant="pending">No scored year</Badge>}
+      </> : <>
+        <Badge variant="pending">No scored year</Badge>
+        {latestStored ? <>
+          <span className="text-sm text-[var(--color-ink-faint)]">Latest stored run: FY{latestStored.fiscal_year}</span>
+          <ScoreState year={latestStored} />
+        </> : null}
+      </>}
     </div>
     <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">{history.reading}</p>
     <HistoryChart history={history} label={label} />
@@ -134,6 +154,14 @@ export function ModelTrendCard({ history, label, lenses, renderYear }: {
         <thead><tr><th className="pb-2 text-left text-xs font-normal text-[var(--color-ink-faint)]">Fiscal year · Score · Band / applicability · Breakdown</th></tr></thead>
         <tbody>{history.years.map((year) => {
           const lens = byYear.get(year.fiscal_year);
+          const trajectory = lens?.trajectory;
+          const rowName = [
+            `FY${year.fiscal_year} ${label} breakdown`, scoreText(year) ?? "No score",
+            year.aggregate_value !== null ? year.band_label : null,
+            year.applicability && year.applicability !== "computed" && year.applicability !== "insufficient_data" ? applicabilityLabel(year.applicability) : null,
+            year.missing_reason, trajectory?.label,
+            trajectory && trajectory.direction !== "insufficient_history" ? `${trajectory.from_fiscal_year !== null ? `FY${trajectory.from_fiscal_year} → ` : ""}FY${trajectory.to_fiscal_year}` : null,
+          ].filter(Boolean).join("; ");
           const summary = <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-3">
             <span className="font-medium">FY{year.fiscal_year}</span>
             <span className="font-mono tabular-nums" title={year.aggregate_value !== null ? exactScore(year.aggregate_value) : undefined}>{scoreText(year) ?? "—"}</span>
@@ -142,8 +170,11 @@ export function ModelTrendCard({ history, label, lenses, renderYear }: {
           </span>;
           return <tr key={year.fiscal_year} data-history-year={year.fiscal_year} className="border-t border-[var(--color-border)]"><td className="min-w-0 break-words align-top">
             {lens ? <details>
-              <summary aria-label={`FY${year.fiscal_year} ${label} breakdown`} className="cursor-pointer list-none">{summary}</summary>
-              <div className="min-w-0 space-y-4 border-t border-[var(--color-border)] py-4">{renderYear(lens)}</div>
+              <summary aria-label={rowName} className="cursor-pointer list-none">{summary}</summary>
+              <div className="min-w-0 space-y-4 border-t border-[var(--color-border)] py-4">
+                {year.formula_version ? <p className="text-xs text-[var(--color-ink-faint)]">Formula version: {year.formula_version}</p> : null}
+                {renderYear(lens)}
+              </div>
             </details> : summary}
           </td></tr>;
         })}</tbody>

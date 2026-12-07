@@ -7574,3 +7574,46 @@ ops_20_breakdown_render:
     missing (missing-endpoint test); step cells carrying a citation (KO endpoints test and
     the API test); the disclosure rendered open (closed-by-default render test).
     Percentages use exact Decimal divmod, like D-19-1, not divide-then-quantize.
+
+ops_21_score_history_render:
+  status: done
+  found: 2026-12-06
+  found_by: Codex implementation of issue 206, following Lawrence's inline-card choice
+  question: >
+    Can one card per model reveal the stored trend while every year's own score,
+    band, caveat, trajectory, explanation and filing/market sources remain available?
+  finding: >
+    The additive model_histories projection reads already-loaded scores, copies
+    stored bands and display strings, and uses each run's own formula version for
+    published zones. Readings/counts are factual Python presentation, never an LLM
+    score or classification. Query count stays 12 for both 2 and 6 years. Explicit
+    missing calendar slots break lines; version-mixed definitions suppress shared
+    shading with a reason. Extrema remain in range without changing scores.
+  rendered_2026_12_06: >
+    OTEX/KO/CP on isolated make api 8027 + make web 3027, Chrome. OTEX four cards,
+    21 slots each: Altman 17 scored and four consecutive Distress years through
+    FY2026; Beneish 9 scored, latest FY2019 explicitly stale. KO's four FY2025
+    headlines retain their stored bands. CP has Altman's caveat and Beneish 0/19
+    with named missing inputs. OTEX's folded FY2019 Current assets card shows
+    1,561,328,000 USD, AssetsCurrent, accession 0001002638-19-000014 and the CIK-correct
+    Inline XBRL path. SEC URLs inspected only. Both disclosure levels opened/closed.
+  phone_width: >
+    True 375px same-origin viewport, light theme: 327px card within x=24..351,
+    720px chart scrolls inside 285px; year rows remain 285px. Historical citation
+    dialog stays within x=12..363. Final patches preserve these widths, add full
+    row accessible names, dated latest stored applicability, formula-version text,
+    separated zone labels with leaders, and a single centred label for one-year data.
+  verification: >
+    After the final edit: 1190 backend tests, 381 frontend tests in 36 files,
+    lint/types clean and 32/32 assertion-only score-history mutations killed.
+    Independent internal review triage is recorded in the story. Tests assert line
+    vertices and point ordering, literal score strings/counts, missing-year slots,
+    old-API fallback, source controls and citation-generation rejection.
+  limitations: >
+    No migration, mapping, formula, scoring or pipeline change; no rescore, provider
+    requests or dev/prod writes. Physical keyboard activation is unverified because
+    BrowserAct's Enter/Space commands did not invoke native summary default actions;
+    native focusable controls were retained rather than adding custom handlers.
+    Production and external filing destinations unverified. Story remains review;
+    nothing merged/deployed. Backend deployment enables the new field; old API/cache
+    safely keeps the existing year cards.
