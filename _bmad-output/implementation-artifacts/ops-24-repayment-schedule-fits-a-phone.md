@@ -144,7 +144,7 @@ fails. Restored after each.
 
 **Unrelated, not fixed here:** at 320–340 px only, MSFT's Integrity & Evidence section
 overflows by up to 26 px (unbreakable monospace strings, dev DB). Below this story's 375 px
-target; raised with Lawrence.
+target; backlog **#222** (Lawrence, 2026-12-07).
 
 **Checks after the last edit:** `make web-test` **386 passed** (37 files); `make web-types`
 and `make web-lint` clean.
