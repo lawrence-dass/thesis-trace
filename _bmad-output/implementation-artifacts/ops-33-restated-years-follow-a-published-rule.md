@@ -1,6 +1,6 @@
 # Ops 33: restated earlier years follow a published rule
 
-Status: backlog (starts after Ops 32 merges)
+Status: in-progress
 Date: 2026-12-07
 Issue: #231 (M3). Second of three data-quality stories.
 
@@ -24,7 +24,7 @@ both chosen by Lawrence on 2026-12-07, and publish them on the methodology page.
   filed", and the column the following year's figures sit beside under the same
   accounting, so year-over-year scores compare like with like. Applied after D-33-1.
 
-## Evidence (dev store, measured 2026-12-07; re-measure after Ops 32)
+## Evidence (dev store, measured 2026-12-07; re-measured after Ops 32 + Ops 35, unchanged)
 
 | Filer | Warnings | Expected after this story |
 |---|---|---|
@@ -61,7 +61,7 @@ Ops 34 is needed only if any rounding pair is left.
 
 ## Tasks
 
-- [ ] T1 Re-measure the open warnings after Ops 32; update the table.
+- [x] T1 Re-measure the open warnings after Ops 32; update the table.
 - [ ] T2 Failing tests first; implement D-33-1, then D-33-2.
 - [ ] T3 Spine + docstring + methodology page text.
 - [ ] T4 Snapshot, re-canonicalize, re-score, diff; one message naming every CIK; verify.
@@ -70,7 +70,13 @@ Ops 34 is needed only if any rounding pair is left.
 
 ## Verification
 
-(filled in by T1-T6)
+**T1 (2026-12-07, dev store at aa4cbd4, after Ops 32 + Ops 35).** 43 `ambiguous_selection`
+rows `needs_review` (plus 32 resolved, 3 dismissed). By filer: AAPL 17 (FY2007 6, FY2008
+11), NKE 11, CP 9, KO 3, BCE 2, MSFT 1 — every one is a row of the table above, and no
+other filer has one open. Each expected value is one of the row's recorded candidates
+(AAPL FY2008 revenue 37,491M; KO FY2017 revenue 35,410M; MSFT FY2009 G&A 3,700M). Every
+row is a two-value tie with no canonical fact written. BCE, CP and KO rows already carry a
+13.8b `accepted` disposition; AAPL, MSFT and NKE carry none.
 
 ## Review focus
 
