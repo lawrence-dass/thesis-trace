@@ -315,9 +315,11 @@ export function FundamentalsCard({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <StatTile label="Revenue" figure={data.revenue} cik={cik} />
             <StatTile label="Earnings" figure={data.earnings} cik={cik} />
-            <StatTile label="Market value" figure={data.market_value} cik={cik} />
           </div>
           {breakdown}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StatTile label="Market value" figure={data.market_value} cik={cik} />
+          </div>
         </>
       )}
     </Card>

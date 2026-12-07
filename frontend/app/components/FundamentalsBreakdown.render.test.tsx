@@ -151,6 +151,15 @@ describe("See the full breakdown", () => {
     ).not.toBeNull();
   });
 
+  it("keeps the disclosure before market value when there is no per-dollar split", () => {
+    const { container } = render(<FundamentalsCard data={card(KO)} cik={CIK} />);
+    const details = container.querySelector('[data-testid="fundamentals-breakdown"]');
+    const marketValue = within(container).queryByText("Market value");
+    expect(details).not.toBeNull();
+    expect(marketValue).not.toBeNull();
+    expect(details!.compareDocumentPosition(marketValue!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("is a closed native disclosure with a keyboard-reachable summary", () => {
     const { container } = render(<FundamentalsCard data={card(KO)} cik={CIK} companyName="Coca-Cola" />);
     const details = container.querySelector<HTMLDetailsElement>('[data-testid="fundamentals-breakdown"]')!;
