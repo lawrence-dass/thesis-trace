@@ -84,9 +84,22 @@ export function MaturityProfileCard({
 
       <ul className="space-y-1.5">
         {latest.buckets.map((bucket) => (
-          <li key={bucket.canonical_concept} className="flex items-center gap-3 text-caption">
+          // The row WRAPS (Ops 24): on a phone the citation chip does not fit
+          // beside label, bar and figure, and a non-wrapping row pushed the whole
+          // page sideways. The chip drops to its own line, right-aligned under the
+          // figure; where it fits, the row stays on one line.
+          <li
+            key={bucket.canonical_concept}
+            data-testid="maturity-row"
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption"
+          >
             <span className="w-24 flex-shrink-0 text-[var(--color-ink-muted)]">{bucket.label}</span>
-            <span className="h-2 flex-1 overflow-hidden rounded-[var(--radius-pill)] bg-[var(--color-canvas)]">
+            {/* min-w-12: the bar's basis is 0, so without a floor the chip would
+                stay on the line by squeezing the bar to nothing. */}
+            <span
+              data-testid="maturity-bar"
+              className="h-2 min-w-12 flex-1 overflow-hidden rounded-[var(--radius-pill)] bg-[var(--color-canvas)]"
+            >
               {/* A filed zero draws NO bar. It is a real value — the company
                   scheduled nothing that year — and a minimum-width bar would
                   render it identically to a small real repayment. */}
@@ -104,13 +117,15 @@ export function MaturityProfileCard({
               {compactAmount(bucket.value)}
             </span>
             {cik ? (
-              <CitationChip
-                cik={cik}
-                accessionNumber={bucket.accession_number}
-                canonicalConcept={bucket.canonical_concept}
-                fiscalYear={bucket.fiscal_year}
-                derivation={null}
-              />
+              <span data-testid="maturity-chip" className="ml-auto">
+                <CitationChip
+                  cik={cik}
+                  accessionNumber={bucket.accession_number}
+                  canonicalConcept={bucket.canonical_concept}
+                  fiscalYear={bucket.fiscal_year}
+                  derivation={null}
+                />
+              </span>
             ) : null}
           </li>
         ))}
