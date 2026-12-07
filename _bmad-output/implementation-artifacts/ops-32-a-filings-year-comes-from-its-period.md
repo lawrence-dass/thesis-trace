@@ -557,3 +557,89 @@ A reviewer read-only source check confirms that row currently links to
 us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax, value
 7060000000.000000, in 40-F 0001594805-24-000007; it is not a fresh SEC check.
 Production is not updated by this report.
+
+## Codex review (2026-12-07)
+
+Reviewed PR #235 at a7c35c1 against main 4d51b73, following docs/CODE_REVIEW.md.
+All four independent review layers completed; no failed layer is hidden. The review
+fixes leave this story at **review**. No migration, production update, provider fetch,
+merge, or dev/production database write was performed by the reviewer. Guarded tests
+write only to the test database; inventory/source/browser checks were read-only.
+
+### Confirmed findings and fixes
+
+| ID | Severity | Where (fixed source) | Reproduction before the fix | Fix |
+|---|---|---|---|---|
+| F1 | Blocking | backend/canonicalization/canonicalize.py:322 | Seed a warning, let canonicalization resolve it, then add a new conflicting original fact. `make test-one T=tests/test_canonicalization_filing_period.py` exited 2: `test_a_new_conflict_after_automatic_resolution_gets_a_visible_warning`, `assert 0 == 1`. The historic resolved issue suppressed the new warning. | a0154ca: automatic resolved issues no longer occupy the warning dedup key. A new occurrence gets a new needs_review row; history and manual decisions are preserved. |
+| F2 | Should-fix | backend/canonicalization/canonicalize.py:498 | Keep an original canonical row, add an equal-valued amendment, then resolve a warning. The same command exited 2: `test_resolution_cites_the_filing_the_equal_value_policy_actually_retains`; disposition named `0001594805-25-000099` instead of retained `0001594805-25-000010`. | 1d38400: decide which source the existing equal-value policy retains before writing the resolution; cite that actual stored source. |
+| F3 | Blocking | backend/canonicalization/canonicalize.py:163 | Add a full-year DEI period, or a financial period ending after filing, around a late stored FYE. `make test-one T=tests/test_canonicalization_filing_period.py::test_only_filed_financial_periods_can_correct_a_stored_year_end` exited 2: both `[nonfinancial]` and `[future]` failed with `assert 1 == 0`. They made the wrong filing count as the original. | 51db78f: require a financial taxonomy and period end no later than filing date. Existing duration/window/fallback decisions remain. The independent inventory confirms no current derived date changes. |
+| F4 | Blocking (AC1/AC4) | This file, Complete reviewer evidence | The original diff/PR supplied aggregate counts and four inventory buckets, not the required 211-filing list or each changed fact/score. Read-only audit of the saved before/after snapshots and current source rows found 211 filings, 35 changed fact records and 10 changed scores. | 2947cd8: publish every filing, all 35 fact records (34 fills, one provenance-only change), all 10 scores, snapshot hashes and independent derivation arithmetic above. |
+| F5 | Nit | This file, T4 and Review focus | The source query and independent Decimal identities show the three newly derived facts are liabilities/SG&A, not EBIT/gross profit. `Makefile` and scripts/prod_db.py already contained prod-recanonicalize, contrary to the review-focus note. The notes were wrong; those implementations were right. | decdb5c: correct both notes without changing calculations or production behavior. |
+
+### Criteria
+
+| AC | Assessment | Reviewer evidence |
+|---|---|---|
+| 1 | Met | Complete 211-row inventory above; independent financial-period query agrees on all 202 statement-bearing filings; nine statement-free amendments use the documented stored-end fallback. |
+| 2 | Met | Both core/member rank sites use derived years; literal NVDA/SHOP-shaped fixtures and the financial/filed-date regressions pass. Removing either rank change fails a named assertion. |
+| 3 | Author's live portion not repeated | Saved before/after snapshots independently show 12 NVDA and 19 SHOP warning keys closed; filled figures link to the specified originals. Author records live SEC verification; provider requests are forbidden during this review. |
+| 4 | Full diff met; fresh SEC verification not checked | Complete fact/score tables and hashes above. Reviewer independently checked three derived identities and the provenance-only FY2023 revenue's stored raw source. The author's live checker did not include that FY2023 row; no fresh SEC request was made. |
+| 5 | Met on the saved full diff | No old value changes, removals or member-fact changes. All 34 fills and the same-value provenance change are explained by AD-3. |
+| 6 | Met | Literal expected years, values, accession numbers, issue statuses and counts. Fourteen source mutations each produce a named AssertionError, not merely a crash; source restored after every case. |
+| 7 | Met | SHOP's 19 obsolete entries removed. `make dq-dispositions APPLY=0` exits 0: 15 matched, zero would change. Manual decision regressions preserve dismissed/resolved history. |
+| 8 | Met | Local production frontend + read-only API: NVDA, SHOP, SU, BCE at 375/1280px, light/dark (16 renders), no console errors or page overflow. NVDA/SHOP show stored 6/11.25 for the repaired years and zero visible ambiguities; SU zero, BCE two unrelated ambiguities remain. Phone screenshot inspected. |
+| 9 | Final gate | Run make test, make lint and make web-test after this review record's last edit; report exact final counts in the review reply. Existing engineering finding updated with all safety fixes. |
+| 10 | Not performed; post-merge | No production target, write, deploy or cache purge run. Use the story's T7 steps after merge with explicit per-step confirmation, then production checks and warning-count verification. |
+
+### Mutation and browser evidence
+
+The review reruns the story's nine mutations plus five new regression mutations.
+Each is installed alone, tested through `make test-one`, requires a named FAILED line
+and AssertionError, and restores canonicalize.py in a finally block. The local runner
+is `make py F=backend/.venv/ops32_mutations.py` (temporary review helper, not shipped).
+The final run and exact suite totals are reported in the review reply after the last edit.
+
+| Mutation | First failing test (tests/ prefix omitted) |
+|---|---|
+| core rank back to EDGAR fy | test_original_filing_mislabelled_one_year_early_is_still_the_original |
+| member rank back to EDGAR fy | test_member_original_filing_mislabelled_one_year_early_is_still_the_original |
+| remove stored-end upper bound | test_original_filing_mislabelled_one_year_early_is_still_the_original |
+| remove 180-day lower bound | test_the_original_filing_wins_even_against_a_more_precise_comparative |
+| remove stored-end fallback | test_a_restated_member_value_supersedes_rather_than_mutates |
+| remove full-year filter | test_a_late_stored_year_end_is_corrected_to_the_statement_period |
+| use uncorrected stored FYE | test_a_late_stored_year_end_is_corrected_to_the_statement_period |
+| remove automatic closure | test_an_open_warning_the_rules_now_decide_closes_itself |
+| close after idempotency shortcut | test_an_open_warning_the_rules_now_decide_closes_itself |
+| let automatic history suppress recurrence | test_a_new_conflict_after_automatic_resolution_gets_a_visible_warning |
+| also reopen manually resolved decisions | test_a_manual_ambiguity_decision_is_not_reopened[resolved] |
+| cite best candidate instead of retained source | test_resolution_cites_the_filing_the_equal_value_policy_actually_retains |
+| remove financial-taxonomy guard | test_only_filed_financial_periods_can_correct_a_stored_year_end[nonfinancial] |
+| remove filed-date bound | test_only_filed_financial_periods_can_correct_a_stored_year_end[future] |
+
+Browser command: `node /private/tmp/ops32-browser.cjs`, exit 0,
+`SUMMARY {"renders":16,"errors":0}`. It asserts populated API results before
+checking page summaries, warning lists and phone/desktop layouts. Reviewer servers
+used ports 8042/3043; the unrelated port 8000 was not touched.
+
+Read-only inventory/snapshot command: `make py F=backend/.venv/ops32_evidence.py`,
+exit 0, `PASS: 211 filings; 35 changed fact records; 10 changed scores; {'NVDA': 12, 'SHOP': 19} warnings closed; no writes`.
+It uses SET TRANSACTION READ ONLY, compares every snapshot key, and imports no
+canonicalization or score arithmetic to rebuild its expected values.
+
+### Deliberately left and verification limits
+
+- Comparative-only amendments whose stored end was itself derived from a comparative
+  remain a conditional concern, not a reproduced present-data finding. All 202
+  statement-bearing filings agree with the independent inventory; the other nine
+  have no financial facts. Do not replace D-32-3's fallback with EDGAR fy or invent a
+  new amendment-selection policy here; Ops 33 handles the remaining restatement rules.
+- Member annual-date admission and primary-filing/price selection still use stored
+  dates/labels. No new member-value change was found. The existing price-selection
+  gap is explicitly Ops 35; no market request or additional selection rule added.
+- The existing recanonicalize command's cross-version "IDENTICAL" member comparison
+  is not a core-fact before/after audit. The full snapshot diff above, rather than
+  that diagnostic alone, supplies this story's change evidence.
+- Fresh SEC checks, production state, physical devices and other browser engines
+  were not verified. Current stored raw sources are not described as fresh filings.
+- No frontend code changed, no mapping/formula/version bump, no migration, no story
+  marked done, and no manual disposition policy was broadened.

@@ -7696,11 +7696,16 @@ edgar_fy_label_breaks_originally_filed:
     19 dispositions_v1 entries blamed rounding; the cause was the label.
   fix: >
     canonicalize.py's _filing_period_years: the stored year end, corrected to the
-    latest full-year (>= 300 day) statement period ending within 180 days before it.
+    latest full-year (>= 300 day) financial-taxonomy statement period ending within
+    180 days before it and no later than the filing date. Cover-page and future
+    periods cannot establish the reporting year (Codex review, 2026-12-07).
     Matches the true statement period on all 202 dev filings with statements, date for
     date (.mockups/ops32_rule_vs_t1.sql). Canonicalization now marks an open
     ambiguity resolved (never deleted) once the rules select its figure, keeping any
     hand-written disposition under previous_disposition (Lawrence 2026-12-07).
+    The resolution cites the canonical source actually retained under the equal-value
+    policy. An automatic resolution preserves history without suppressing a later
+    new conflict; manual dismissed/resolved decisions remain untouched.
   verification: >
     Dev, full before/after diff of every current canonical fact and score on all 14
     filers: 0 shown figures changed value, 0 removed, 34 figures filled (NVDA FY2014 13,
