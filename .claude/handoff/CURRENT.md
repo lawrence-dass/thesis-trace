@@ -1,63 +1,47 @@
-# Handover — 2026-12-07 07:30 | Claude Code (Opus 5.5)
+# Handover — 2026-12-07 08:00 MST | Codex
 
 ## Mode
-Task complete (Ops 25 #193, Ops 27 #213, Ops 28 #222 merged)
+Task complete, independent review pending Lawrence's merge decision
 
 ## Focus
-- **Task**: M3 "v1.0 released" (due 2027-01-15). Next: #225 (Ops 29)
-- **Branch**: main (no open PR). Main is level with origin/main (b2df57a)
-- **State**: complete; open M3: #225, #219, #215, #194
-- **Progress**: order is #225 → #219 → #215 (split: mermaid 12 first, then vitest 5) → #194
+- **Task**: Ops 29 expanded breakdown overflow, PR #227 / issue #225
+- **Branch**: claude/ops-29-breakdown-overflow-2026-12-07
+- **Worktree**: .worktrees/pr-ops29-review (detached HEAD, pushed explicitly to PR branch)
+- **State**: review; never merged or deployed
 
 ## Resume Point
-Start #225 in a fresh worktree, story file first (ops-29-…md). SignalBreakdown switches
-to a ~725 px table at `sm` (640 px), so an EXPANDED breakdown overflows every filer's page
-at 640–760 px (up to 130 px, SU; table in #225). Measure before choosing a fix: moving
-the switch to `md` (768) vs. scrolling the table inside its card. Sweep with all
-`<details>` OPEN: a closed fold is laid out but never counts toward page overflow.
+Inspect 71a9f8b (footer/constant-row test coverage), d6b3488 (width-count correction)
+and the dated Codex review in the Ops 29 story. Runtime CSS needed no change.
+
+## What Happened
+- Three class mutations survived the original 392 tests; strengthened matrix catches them.
+- Added Beneish and literal row/placeholder counts; all 16 mutations now fail assertions.
+- All 13 reports, all details open, 34 widths and both themes: 884 renders,
+  56,236 table observations; zero page/card overflow or mode/label mismatches.
+- Checked exact 767/768/769 px container boundaries and forced scroll fallback.
+- Tab reaches offscreen content; real wrapped citation opens with Enter, closes with
+  Escape and restores focus at 320 px. Screenshots inspected.
+- Exact final suite, lint, build and audit counts are in the review completion report.
+
+## Decisions and Limits
+- Keep D-29-1's container-width switch and scroll fallback; no runtime redesign.
+- No tracked browser-test framework added to this bounded layout story.
+- No dev/prod writes, financial-provider requests, deploy or merge.
+- Production, physical devices and other browser engines were not checked.
+- Carried workflow question: should Codex commit handovers on reviewed PRs?
+  Raised, not decided; do not silently change the guide.
+- Never commit the main checkout's .claude/settings.local.json.bak-2026-10-08.
 
 ## Uncommitted Files
-- Main checkout: this CURRENT.md, archive/2026-12-07-07-30.md, and project-context.md
-  (new "Ops 28" learning) all ride in the next session's first PR.
-  Never commit .claude/settings.local.json.bak-2026-10-08
-
-## What Happened This Session
-- Ops 25 (#223): D13 records what v1.0 ships; D5/D9 point to it. Codex fixed 3 nits
-- Lawrence pulled #213, #215, #219, #222 into M3, so they ship BEFORE the tag
-- Ops 27 (#224): DB pool 3 + 2 per process. Codex corrected "waits, never fails" (it
-  raises after 30 s → HTTP 500) and re-did the budget by deploy phase
-- Ops 28 (#226): `min-w-0` on DataQualityWarnings' concept/member spans. Found #225
-- #194 paused: worktree .worktrees/ops-26-v1-release, no commits yet
-
-## Decisions Made
-- D13: re-time D5, keep the four-lens end state (Lawrence)
-- #225 is its own story on M3, a broken page (Lawrence)
-- #194: recapture both README screenshots from PRODUCTION (headless Chrome, 1440 px,
-  dark; SHOP report + /compare?tickers=QSR,CPB,ZTS); tag `v1.0.0` (Lawrence)
-- D13's "deliberately left out" list (#213, #215, #219, #222) goes stale as each lands;
-  update D13 in the last fix PR or in #194, BEFORE tagging
-- Still open, not v1.0: should Codex commit handovers on reviewed PRs?
-
-## Context Needed
-- #224's first deploy: the running API still has the OLD 15-connection pool, so that one
-  deploy's migration can still hit EMAXCONNSESSION; a retry clears it. Not confirmed
-  that #224 has been deployed yet: check via Render MCP
-- README stale items found for #194: rounding claim (modes, default HALF_EVEN; fundamentals
-  HALF_UP), test counts, epic/PR counts, "in progress: acquisitions" (shipped), waterfall alt
-- A fresh worktree needs `npm ci --prefix frontend`. `next dev` rewrites
-  frontend/next-env.d.ts and creates frontend/AGENTS.md: never commit either
-- Browser JS calls time out at 45 s: sweep 3–5 filers per call
-- .worktrees/pr-ops2*-review are Codex's: leave them
+Only review record and handover before final commit; other checkouts untouched.
 
 ## Next Action
-/session-start, then a worktree for #225 off origin/main; write
-_bmad-output/implementation-artifacts/ops-29-…md before any code. The same PR sets
-Status `done` on ops-25, ops-27 and ops-28 (all merged; still say `review`).
+Lawrence can inspect the review commits and decide whether to merge PR #227.
 
 ## References
-- _bmad-output/implementation-artifacts/ops-28-narrow-screens-never-scroll-sideways.md
-- _bmad-output/planning-artifacts/foundational-decisions.md (D13)
-- project-context.md: .claude/context/project-context.md
+- _bmad-output/implementation-artifacts/ops-29-breakdown-fits-its-card.md
+- docs/CODE_REVIEW.md
+- .claude/handoff/archive/2026-12-07-07-30.md
 
 ---
-*Generated by /session-end — 2026-12-07 07:30*
+*Generated by /session-end — 2026-12-07 08:00 MST*
