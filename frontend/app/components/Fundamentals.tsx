@@ -7,6 +7,7 @@
 // and sizes the bar segment from it, and does no arithmetic on figures, so the
 // label and the width cannot disagree.
 
+import { type Breakdown, FundamentalsBreakdown } from "./FundamentalsBreakdown";
 import { Card } from "./ui/Card";
 import { CitationChip } from "./ui/CitationChip";
 import { compactAmount } from "./ui/format";
@@ -62,6 +63,8 @@ export type Fundamentals = {
   /** Optional: an `/overview` cached from before Ops 19 has none, and the API sends
    *  null when there is no honest split (D-19-5). The card then shows no bar. */
   per_dollar?: PerDollar | null;
+  /** Ops 20. Optional for the same stale-cache reason: no disclosure without it. */
+  breakdown?: Breakdown | null;
 };
 
 const PART_STYLE: Record<PerDollarStage, { fill: string; text: string }> = {
@@ -282,6 +285,7 @@ export function FundamentalsCard({
 }) {
   if (!data) return null;
   const perDollar = data.per_dollar ?? null;
+  const breakdown = data.breakdown ? <FundamentalsBreakdown data={data.breakdown} cik={cik} /> : null;
 
   return (
     <Card className="space-y-4">
@@ -295,6 +299,7 @@ export function FundamentalsCard({
       {perDollar ? (
         <>
           <PerDollarView data={data} perDollar={perDollar} companyName={companyName ?? "The company"} cik={cik} />
+          {breakdown}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <StatTile label="Market value" figure={data.market_value} cik={cik} />
           </div>
@@ -306,11 +311,16 @@ export function FundamentalsCard({
       ) : (
         // No split to show (a stale cached response, or D-19-5): the filed figures
         // alone, never cents computed here.
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-          <StatTile label="Revenue" figure={data.revenue} cik={cik} />
-          <StatTile label="Earnings" figure={data.earnings} cik={cik} />
-          <StatTile label="Market value" figure={data.market_value} cik={cik} />
-        </div>
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StatTile label="Revenue" figure={data.revenue} cik={cik} />
+            <StatTile label="Earnings" figure={data.earnings} cik={cik} />
+          </div>
+          {breakdown}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <StatTile label="Market value" figure={data.market_value} cik={cik} />
+          </div>
+        </>
       )}
     </Card>
   );

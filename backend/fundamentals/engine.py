@@ -37,6 +37,9 @@ REVENUE_CONCEPT = "revenue"
 COST_CONCEPT = "cogs"
 GROSS_PROFIT_CONCEPT = "gross_profit"
 EARNINGS_CONCEPT = "net_income"
+#: Read only by the full breakdown (Ops 20).
+EBIT_CONCEPT = "ebit"
+PROFIT_BEFORE_TAX_CONCEPT = "profit_before_tax"
 
 #: Every canonical concept this module reads. Declared here (not just used
 #: inline) so the caller can widen its single fact query without a second
@@ -47,6 +50,8 @@ FUNDAMENTALS_CONCEPTS: tuple[str, ...] = (
     COST_CONCEPT,
     GROSS_PROFIT_CONCEPT,
     EARNINGS_CONCEPT,
+    EBIT_CONCEPT,
+    PROFIT_BEFORE_TAX_CONCEPT,
 )
 
 DERIVATION_GROSS_PROFIT = "fundamentals_v1.gross_profit_from_revenue_minus_cogs"
@@ -125,6 +130,39 @@ def _absent(reason: str) -> FundamentalsFigure:
     return FundamentalsFigure(value=None, fact=None, derivation=None, reason=reason)
 
 
+def _by_year(facts) -> dict[int, dict[str, object]]:
+    by_year: dict[int, dict[str, object]] = {}
+    for fact in facts:
+        if fact.canonical_concept in FUNDAMENTALS_CONCEPTS:
+            by_year.setdefault(fact.fiscal_year, {})[fact.canonical_concept] = fact
+    return by_year
+
+
+def _cost_and_gross_profit(
+    concepts: dict[str, object], revenue_value: Decimal
+) -> tuple[FundamentalsFigure, FundamentalsFigure]:
+    """One year's cost of revenue and gross profit: the filed `GrossProfit`, else
+    revenue minus filed cost (`fundamentals_v1`), else absent with the reason.
+
+    The one rule for both Ops 19's year and the breakdown's prior year (Ops 20),
+    so the two can never derive gross profit differently.
+    """
+    cost_fact = concepts.get(COST_CONCEPT)
+    cost_value = _as_decimal(cost_fact.value) if cost_fact is not None else None
+    gross_profit_fact = concepts.get(GROSS_PROFIT_CONCEPT)
+    gross_profit_value = _as_decimal(gross_profit_fact.value) if gross_profit_fact is not None else None
+
+    cost_figure = _filed(cost_fact) if cost_value is not None else _absent(NO_COST_DETAIL_REASON)
+
+    if gross_profit_value is not None:
+        gross_profit_figure = _filed(gross_profit_fact)
+    elif cost_value is not None:
+        gross_profit_figure = _derived(revenue_value - cost_value, DERIVATION_GROSS_PROFIT)
+    else:
+        gross_profit_figure = _absent(NO_COST_DETAIL_REASON)
+    return cost_figure, gross_profit_figure
+
+
 def fundamentals_for_facts(facts) -> Fundamentals | None:
     """The fundamentals summary and waterfall for the latest fiscal year that
     resolves both revenue and net income.
@@ -137,10 +175,7 @@ def fundamentals_for_facts(facts) -> Fundamentals | None:
     Returns None when no fiscal year resolves both required figures — there is
     nothing honest to show, not even an empty waterfall.
     """
-    by_year: dict[int, dict[str, object]] = {}
-    for fact in facts:
-        if fact.canonical_concept in FUNDAMENTALS_CONCEPTS:
-            by_year.setdefault(fact.fiscal_year, {})[fact.canonical_concept] = fact
+    by_year = _by_year(facts)
 
     candidate_years = [
         year
@@ -162,24 +197,8 @@ def fundamentals_for_facts(facts) -> Fundamentals | None:
     revenue_figure = _filed(revenue_fact)
     earnings_figure = _filed(earnings_fact)
 
-    cost_fact = concepts.get(COST_CONCEPT)
-    cost_value = _as_decimal(cost_fact.value) if cost_fact is not None else None
-    gross_profit_fact = concepts.get(GROSS_PROFIT_CONCEPT)
-    gross_profit_value = _as_decimal(gross_profit_fact.value) if gross_profit_fact is not None else None
-
-    if cost_fact is not None and cost_value is not None:
-        cost_figure = _filed(cost_fact)
-    else:
-        cost_figure = _absent(NO_COST_DETAIL_REASON)
-
-    if gross_profit_fact is not None and gross_profit_value is not None:
-        gross_profit_figure = _filed(gross_profit_fact)
-    elif cost_value is not None:
-        gross_profit_value = revenue_value - cost_value
-        gross_profit_figure = _derived(gross_profit_value, DERIVATION_GROSS_PROFIT)
-    else:
-        gross_profit_value = None
-        gross_profit_figure = _absent(NO_COST_DETAIL_REASON)
+    cost_figure, gross_profit_figure = _cost_and_gross_profit(concepts, revenue_value)
+    gross_profit_value = gross_profit_figure.value
 
     if gross_profit_value is not None:
         other_value = gross_profit_value - earnings_value
@@ -309,3 +328,279 @@ def per_dollar(fund: Fundamentals) -> PerDollar | None:
     ]
     bar = all(value > 0 for value in values)
     return PerDollar(parts=parts, bar=bar, bar_reason=None if bar else NEGATIVE_PART_REASON)
+
+
+# --- "See the full breakdown" (Ops 20, #205) ---------------------------------
+
+#: The filed totals, top of the income statement to the bottom (AC 1).
+BREAKDOWN_TOTALS: tuple[str, ...] = (
+    "revenue",
+    "gross_profit",
+    "ebit",
+    "profit_before_tax",
+    "earnings",
+)
+
+#: The canonical rule whose output IS profit before tax plus interest expense
+#: (`derivations_v*.yaml`). When the latest year's `ebit` came from it, the
+#: ebit → profit-before-tax step is exactly minus interest expense (D-20-3).
+EBIT_FROM_PBT_PLUS_INTEREST = "ebit_pbt_plus_interest"
+
+TOTAL_LABELS: dict[str, str] = {
+    "revenue": "Revenue",
+    "gross_profit": "Gross profit",
+    "ebit": "Operating profit",
+    "profit_before_tax": "Profit before tax",
+    "earnings": "Earnings",
+}
+EBIT_DERIVED_LABEL = "Earnings before interest and tax"
+
+_COSTS_INTEREST_TAX = "Costs, interest, tax and other items"
+_OPERATING_AND_NON_OPERATING = "Operating costs and non-operating items"
+
+#: One plain-language label per span the engine can produce (AC 3). Every
+#: ordered pair of totals is a key, so the table is total: a test enumerates
+#: all 10.
+STEP_LABELS: dict[tuple[str, str], str] = {
+    ("revenue", "gross_profit"): "Cost of making what it sold",
+    ("revenue", "ebit"): "All operating costs",
+    ("revenue", "profit_before_tax"): _OPERATING_AND_NON_OPERATING,
+    ("revenue", "earnings"): _COSTS_INTEREST_TAX,
+    ("gross_profit", "ebit"): "Running the business (SG&A and other operating costs)",
+    ("gross_profit", "profit_before_tax"): _OPERATING_AND_NON_OPERATING,
+    ("gross_profit", "earnings"): _COSTS_INTEREST_TAX,
+    ("ebit", "profit_before_tax"): "Interest, investments and other non-operating items (net)",
+    ("ebit", "earnings"): _COSTS_INTEREST_TAX,
+    ("profit_before_tax", "earnings"): "Tax and other items",
+}
+
+#: The two labels that change when `ebit` is rebuilt (D-20-3), and only those.
+STEP_LABELS_EBIT_DERIVED: dict[tuple[str, str], str] = {
+    ("gross_profit", "ebit"): "Running the business and other items before interest",
+    ("ebit", "profit_before_tax"): "Interest expense",
+}
+
+ABSENT_REASONS: dict[str, str] = {
+    "gross_profit": NO_COST_DETAIL_REASON,
+    "ebit": (
+        "Not disclosed — this filer reports no operating-profit line, and it can't be "
+        "rebuilt from profit before tax and interest expense."
+    ),
+    "profit_before_tax": "Not disclosed for this year.",
+    "earnings": "Not disclosed for this year.",
+}
+NOT_REPORTED_LAST_YEAR = "not reported last year"
+NOT_REPORTED_THIS_YEAR = "not reported this year"
+LAST_YEAR_NOT_POSITIVE = "last year was zero or negative"
+NON_POSITIVE_REVENUE_SHARE_REASON = "share unavailable: revenue was zero or negative that year"
+
+
+@dataclass(frozen=True)
+class BreakdownCell:
+    """One year of one row. `value` is None when the year has no figure for the
+    row; `reason` then says why (an absent total), or is None for a step whose
+    endpoint is missing that year (the page prints "—"). A present amount keeps
+    its figure when the share is undefined; reason then explains that share."""
+
+    value: Decimal | None
+    #: Signed, one decimal place, `ROUND_HALF_UP`; None when `value` is None.
+    pct_of_revenue: str | None
+    #: Totals only: the figure this value came from, for its citation.
+    figure: FundamentalsFigure | None = None
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class BreakdownRow:
+    kind: str  # "total" | "step" | "absent"
+    key: str
+    label: str
+    #: One per year in `Breakdown.years`.
+    cells: list[BreakdownCell]
+    #: Steps only.
+    from_key: str | None = None
+    to_key: str | None = None
+    #: Totals only (D-20-4): this year ÷ last year − 1, as a signed percentage
+    #: string, or None with `change_reason` saying why.
+    change: str | None = None
+    change_reason: str | None = None
+
+
+@dataclass(frozen=True)
+class Breakdown:
+    #: [latest] or [latest, prior].
+    years: list[int]
+    rows: list[BreakdownRow]
+    #: True when the latest year's `ebit` is `ebit_pbt_plus_interest`'s output.
+    ebit_derived: bool
+
+
+def _percent_one_decimal(numerator: Decimal, denominator: Decimal) -> str:
+    """`numerator / denominator` as a percentage, one decimal place, rounded
+    half-up: ties away from zero, so -0.05 → "-0.1" mirrors 0.05 → "0.1".
+
+    Exact, like `cents_summing_to_a_dollar`: an integer count of tenths plus a
+    remainder compared over the common denominator. Dividing first and then
+    quantizing would round twice, and a recurring quotient rounded to the
+    context precision can land on (or off) a tie the exact value isn't on.
+    Never the context default of half-even (project-context, 2026-08-13).
+    `denominator` is positive: both callers guard it.
+    """
+    with localcontext() as context:
+        context.prec = max(context.prec, _per_dollar_precision([numerator, denominator]))
+        tenths, remainder = divmod(abs(numerator) * 1000, denominator)
+        if remainder * 2 >= denominator:
+            tenths += 1
+        result = Decimal(int(tenths)) * _TENTH
+    if numerator < 0 and result != 0:
+        # Unary minus applies the ambient context and can round this exact result.
+        result = result.copy_negate()
+    return str(result)
+
+
+def _pct(value: Decimal, revenue: Decimal) -> str:
+    return _percent_one_decimal(value, revenue)
+
+
+def _breakdown_difference(next_value: Decimal, previous_value: Decimal) -> Decimal:
+    """Subtract stored totals exactly before rounding their percentage, if any."""
+    with localcontext() as context:
+        context.prec = max(context.prec, _per_dollar_precision([next_value, previous_value]))
+        return next_value - previous_value
+
+
+def _change(latest: Decimal, prior: Decimal) -> str:
+    return _percent_one_decimal(_breakdown_difference(latest, prior), prior)
+
+
+def _year_totals(
+    concepts: dict[str, object], revenue_figure: FundamentalsFigure
+) -> dict[str, FundamentalsFigure]:
+    """Every PRESENT total for one year, as figures. Revenue is given (it was
+    already required); gross profit follows Ops 19's rule exactly."""
+    totals: dict[str, FundamentalsFigure] = {"revenue": revenue_figure}
+    _, gross_profit = _cost_and_gross_profit(concepts, revenue_figure.value)
+    if gross_profit.value is not None:
+        totals["gross_profit"] = gross_profit
+    for key, concept in (
+        ("ebit", EBIT_CONCEPT),
+        ("profit_before_tax", PROFIT_BEFORE_TAX_CONCEPT),
+        ("earnings", EARNINGS_CONCEPT),
+    ):
+        fact = concepts.get(concept)
+        if fact is not None and _as_decimal(fact.value) is not None:
+            totals[key] = _filed(fact)
+    return totals
+
+
+def breakdown_for_facts(facts, fund: Fundamentals) -> Breakdown | None:
+    """Revenue to earnings, step by step, for Ops 19's year and the one before.
+
+    A pure function over facts the caller already fetched (AD-1). The latest
+    year's revenue, gross profit and earnings are `fund`'s own figures, so the
+    table and the per-dollar block can't disagree (D-20-6).
+
+    Rows come from the LATEST year (D-20-1): its present totals in order, an
+    `absent` row where a total is missing, and one step between each pair of
+    consecutive present totals. The prior year fills the same rows: a step's
+    prior value only when that year has both its endpoints, a total's whenever
+    the year has it (even if the latest year does not).
+
+    Returns None when the latest revenue is zero or negative: no share of it
+    means anything.
+    """
+    revenue = fund.revenue.value
+    if revenue is None or revenue <= 0:
+        return None
+
+    by_year = _by_year(facts)
+    gross_profit_bar = next(bar for bar in fund.waterfall if bar.stage == "gross_profit")
+    latest = _year_totals(by_year.get(fund.fiscal_year, {}), fund.revenue)
+    # D-20-6: Ops 19's own figure objects, not equal copies.
+    latest["revenue"] = fund.revenue
+    latest["earnings"] = fund.earnings
+    if gross_profit_bar.figure.value is not None:
+        latest["gross_profit"] = gross_profit_bar.figure
+
+    prior_year = fund.fiscal_year - 1
+    prior_concepts = by_year.get(prior_year, {})
+    prior_revenue_fact = prior_concepts.get(REVENUE_CONCEPT)
+    prior_revenue = _as_decimal(prior_revenue_fact.value) if prior_revenue_fact is not None else None
+    prior = (
+        _year_totals(prior_concepts, _filed(prior_revenue_fact))
+        if prior_revenue is not None
+        else None
+    )
+    years = [fund.fiscal_year] if prior is None else [fund.fiscal_year, prior_year]
+    year_totals = [latest] if prior is None else [latest, prior]
+
+    ebit_fact = latest.get("ebit").fact if "ebit" in latest else None
+    ebit_derived = getattr(ebit_fact, "derivation", None) == EBIT_FROM_PBT_PLUS_INTEREST
+
+    def total_cell(totals: dict[str, FundamentalsFigure], key: str) -> BreakdownCell:
+        figure = totals.get(key)
+        if figure is None:
+            return BreakdownCell(value=None, pct_of_revenue=None, reason=ABSENT_REASONS[key])
+        return BreakdownCell(
+            value=figure.value,
+            pct_of_revenue=_pct(figure.value, totals["revenue"].value) if totals["revenue"].value > 0 else None,
+            figure=figure,
+            reason=NON_POSITIVE_REVENUE_SHARE_REASON if totals["revenue"].value <= 0 else None,
+        )
+
+    def step_cell(totals: dict[str, FundamentalsFigure], from_key: str, to_key: str) -> BreakdownCell:
+        if from_key not in totals or to_key not in totals:
+            return BreakdownCell(value=None, pct_of_revenue=None)
+        value = _breakdown_difference(totals[to_key].value, totals[from_key].value)
+        return BreakdownCell(
+            value=value,
+            pct_of_revenue=_pct(value, totals["revenue"].value) if totals["revenue"].value > 0 else None,
+            reason=NON_POSITIVE_REVENUE_SHARE_REASON if totals["revenue"].value <= 0 else None,
+        )
+
+    rows: list[BreakdownRow] = []
+    previous: str | None = None
+    for key in BREAKDOWN_TOTALS:
+        label = EBIT_DERIVED_LABEL if key == "ebit" and ebit_derived else TOTAL_LABELS[key]
+        cells = [total_cell(totals, key) for totals in year_totals]
+        if key not in latest:
+            rows.append(BreakdownRow(
+                kind="absent", key=key, label=label, cells=cells,
+                change_reason=NOT_REPORTED_THIS_YEAR if prior is not None and key in prior else None,
+            ))
+            continue
+        if previous is not None:
+            span = (previous, key)
+            step_label = (STEP_LABELS_EBIT_DERIVED.get(span) if ebit_derived else None) or STEP_LABELS[span]
+            rows.append(
+                BreakdownRow(
+                    kind="step",
+                    key=f"{previous}_to_{key}",
+                    label=step_label,
+                    cells=[step_cell(totals, previous, key) for totals in year_totals],
+                    from_key=previous,
+                    to_key=key,
+                )
+            )
+        change, change_reason = None, None
+        if prior is not None:
+            prior_figure = prior.get(key)
+            if prior_figure is None:
+                change_reason = NOT_REPORTED_LAST_YEAR
+            elif prior_figure.value <= 0:
+                change_reason = LAST_YEAR_NOT_POSITIVE
+            else:
+                change = _change(latest[key].value, prior_figure.value)
+        rows.append(
+            BreakdownRow(
+                kind="total",
+                key=key,
+                label=label,
+                cells=cells,
+                change=change,
+                change_reason=change_reason,
+            )
+        )
+        previous = key
+
+    return Breakdown(years=years, rows=rows, ebit_derived=ebit_derived)

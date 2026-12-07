@@ -486,6 +486,57 @@ class FundamentalsOut(BaseModel):
     #: None when revenue is not above zero, or the parts don't add up to it
     #: (D-19-5): the page then shows no per-dollar view rather than a forced one.
     per_dollar: PerDollarOut | None = None
+    #: "See the full breakdown" (Ops 20, #205). None when revenue is not above zero.
+    breakdown: BreakdownOut | None = None
+
+
+BreakdownTotalKey = Literal["revenue", "gross_profit", "ebit", "profit_before_tax", "earnings"]
+
+
+class BreakdownCellOut(BaseModel):
+    """One year of one breakdown row (Ops 20).
+
+    A total cell carries `figure` (the same serialization Ops 19 uses, so its
+    chip cites exactly that fact); an absent total carries `reason`; a step
+    whose endpoint is missing that year carries neither, and the page prints "—".
+    A present value with an undefined revenue share keeps its amount and figure;
+    `reason` then explains the missing percentage instead.
+    """
+
+    #: Signed for a step: next total − previous total (D-20-2).
+    value: float | None = None
+    #: Share of that year's revenue, one decimal place, rounded half-up
+    #: ("100.0", "-38.4"). A string: the page prints it, never re-rounds it.
+    pct_of_revenue: str | None = None
+    figure: FundamentalsFigureOut | None = None
+    reason: str | None = None
+
+
+class BreakdownRowOut(BaseModel):
+    kind: Literal["total", "step", "absent"]
+    key: str
+    label: str
+    #: One per entry in `BreakdownOut.years`, in that order.
+    cells: list[BreakdownCellOut]
+    #: Steps only: the two totals this row is the difference between.
+    from_key: BreakdownTotalKey | None = None
+    to_key: BreakdownTotalKey | None = None
+    #: Totals only (D-20-4): this year ÷ last year − 1, in percent, one decimal
+    #: place ("1.9", "-32.3"); None with `change_reason` when not computable.
+    change: str | None = None
+    change_reason: str | None = None
+
+
+class BreakdownOut(BaseModel):
+    #: [latest] or [latest, prior]; latest is `FundamentalsOut.fiscal_year`.
+    years: list[int]
+    rows: list[BreakdownRowOut]
+    #: True when the latest operating profit is rebuilt as profit before tax
+    #: plus interest expense (`ebit_pbt_plus_interest`, D-20-3).
+    ebit_derived: bool
+
+
+FundamentalsOut.model_rebuild()
 
 
 class DataSourceOut(BaseModel):

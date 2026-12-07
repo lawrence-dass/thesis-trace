@@ -103,6 +103,28 @@ async def _seed(s) -> None:
     await s.commit()
 
 
+ACC_2024 = "0000021344-25-000008"
+
+
+async def _seed_breakdown(s) -> None:
+    """Ops 20: FY2025's ebit and profit before tax, and a whole FY2024 under its own
+    filing, whose gross profit is derived (cogs only) so its citation must anchor
+    on FY2024's revenue, not FY2025's."""
+    s.add(Filing(accession_number=ACC_2024, issuer_cik=CIK, form_type="10-K", filing_date=date(2025, 2, 20),
+                 fiscal_year=2024, fiscal_year_end=date(2024, 12, 31)))
+    await s.flush()
+    s.add_all([
+        _fact(ACC_2025, "ebit", 2025, "13762000000"),
+        _fact(ACC_2025, "profit_before_tax", 2025, "15998000000"),
+        _fact(ACC_2024, "revenue", 2024, "47061000000"),
+        _fact(ACC_2024, "cogs", 2024, "18324000000"),
+        _fact(ACC_2024, "ebit", 2024, "9992000000"),
+        _fact(ACC_2024, "profit_before_tax", 2024, "13086000000"),
+        _fact(ACC_2024, "net_income", 2024, "10631000000"),
+    ])
+    await s.commit()
+
+
 @pytest_asyncio.fixture
 async def client(request):
     engine = create_async_engine(TEST_DB_URL)
@@ -113,7 +135,9 @@ async def client(request):
     async with sm() as s:
         await _seed(s)
         precision_value = getattr(request, "param", None)
-        if precision_value is not None:
+        if precision_value == "breakdown":
+            await _seed_breakdown(s)
+        elif precision_value is not None:
             # A current fact that is also a canonical derivation's operand.
             assets = _raw(ACC_2025, "Assets", precision_value)
             s.add(assets)
@@ -349,3 +373,52 @@ async def test_overview_serves_per_dollar_cents_citing_what_the_waterfall_cites(
     assert pd["parts"][1]["figure"]["provenance"]["derivation"] == (
         "fundamentals_v1.other_from_gross_profit_minus_earnings"
     )
+
+
+@requires_db
+@pytest.mark.parametrize("client", ["breakdown"], indirect=True)
+async def test_overview_serves_the_breakdown_citing_each_years_own_facts(client) -> None:
+    """Ops 20 (#205). FY2025 is the base seed (gross profit derived: 47,941M -
+    18,324M = 29,617M) plus filed ebit and profit before tax; FY2024 is
+    _seed_breakdown's. Every figure below is worked by hand."""
+    async with client as c:
+        r = await c.get("/api/companies/KO/overview")
+    assert r.status_code == 200
+    fundamentals = r.json()["fundamentals"]
+    bd = fundamentals["breakdown"]
+    assert bd["years"] == [2025, 2024]
+    assert bd["ebit_derived"] is False
+    assert [
+        (row["kind"], row["key"], [(c["value"], c["pct_of_revenue"]) for c in row["cells"]], row["change"])
+        for row in bd["rows"]
+    ] == [
+        ("total", "revenue", [(47941000000.0, "100.0"), (47061000000.0, "100.0")], "1.9"),
+        ("step", "revenue_to_gross_profit", [(-18324000000.0, "-38.2"), (-18324000000.0, "-38.9")], None),
+        ("total", "gross_profit", [(29617000000.0, "61.8"), (28737000000.0, "61.1")], "3.1"),
+        ("step", "gross_profit_to_ebit", [(-15855000000.0, "-33.1"), (-18745000000.0, "-39.8")], None),
+        ("total", "ebit", [(13762000000.0, "28.7"), (9992000000.0, "21.2")], "37.7"),
+        ("step", "ebit_to_profit_before_tax", [(2236000000.0, "4.7"), (3094000000.0, "6.6")], None),
+        ("total", "profit_before_tax", [(15998000000.0, "33.4"), (13086000000.0, "27.8")], "22.3"),
+        ("step", "profit_before_tax_to_earnings", [(-2890000000.0, "-6.0"), (-2455000000.0, "-5.2")], None),
+        ("total", "earnings", [(13108000000.0, "27.3"), (10631000000.0, "22.6")], "23.3"),
+    ]
+    rows = {row["key"]: row for row in bd["rows"]}
+    # Steps carry no citation; totals carry one per year.
+    assert all(c["figure"] is None for row in bd["rows"] if row["kind"] == "step" for c in row["cells"])
+    # D-20-6: the latest year's shared totals are Ops 19's serialized figures.
+    waterfall = {bar["stage"]: bar["figure"] for bar in fundamentals["waterfall"]}
+    assert rows["revenue"]["cells"][0]["figure"] == fundamentals["revenue"]
+    assert rows["earnings"]["cells"][0]["figure"] == fundamentals["earnings"]
+    assert rows["gross_profit"]["cells"][0]["figure"] == waterfall["gross_profit"]
+    # Last year's DERIVED gross profit cites last year's filing, not this year's.
+    assert rows["gross_profit"]["cells"][1]["figure"]["provenance"] == {
+        "accession_number": ACC_2024,
+        "canonical_concept": "gross_profit",
+        "fiscal_year": 2024,
+        "period_end": "2024-12-31",
+        "source_filing_form": None,
+        "derivation": "fundamentals_v1.gross_profit_from_revenue_minus_cogs",
+        "member": None,
+    }
+    assert rows["ebit"]["cells"][1]["figure"]["provenance"]["accession_number"] == ACC_2024
+    assert rows["ebit"]["cells"][0]["figure"]["provenance"]["canonical_concept"] == "ebit"
