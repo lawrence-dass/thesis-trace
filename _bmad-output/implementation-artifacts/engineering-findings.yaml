@@ -7631,7 +7631,7 @@ ops_21_score_history_render:
     safely keeps the existing year cards.
 
 prod_db_pool_fills_supabase_session_limit:
-  status: deferred
+  status: resolved  # Ops 27, #213; verified in code, not yet by a deploy under load
   found: 2026-12-07
   found_by: >
     The first Render deploy of 287edf2 (Ops 21, dep-dcb4l23rjlhs73c0q140) failed at
@@ -7662,3 +7662,17 @@ prod_db_pool_fills_supabase_session_limit:
   decision: >
     Lawrence 2026-12-07: option A, record and backlog (issue #213). Not on the frozen
     v1.0 list, because no page has broken. Promote it if a 500 or failed deploy recurs.
+    Superseded the same day: Lawrence moved #213 into M3 to fix before the v1.0 tag.
+  fix: >
+    Ops 27: app/db.py's shared engine uses pool_size=3, max_overflow=2, so at most 5
+    per process, pinned by tests/test_db_pool.py. Smaller than the proposed 5 + 5 because
+    the proposal did not cover a zero-downtime deploy's overlap: old and new API
+    instances at 10 each would be 20 on their own. Render migrates before its new API
+    starts, so capped overlap is old 5 + migration 1 + nightly job 5 = 11 during startup,
+    then old 5 + new 5 + nightly job 5 = 15 once serving. The current sequential pipeline
+    checks out one connection at a time (probe closes before work), reducing those
+    totals to 7 and 11; additional ops/admin clients are outside this budget. The first
+    rollout's old API still has the previous cap of 15, so a saturated old instance can
+    still block its replacement's migration; verify that rollout separately. Past 5, requests
+    wait up to pool_timeout (30 s), then raise TimeoutError if no connection is available
+    (HTTP 500 in the API).
