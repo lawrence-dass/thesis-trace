@@ -28,6 +28,9 @@ from app.models import (
     SignalStatus,
 )
 from api.schemas import (
+    BreakdownCellOut,
+    BreakdownOut,
+    BreakdownRowOut,
     ChangeProvenance,
     CompanyCardOut,
     CompanyChangesOut,
@@ -62,7 +65,14 @@ from api.schemas import (
 from canonicalization.mappings import DERIVATION_RULES, MAPPING_VERSION
 from debt.engine import DENOMINATOR_CONCEPT, NUMERATOR_CONCEPT, shares_for_facts
 from debt.profile import PROFILE_CONCEPTS, profile_for_facts
-from fundamentals.engine import FUNDAMENTALS_CONCEPTS, FundamentalsFigure, fundamentals_for_facts, per_dollar
+from fundamentals.engine import (
+    FUNDAMENTALS_CONCEPTS,
+    Breakdown,
+    FundamentalsFigure,
+    breakdown_for_facts,
+    fundamentals_for_facts,
+    per_dollar,
+)
 from raw_store.market_prices import resolve_fye_price
 from report_footer.engine import FormulaVersion, build_report_footer
 from pipeline.universe import PHASE1_UNIVERSE
@@ -155,6 +165,60 @@ def _fundamentals_figure_out(
             derivation=figure.derivation,
         )
     return FundamentalsFigureOut(value=_f(figure.value), provenance=provenance)
+
+
+#: Ops 19's waterfall stage for each breakdown total it shares (D-20-6).
+_BREAKDOWN_SHARED_STAGES = {"revenue": "revenue", "gross_profit": "gross_profit", "earnings": "earnings"}
+
+
+def _breakdown_out(
+    breakdown: Breakdown | None, latest_figures: dict[str, FundamentalsFigureOut]
+) -> BreakdownOut | None:
+    """Serialize Ops 20's breakdown.
+
+    The latest year's revenue, gross profit and earnings cells reuse Ops 19's
+    serialized waterfall figures, so a chip in the table cites exactly what the
+    per-dollar legend cites (D-20-6). Every other total is serialized here, with
+    ITS OWN year's revenue fact as the anchor for a derived figure: last year's
+    rebuilt gross profit must not cite this year's filing.
+    """
+    if breakdown is None:
+        return None
+    revenue_row = next(r for r in breakdown.rows if r.key == "revenue")
+    anchors = [cell.figure.fact for cell in revenue_row.cells]
+
+    def cell_out(row, index: int, cell) -> BreakdownCellOut:
+        figure_out = None
+        if cell.figure is not None:
+            shared = _BREAKDOWN_SHARED_STAGES.get(row.key)
+            if index == 0 and shared is not None and shared in latest_figures:
+                figure_out = latest_figures[shared]
+            else:
+                figure_out = _fundamentals_figure_out(cell.figure, derived_concept=row.key, anchor=anchors[index])
+        return BreakdownCellOut(
+            value=_f(cell.value) if cell.value is not None else None,
+            pct_of_revenue=cell.pct_of_revenue,
+            figure=figure_out,
+            reason=cell.reason,
+        )
+
+    return BreakdownOut(
+        years=breakdown.years,
+        rows=[
+            BreakdownRowOut(
+                kind=row.kind,
+                key=row.key,
+                label=row.label,
+                cells=[cell_out(row, i, cell) for i, cell in enumerate(row.cells)],
+                from_key=row.from_key,
+                to_key=row.to_key,
+                change=row.change,
+                change_reason=row.change_reason,
+            )
+            for row in breakdown.rows
+        ],
+        ebit_derived=breakdown.ebit_derived,
+    )
 
 # Lens category per model (FR-5 Quality/Health vs FR-8 Integrity).
 LENS_CATEGORY = {
@@ -500,8 +564,9 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
             if split is not None
             else None
         )
+        breakdown_out = _breakdown_out(breakdown_for_facts(debt_facts, fund), figure_by_stage)
 
-        market_value = FundamentalsFigureOut(value=None, reason="No shares outstanding on file for this fiscal year")
+        market_value =FundamentalsFigureOut(value=None, reason="No shares outstanding on file for this fiscal year")
         shares_fact = next(
             (
                 f
@@ -541,6 +606,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
             market_value=market_value,
             waterfall=waterfall,
             per_dollar=per_dollar_out,
+            breakdown=breakdown_out,
         )
 
     # Reverse DCF (Epic 6). READS THE MATERIALIZED ROW — it does not solve (AD-1).
