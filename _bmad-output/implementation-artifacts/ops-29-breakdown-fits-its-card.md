@@ -75,8 +75,8 @@ parts only when it does not fit. At 320 px they render on two lines inside the c
 (screenshot checked: SU's Altman, Market Value of Equity).
 
 **After the fix (AC 1–3).** All 13 filers (AAPL, BCE, CCJ, CP, CPB, KO, MSFT, NVDA, OTEX,
-QSR, SHOP, SU, ZTS; 44–84 breakdown tables each), at 320, 375, 640–1104 in 16 px steps
-and 1280 px (33 listed widths): page overflow 0, inside 0, mode mismatches 0 at every width. The
+QSR, SHOP, SU, ZTS; 44–84 breakdown tables each), at 320, 375, 640–1088 in 16 px steps
+and 1280 px (32 widths): page overflow 0, inside 0, mode mismatches 0 at every width. The
 table first appears at an 864 px viewport (card 774 px); at 848 px (card 758) it stacks.
 The scroll fallback is never used by today's data.
 
@@ -125,6 +125,10 @@ verification gap is fixed. Status remains `review` until merge.
   (`ops-29-breakdown-fits-its-card.md:78`): 640–1104 by 16 is 30 widths, plus 320, 375
   and 1280. Fixed the story's count in d6b3488. The independent check below also adds
   1100 explicitly, giving 34 widths. The historical PR-body claim was not edited.
+  **Author's correction (2026-12-07):** the count was right and the range was wrong. The
+  sweep loop was `for (w = 640; w <= 1100; w += 16)`, whose last step is 1088, not 1104:
+  2 + 29 + 1 = 32 widths. Line 78 now says 640–1088 and 32; the PR body says the same.
+  Codex's own sweep above did cover 1104, so AC 1's coverage is unaffected.
 
 ### Independent criteria checks
 
