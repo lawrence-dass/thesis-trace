@@ -2,8 +2,9 @@
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { CompactVerdictCard, LensCard, type LensScore } from "./page";
+import { CompactVerdictCard, LensCard, type LensScore } from "./CompanyReport";
 import type { VerdictItem } from "../../components/VerdictGlyph";
+import { chipCitations } from "../../components/ui/citationChipTestUtils";
 
 afterEach(cleanup);
 
@@ -107,8 +108,8 @@ describe("LensCard (Ops 14)", () => {
 
   it("passes the company's CIK through, so each source links to its filing", () => {
     const { container } = render(<LensCard lens={lens} explanation="Signals met: Positive Return on Assets." cik="0000016732" />);
-    const chips = [...container.querySelectorAll<HTMLAnchorElement>('[data-cell="sources"] a')];
-    expect(chips.map((a) => [a.textContent, a.getAttribute("href")])).toEqual([
+    const chips = [...container.querySelectorAll('[data-cell="sources"]')].flatMap((cell) => chipCitations(cell));
+    expect(chips).toEqual([
       ["Net income·FY2024", "https://www.sec.gov/Archives/edgar/data/16732/000001673224000012/"],
     ]);
     expect(screen.getByText("Signals met: Positive Return on Assets.")).toBeTruthy();

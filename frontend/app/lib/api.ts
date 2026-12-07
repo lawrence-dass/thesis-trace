@@ -27,6 +27,10 @@ export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://loca
 // and a purge while the API is asleep took every page to a 500 (2026-11-24).
 export const REVALIDATE_SECONDS = 3600;
 
+// Additive on company reads. Missing on older cached responses, whose citation map
+// must fall back to filing-only cards until all successful reads agree again.
+export type ApiSnapshot = { generation?: string | null };
+
 export class ApiUnavailableError extends Error {
   constructor(path: string, cause: string) {
     super(`Read API unavailable for ${path}: ${cause}`);

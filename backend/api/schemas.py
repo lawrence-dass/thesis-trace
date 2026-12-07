@@ -628,3 +628,59 @@ class CompanyChangesOut(BaseModel):
     comparison_state: str  # changes | no_change | no_prior_state
     run_changes: list[RunChangeOut] = []
     data_quality_changes: list[DataQualityChangeOut] = []
+
+
+# --- Citation card (Ops 18b, #207) -------------------------------------------
+
+
+class CitationFactOut(BaseModel):
+    """One CURRENT canonical fact, as a citation card shows it.
+
+    The card looks a chip up by (canonical_concept, fiscal_year) and uses the entry
+    only when `accession_number` also matches the chip's. `restated` is true when any
+    stored row for this (accession, concept, year), in any mapping version, superseded
+    or not, carried a different value or filed tag: the card then shows the filing but
+    not the value, so it can never print today's figure beside an older citation
+    (D-18b-2). Every unknown is None, never "".
+    """
+
+    canonical_concept: str
+    fiscal_year: int
+    accession_number: str
+    #: Exact stored decimal; JSON numbers lose digits before the card can format it.
+    value: str
+    unit: str | None
+    derivation: str | None
+    #: `taxonomy:concept` of the selected raw fact; None for a derived fact.
+    source_tag: str | None
+    restated: bool
+
+
+class CitationFilingOut(BaseModel):
+    """A cited filing, stated once per map rather than once per fact. Its fiscal year
+    can differ from a figure's: a comparative column of a later report (KO FY2016
+    revenue is cited to the FY2018 10-K)."""
+
+    form_type: str
+    filing_date: str
+    fiscal_year: int
+    fiscal_year_end: str
+    primary_document: str | None
+    is_inline_xbrl: bool | None
+
+
+class CitationRuleOut(BaseModel):
+    operation: Literal["add", "subtract"]
+    operands: list[str]
+
+
+class CitationMapOut(BaseModel):
+    ticker: str
+    cik: str
+    mapping_version: str
+    facts: list[CitationFactOut]
+    #: accession -> filing, for every accession a fact cites.
+    filings: dict[str, CitationFilingOut]
+    #: rule name -> how it combines its operand concepts, for every rule a page can
+    #: show: the derivations spec and fundamentals_v1.
+    rules: dict[str, CitationRuleOut]

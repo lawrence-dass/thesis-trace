@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { caveatReasonText } from "../../components/CaveatReason";
-import { sectionFreshness, showsCaveatReason } from "./page";
+import { sectionFreshness, showsCaveatReason } from "./CompanyReport";
 
 /** Story 10.5. `sectionFreshness` computes each report section's own "latest
  *  score run and filing date it reflects" (the AC's freshness requirement)

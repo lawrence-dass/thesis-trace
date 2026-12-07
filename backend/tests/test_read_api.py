@@ -363,6 +363,10 @@ async def test_verdict_carries_caveat_reason_alongside_missing_signals(db_sessio
     serialized_beneish = next(item for item in overview.model_dump()["verdict"] if item["model"] == "beneish")
     assert serialized_beneish["caveat_reason"] == "the gross margin is an approximation rather than a reported figure"
 
+    # The HTTP request owns a fresh read snapshot; close the direct read above.
+    # Seed writes were committed before it, so this discards no fixture data.
+    await db_session.rollback()
+
     async def _override_session():
         yield db_session
 

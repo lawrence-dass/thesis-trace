@@ -6,7 +6,8 @@
 // (AD-19) — same shape as reverse DCF's free_cash_flow operand.
 
 import { Card } from "./ui/Card";
-import { CitationChip, DERIVATION_LABEL, edgarFilingUrl } from "./ui/CitationChip";
+import { CitationChip } from "./ui/CitationChip";
+import { DERIVATION_LABEL, edgarFilingUrl } from "./ui/citations";
 import { compactAmount } from "./ui/format";
 
 export type Provenance = {

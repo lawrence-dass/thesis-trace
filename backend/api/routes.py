@@ -11,7 +11,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api import repository
+from api.citations import get_citation_map
 from api.deps import get_session
+from api.snapshot import canonical_generation, get_snapshot_session
 from explanation.methodology import get_methodology
 from explanation.template import build_explanations
 
@@ -24,7 +26,7 @@ async def companies(session: AsyncSession = Depends(get_session)):
 
 
 @router.get("/companies/{ticker}/overview")
-async def company_overview(ticker: str, session: AsyncSession = Depends(get_session)):
+async def company_overview(ticker: str, session: AsyncSession = Depends(get_snapshot_session)):
     overview = await repository.get_company_overview(session, ticker)
     if overview is None:
         # Honest coverage: not an error, not a fabricated result.
@@ -32,14 +34,14 @@ async def company_overview(ticker: str, session: AsyncSession = Depends(get_sess
             status_code=200,
             content={"state": "not_available", "ticker": ticker.upper(), "message": "Company not yet covered."},
         )
-    return {"state": "ok", **overview.model_dump()}
+    return {"state": "ok", **overview.model_dump(), "generation": await canonical_generation(session, overview.cik)}
 
 
 @router.get("/companies/{ticker}/changes")
 async def company_changes(
     ticker: str,
     since: datetime | None = None,
-    session: AsyncSession = Depends(get_session),
+    session: AsyncSession = Depends(get_snapshot_session),
 ):
     """What moved for a company (FR-22).
 
@@ -63,7 +65,22 @@ async def company_changes(
             status_code=200,
             content={"state": "not_available", "ticker": ticker.upper(), "message": "Company not yet covered."},
         )
-    return {"state": "ok", **changes.model_dump()}
+    return {"state": "ok", **changes.model_dump(), "generation": await canonical_generation(session, changes.cik)}
+
+
+@router.get("/companies/{ticker}/citations")
+async def company_citations(ticker: str, session: AsyncSession = Depends(get_snapshot_session)):
+    """The citation map a company page hands to its citation cards (Ops 18b, #207).
+
+    Read-only (AD-1). The page fetches it server-side, once, alongside /overview.
+    """
+    citations = await get_citation_map(session, ticker)
+    if citations is None:
+        return JSONResponse(
+            status_code=200,
+            content={"state": "not_available", "ticker": ticker.upper(), "message": "Company not yet covered."},
+        )
+    return {"state": "ok", **citations.model_dump(), "generation": await canonical_generation(session, citations.cik)}
 
 
 @router.get("/methodology/{model}")

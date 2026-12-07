@@ -12,6 +12,7 @@
 import { cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { WhatChanged, type Changes, type FactChange, type RunChange, type SignalChange } from "./WhatChanged";
+import { chipCitations } from "./ui/citationChipTestUtils";
 
 afterEach(cleanup);
 
@@ -141,8 +142,7 @@ describe("WhatChanged reads in words (Ops 15)", () => {
     return copy?.textContent;
   };
   const factRow = (c: HTMLElement) => c.querySelector<HTMLElement>("[data-fact-row]");
-  const chips = (c: HTMLElement) =>
-    [...(factRow(c)?.querySelectorAll<HTMLAnchorElement>("a") ?? [])].map((a) => [a.textContent, a.getAttribute("href")]);
+  const chips = (c: HTMLElement) => chipCitations(factRow(c));
 
   it("names a moved signal in words, keeping its numbers", () => {
     const row = signalRow(panel(SGAI));

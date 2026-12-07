@@ -7,7 +7,7 @@
 // a number (AD-19). Status is an icon AND words, never colour alone (AD-16).
 
 import { Card } from "./ui/Card";
-import { edgarFilingUrl } from "./ui/CitationChip";
+import { edgarFilingUrl } from "./ui/citations";
 import { ScrollToNewest } from "./ui/ScrollToNewest";
 import { Term } from "./ui/Term";
 import type { TermId } from "./ui/termDefinitions";

@@ -3,7 +3,8 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { VerdictItem } from "../components/VerdictGlyph";
-import ComparePage, { cellKey, VerdictCell } from "./page";
+import ComparePage from "./page";
+import { cellKey, VerdictCell } from "./ComparisonReport";
 import * as api from "../lib/api";
 
 afterEach(() => { cleanup(); vi.restoreAllMocks(); });

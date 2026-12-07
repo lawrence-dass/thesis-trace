@@ -112,6 +112,8 @@ async def test_the_http_overview_keeps_empty_market_sources_fields(db_session) -
     cik = await _prepare(db_session)
     await score_altman(db_session, cik, 2024)
     await score_beneish(db_session, cik, 2024)
+    # An HTTP read starts its own read-only snapshot, after pipeline writes commit.
+    await db_session.commit()
 
     async def override_session():
         yield db_session
