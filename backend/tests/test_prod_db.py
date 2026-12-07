@@ -74,7 +74,20 @@ def test_a_child_process_printing_the_url_is_masked(capsys: pytest.CaptureFixtur
     )
 
 
-@pytest.mark.parametrize("action", ["migrate", "rescore", "github-secret"])
+def test_recanonicalize_runs_the_stored_facts_script_on_production(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls: list[tuple[list[str], object]] = []
+    monkeypatch.setattr(prod_db, "parts", lambda: (REF, PASSWORD))
+    monkeypatch.setattr(prod_db, "run", lambda cmd, cwd, ref, pw: calls.append((cmd, cwd)) or 0)
+    with pytest.raises(SystemExit) as stop:
+        prod_db.main(["recanonicalize", "--yes"])
+    assert stop.value.code == 0
+    cmd, cwd = calls[0]
+    assert cmd[1].endswith("scripts/recanonicalize.py")
+    assert len(cmd) == 2  # every issuer, no network flag
+    assert str(cwd).endswith("backend")
+
+
+@pytest.mark.parametrize("action", ["migrate", "recanonicalize", "rescore", "github-secret"])
 def test_a_write_refuses_without_yes_before_reading_any_credential(
     action: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:

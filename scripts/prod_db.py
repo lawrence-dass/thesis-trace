@@ -3,6 +3,7 @@
     make prod-check            # read-only: production's revision vs the repo's head, row count
     make prod-url              # the URL to the clipboard, for Render's DATABASE_URL
     make prod-migrate YES=1    # alembic upgrade head on PRODUCTION
+    make prod-recanonicalize YES=1  # re-select canonical facts from stored raw facts (Ops 32)
     make prod-rescore YES=1    # scoring.rescore on PRODUCTION
     make prod-github-secret YES=1  # the URL into the nightly pipeline's DATABASE_URL secret
     make prod-dq-dispositions      # read-only: which data-quality rows 13.8b would change
@@ -33,10 +34,10 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parent.parent
 HOST = "aws-0-us-east-1.pooler.supabase.com"
 PORT = 5432  # the session pooler: migrations need it, not the transaction pooler (6543)
-ACTIONS = ("check", "url", "migrate", "rescore", "github-secret", "dq-dispositions", "filing-documents")
+ACTIONS = ("check", "url", "migrate", "recanonicalize", "rescore", "github-secret", "dq-dispositions", "filing-documents")
 # dq-dispositions and filing-documents are dry runs unless --yes is passed, so neither is in WRITES: the
 # read-only listing must run without YES=1, and only --yes turns on --apply.
-WRITES = ("migrate", "rescore", "github-secret")
+WRITES = ("migrate", "recanonicalize", "rescore", "github-secret")
 REPO = "lawrence-dass/thesis-trace"  # the nightly pipeline (.github/workflows/pipeline.yml) reads its secret
 
 
@@ -137,6 +138,10 @@ def main(argv: list[str]) -> None:
         # the documents verified on dev and makes no EDGAR request of its own.
         script = [sys.executable, str(ROOT / "scripts" / "filing_documents.py")]
         sys.exit(run(script + (["--apply"] if "--yes" in argv else []), ROOT / "backend", ref, password))
+    elif action == "recanonicalize":
+        # Stored raw facts only, no EDGAR request. Run prod-rescore after it.
+        script = [sys.executable, str(ROOT / "scripts" / "recanonicalize.py")]
+        sys.exit(run(script, ROOT / "backend", ref, password))
     elif action == "migrate":
         sys.exit(run([sys.executable, "-m", "alembic", "-c", str(ROOT / "alembic.ini"), "upgrade", "head"], ROOT, ref, password))
     else:

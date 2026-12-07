@@ -1,0 +1,79 @@
+# Ops 33: restated earlier years follow a published rule
+
+Status: backlog (starts after Ops 32 merges)
+Date: 2026-12-07
+Issue: #231 (M3). Second of three data-quality stories.
+
+## Intent
+
+Some years are reported only as comparatives inside later annual reports, either because
+the original predates XBRL or because the original tagged the figure under a concept the
+mapping doesn't read. When the company restates those years in between, AD-3 has no rule
+to choose between the reports, so the figure stays blank with a warning. Add two rules,
+both chosen by Lawrence on 2026-12-07, and publish them on the methodology page.
+
+## Decisions (Lawrence, 2026-12-07)
+
+- **D-33-1: an amendment replaces the filing it amends**, for every year that filing
+  carries, not only its own year (AD-3 rule 1a already does this for the current year). A
+  10-K/A or 40-F/A amends the same filer's 10-K or 40-F for the same reporting period
+  (Ops 32's derived period), filed earlier. Its values are used. The amended filing's
+  values for the same concept and period are dropped, never the only candidate.
+- **D-33-2: with no original, use the earliest annual report that shows the figure**:
+  the prior-year column of the next annual report. That is the closest to "as originally
+  filed", and the column the following year's figures sit beside under the same
+  accounting, so year-over-year scores compare like with like. Applied after D-33-1.
+
+## Evidence (dev store, measured 2026-12-07; re-measure after Ops 32)
+
+| Filer | Warnings | Expected after this story |
+|---|---|---|
+| AAPL FY2007-08 | 17 | D-33-1: the 10-K/A of 2010-01-25 replaces the FY2009 10-K of 2009-10-27. FY2008 revenue 37,491M (the FY2010 10-K agrees) |
+| KO FY2010, FY2017 | 3 | D-33-2. FY2017 revenue becomes 35,410M (FY2018 10-K), the same figure as the original, which tagged it `SalesRevenueGoodsNet` (unmapped) |
+| BCE FY2016 | 2 | D-33-2: FY2017 40-F |
+| MSFT FY2009 G&A | 1 | D-33-2: FY2010 10-K, 3,700M |
+| NKE FY2008-09 | 11 | D-33-2: FY2010 10-K, the finer of each rounding pair |
+| CP FY2008-09 | 9 | D-33-1, then D-33-2: the 40-F/A of 2011-04-04, the finer of each rounding pair |
+
+NKE and CP are rounding pairs, but here they have no original. D-33-2 picks the earlier,
+finer report, which is the same value the rounding rule would pick. After this story,
+Ops 34 is needed only if any rounding pair is left.
+
+## Acceptance criteria
+
+1. D-33-1 and D-33-2 are implemented as AD-3 rule steps after the "originally filed"
+   tier, and the architecture spine's AD-3 text and `canonicalize.py`'s docstring state
+   them.
+2. The tie used for the ambiguity flag includes the new steps, so a resolved year no
+   longer raises a warning. Two DIFFERENT amendments of one filing, or two reports filed
+   the same day with different values, still raise one.
+3. Re-canonicalized on dev, each warning in the table resolves to the value shown, and
+   each is verified against live company facts.
+4. A full before/after diff of every canonical fact and score on all 14 filers; every
+   change is explained by D-33-1 or D-33-2 and verified (same bar as Ops 32 AC 4-5).
+5. The methodology page states both rules in plain language (Ops 4 rule: no story
+   numbers), rendered and checked.
+6. Literal-value tests (an AAPL-shaped amendment, a KO-shaped restatement, a same-day
+   tie that stays flagged); mutating each rule fails a named test.
+7. Dispositions updated; `make dq-dispositions` reports them resolved; browser check of
+   AAPL, KO, BCE, MSFT, NKE, CP.
+8. Checks pass after the last edit; findings recorded; production updated step by step.
+
+## Tasks
+
+- [ ] T1 Re-measure the open warnings after Ops 32; update the table.
+- [ ] T2 Failing tests first; implement D-33-1, then D-33-2.
+- [ ] T3 Spine + docstring + methodology page text.
+- [ ] T4 Snapshot, re-canonicalize, re-score, diff; one message naming every CIK; verify.
+- [ ] T5 Dispositions, golden entries (fixture check first), browser, mutations, PR.
+- [ ] T6 Production, step by step, after merge.
+
+## Verification
+
+(filled in by T1-T6)
+
+## Review focus
+
+- "The filing it amends" must match one filing exactly; a 10-K/A that amends only Part III
+  (CP's April 10-K/As) carries no financial facts and must not displace anything.
+- D-33-2 must apply only where no original exists; it must never outrank an original.

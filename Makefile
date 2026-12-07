@@ -124,6 +124,10 @@ prod-migrate:  ## PRODUCTION: alembic upgrade head (YES=1)
 	@$(REQUIRE_YES)
 	@$(PROD_DB) ARGS="migrate --yes"
 
+prod-recanonicalize:  ## PRODUCTION: re-select canonical facts from stored raw facts, no network (YES=1); then prod-rescore
+	@$(REQUIRE_YES)
+	@$(PROD_DB) ARGS="recanonicalize --yes"
+
 prod-rescore:  ## PRODUCTION: rescore every issuer from stored facts (YES=1)
 	@$(REQUIRE_YES)
 	@$(PROD_DB) ARGS="rescore --yes"

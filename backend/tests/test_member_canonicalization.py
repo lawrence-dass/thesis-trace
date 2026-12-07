@@ -801,3 +801,52 @@ async def test_the_audit_projection_records_the_axis(db_session) -> None:
     ).scalars().all()
     assert rows, "the dimensioned rules must be projected, not only the undimensioned ones"
     assert all(r.axis == AXIS for r in rows)
+
+
+@requires_db
+async def test_member_original_filing_mislabelled_one_year_early_is_still_the_original(
+    db_session,
+) -> None:
+    """Ops 32, NVDA shape, on the member path: EDGAR labels the FY2024 original as
+    fy 2023 and a later filing restates the year. The original still wins, unflagged."""
+    await _issuer(db_session, CPB, "CPB")
+    for accn, edgar_fy, fye, filed in (
+        (FY2024_ACCN, 2023, date(2024, 7, 28), date(2024, 9, 20)),  # mislabelled
+        (FY2025_ACCN, 2025, date(2025, 8, 3), date(2025, 9, 20)),
+    ):
+        db_session.add(
+            Filing(
+                accession_number=accn,
+                issuer_cik=CPB,
+                form_type="10-K",
+                filing_date=filed,
+                fiscal_year=edgar_fy,
+                fiscal_year_end=fye,
+            )
+        )
+    await db_session.flush()
+    db_session.add_all(
+        [
+            _fact(FY2024_ACCN, CARRYING, "cpb:TrademarksKettleBrandMember",
+                  date(2024, 7, 28), 400_000_000, "kettle-fy2024-original"),
+            _fact(FY2025_ACCN, CARRYING, "cpb:TrademarksKettleBrandMember",
+                  date(2024, 7, 28), 405_000_000, "kettle-fy2024-restated"),
+        ]
+    )
+    await db_session.flush()
+    await seed_concept_mappings(db_session)
+
+    counts = await canonicalize_issuer(db_session, CPB)
+
+    assert counts["member_ambiguities_flagged"] == 0
+    row = (
+        await db_session.execute(
+            select(CanonicalMemberFact).where(
+                CanonicalMemberFact.member_key == "kettle",
+                CanonicalMemberFact.fiscal_year == 2024,
+                CanonicalMemberFact.superseded.is_(False),
+            )
+        )
+    ).scalars().one()
+    assert row.value == 400_000_000
+    assert row.accession_number == FY2024_ACCN

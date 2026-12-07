@@ -2,8 +2,9 @@
 
 For each (issuer, canonical_concept, fiscal_year), choose one raw_fact by the
 ordered rules:
-  1. as-originally-filed  (fact from the filing whose fiscal_year == the period's
-     year) over a restated comparative carried in a later filing;
+  1. as-originally-filed  (fact from the filing whose own reported period ends in
+     the figure's year, from its statements, not EDGAR's `fy` label — see
+     `_filing_period_years`) over a restated comparative carried in a later filing;
   1a. within that tier, a same-year amendment (10-K/A or 40-F/A) over the original
      it amends; competing amendments remain ambiguous;
   2. concept priority (when several source XBRL concepts map to one canonical
@@ -28,7 +29,7 @@ from __future__ import annotations
 
 import uuid
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 
 from sqlalchemy import select
@@ -56,7 +57,7 @@ from canonicalization.mappings import (
     SOURCE_TO_CANONICAL,
     is_excluded,
 )
-from canonicalization.taxonomies import ORIGINAL_ANNUAL_FORM_TYPES, is_amendment
+from canonicalization.taxonomies import FINANCIAL_TAXONOMIES, ORIGINAL_ANNUAL_FORM_TYPES, is_amendment
 
 # A 10-K's own accession routinely tags BOTH the true annual duration figure
 # AND quarterly sub-periods under the exact same (fy, fp="FY") label — e.g. a
@@ -68,6 +69,9 @@ from canonicalization.taxonomies import ORIGINAL_ANNUAL_FORM_TYPES, is_amendment
 # Filtering to full-year spans before grouping resolves the true annual figure
 # cleanly instead of flagging it ambiguous_selection against a quarter.
 _MIN_FULL_YEAR_DAYS = 300  # excludes quarterly (~90d) and half-year (~180d) spans
+# How far before a filing's stored year end its real statement period may end (Ops 32).
+# Measured late by 5-43 days; a comparative year ends ~365 days earlier.
+_LATE_YEAR_END_WINDOW = 180
 
 # A new-accounting-standard adoption (e.g. ASC 606/842) is commonly disclosed
 # with a cumulative-effect balance "as of the beginning of the year" — an
@@ -128,6 +132,89 @@ def _issuer_fye_dates(filings: dict[str, Filing]) -> frozenset[date]:
         for f in filings.values()
         if f.form_type in ORIGINAL_ANNUAL_FORM_TYPES
     )
+
+
+def _filing_period_years(
+    filings: dict[str, Filing], raw_facts: list[RawFact]
+) -> dict[str, int | None]:
+    """The year each filing actually reports, from its own facts (Ops 32).
+
+    AD-3's "as originally filed" compares a figure's year (`period_end.year`) with its
+    filing's year, so both must be measured the same way. `Filing.fiscal_year` is
+    EDGAR's `fy` label, which is wrong on real filings: NVDA's 10-K for the year ending
+    2014-01-26 is labelled 2013, SHOP's FY2023 40-F is labelled 2022.
+
+    The stored `fiscal_year_end` (ingestion's own derivation) is the base. It was wrong
+    on 5 of 211 annual filings (Ops 32 T1), every time 1-6 weeks LATE: a
+    subsequent-event date picked up after the real year end (BCE's FY2019 40-F carries
+    2020-02-05). So it is corrected to the latest full-year statement period ending on
+    or before it and no more than `_LATE_YEAR_END_WINDOW` days earlier. The window
+    separates the two cases with a wide margin: a late-dated year end sits within a
+    filing deadline of the real one, a comparative year about 365 days before it. A
+    filing carrying only comparatives (a narrow amendment) keeps its stored year end.
+
+    Only filed financial-taxonomy periods are evidence, as in ingestion's period
+    derivation; cover-page facts and forward guidance cannot establish a statement
+    year. Full-year periods only: QSR's 10-Ks tag February dividends as a one-day
+    duration, which would otherwise move all eight forward.
+    """
+    statement_ends: dict[str, date] = {}
+    for rf in raw_facts:
+        if rf.taxonomy not in FINANCIAL_TAXONOMIES:
+            continue
+        if rf.period_end is None or rf.period_start is None:
+            continue
+        if (rf.period_end - rf.period_start).days < _MIN_FULL_YEAR_DAYS:
+            continue  # quarterly, half-year or one-day: not the filing's period
+        filing = filings.get(rf.accession_number)
+        if filing is None or filing.fiscal_year_end is None:
+            continue
+        if rf.period_end > filing.filing_date:
+            continue
+        stored = filing.fiscal_year_end
+        if not (stored - timedelta(days=_LATE_YEAR_END_WINDOW) <= rf.period_end <= stored):
+            continue  # a comparative year, or guidance ending after the year end
+        if rf.period_end > statement_ends.get(rf.accession_number, date.min):
+            statement_ends[rf.accession_number] = rf.period_end
+    years: dict[str, int | None] = {}
+    for accession, filing in filings.items():
+        end = statement_ends.get(accession) or filing.fiscal_year_end
+        years[accession] = end.year if end is not None else None
+    return years
+
+
+def _plain_amount(value: Decimal) -> str:
+    """7060000000.000000 -> '7,060,000,000'; 0.25 stays '0.25'. Never rounds."""
+    text = format(value, ",f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def _resolve_ambiguity(issue: DataQualityIssue, value: Decimal, filing: Filing) -> None:
+    """Close an open ambiguity the selection rules now decide (Ops 32).
+
+    Marked `resolved`, never deleted: the API serves only `needs_review` rows, so the
+    page stops showing it while the record stays. `resolution` is reader-facing
+    (plain language, no story numbers); a hand-written disposition it replaces is
+    kept under `previous_disposition`.
+    """
+    detail = dict(issue.detail or {})
+    if "disposition" in detail:
+        detail["previous_disposition"] = {
+            "disposition": detail.pop("disposition"),
+            "resolution": detail.get("resolution"),
+        }
+    detail["resolution"] = (
+        f"Resolved: ThesisTrace's source-selection rules now choose {_plain_amount(value)} "
+        f"from the {filing.form_type} filed {filing.filing_date.isoformat()}."
+    )
+    detail["disposition"] = {
+        "verdict": "resolved",
+        "by": "canonicalization",
+        "decided": date.today().isoformat(),
+        "accession_number": filing.accession_number,
+    }
+    issue.detail = detail
+    issue.status = IssueStatus.resolved
 
 
 def _matches_fiscal_year_end(rf: RawFact, fye_day: int | None) -> bool:
@@ -193,6 +280,7 @@ async def canonicalize_issuer(
         "canonical_facts_added": 0,
         "canonical_facts_superseded": 0,
         "ambiguities_flagged": 0,
+        "ambiguities_resolved": 0,
         # Member-scoped facts are counted separately: they land in a different
         # table under a different key, and a caller reading "canonical_facts_added"
         # must not silently include facts that never reached canonical_facts.
@@ -216,6 +304,7 @@ async def canonicalize_issuer(
         await session.execute(select(RawFact).where(RawFact.accession_number.in_(accns)))
     ).scalars().all()
     raw_by_id = {fact.id: fact for fact in raw_facts}
+    period_years = _filing_period_years(filings, raw_facts)
 
     # (concept, fiscal_year) ambiguities THIS module has already recorded for the
     # issuer. Without this the insert below has no idempotency key, which is the
@@ -227,13 +316,14 @@ async def canonicalize_issuer(
     # after the concepts_v9 bump: 24 identical "Ambiguous source selection" rows
     # for SHOP and 18 for CP, with BCE's and OTEX's four apiece doubled to eight.
     #
-    # Deliberately IGNORES status, so a `dismissed` issue is not resurrected as a
-    # fresh `needs_review` one — the same requirement recorded for validation.
+    # Preserve manual decisions, including dismissed rows. Automatic resolutions are
+    # historical decisions about a formerly decidable candidate set, not permission
+    # to hide a NEW conflict: a later pass may add a fresh needs_review row for it.
     existing_ambiguities = {
         (d.get("canonical_concept"), d.get("fiscal_year"))
-        for d in (
+        for d, status in (
             await session.execute(
-                select(DataQualityIssue.detail)
+                select(DataQualityIssue.detail, DataQualityIssue.status)
                 .join(Filing, Filing.accession_number == DataQualityIssue.accession_number)
                 .where(
                     Filing.issuer_cik == issuer_cik,
@@ -241,9 +331,30 @@ async def canonicalize_issuer(
                     DataQualityIssue.issue_type == "ambiguous_selection",
                 )
             )
-        ).scalars()
-        if d
+        ).all()
+        if d and not (
+            status == IssueStatus.resolved
+            and (d.get("disposition") or {}).get("by") == "canonicalization"
+        )
     }
+    # The OPEN ones, so a warning the rules now decide closes itself (Ops 32). Without
+    # this a warning stayed on the page after its figure was selected, and the only way
+    # to close it was a hand-written disposition per row.
+    open_ambiguities: dict[tuple[str, int], list[DataQualityIssue]] = defaultdict(list)
+    for issue in (
+        await session.execute(
+            select(DataQualityIssue)
+            .join(Filing, Filing.accession_number == DataQualityIssue.accession_number)
+            .where(
+                Filing.issuer_cik == issuer_cik,
+                DataQualityIssue.raised_by == "canonicalization",
+                DataQualityIssue.issue_type == "ambiguous_selection",
+                DataQualityIssue.status == IssueStatus.needs_review,
+            )
+        )
+    ).scalars():
+        detail = issue.detail or {}
+        open_ambiguities[(detail.get("canonical_concept"), detail.get("fiscal_year"))].append(issue)
 
     # Group candidate raw_facts by (canonical_concept, fiscal_year).
     fye_day = _issuer_fye_day(filings)
@@ -322,7 +433,8 @@ async def canonicalize_issuer(
 
         def rank(rf: RawFact) -> tuple:
             filing = filings[rf.accession_number]
-            originally_filed = filing.fiscal_year == fiscal_year
+            # The period the filing reports, never EDGAR's `fy` label (Ops 32).
+            originally_filed = period_years[rf.accession_number] == fiscal_year
             # Within the originally-filed tier an amendment of THAT year (10-K/A,
             # 40-F/A) outranks the original it amends: the filer has explicitly
             # restated the figure, and AD-6 requires the restated value to be the
@@ -379,25 +491,29 @@ async def canonicalize_issuer(
             counts["ambiguities_flagged"] += 1
             continue
 
-        if current is not None:
-            if current.selected_from_raw_fact_id == best.id:
-                continue  # same winner as the last pass — nothing to do
-            # A different raw fact won, but the figure, source concept, and
-            # measurement metadata are unchanged (a re-filed identical value,
-            # a higher-precision duplicate): leave the original in place rather
-            # than rewrite provenance for no semantic change. A derived row is
-            # the exception — a filed figure is the stronger evidential class
-            # and replaces it whatever the value (AD-3).
-            current_raw = raw_by_id.get(current.selected_from_raw_fact_id)
-            if (
+        # Decide which row the idempotency policy retains before describing its
+        # provenance in a resolution. An equal re-filed figure does not rewrite
+        # history; a directly filed figure still replaces a derived one (AD-3).
+        current_raw = raw_by_id.get(current.selected_from_raw_fact_id) if current else None
+        retain_current = current is not None and (
+            current.selected_from_raw_fact_id == best.id or (
                 current.derivation is None
                 and Decimal(str(current.value)) == best_value
                 and current.unit == best.unit
                 and current.period_end == best.period_end
                 and current_raw is not None
                 and (current_raw.taxonomy, current_raw.concept) == (best.taxonomy, best.concept)
-            ):
-                continue
+            )
+        )
+        selected_accession = current.accession_number if retain_current else best.accession_number
+        selected_value = Decimal(str(current.value)) if retain_current else best_value
+        # Close BEFORE the shortcut: a previously selected figure still closes its
+        # warning, and the resolution must cite the row that will actually remain.
+        for issue in open_ambiguities.pop((canonical, fiscal_year), []):
+            _resolve_ambiguity(issue, selected_value, filings[selected_accession])
+            counts["ambiguities_resolved"] += 1
+        if retain_current:
+            continue
 
         replacement = CanonicalFact(
             issuer_cik=issuer_cik,
@@ -435,6 +551,7 @@ async def canonicalize_issuer(
         issuer_cik,
         dimensioned=dimensioned,
         filings=filings,
+        period_years=period_years,
         fye_dates=fye_dates,
         mapping_version=mapping_version,
         counts=counts,
@@ -618,6 +735,7 @@ async def _canonicalize_members(
     *,
     dimensioned: list[RawFact],
     filings: dict[str, Filing],
+    period_years: dict[str, int | None],  # each filing's reported year (Ops 32)
     fye_dates: frozenset[date],  # exact dates from original annual filings
     mapping_version: str,
     counts: dict[str, int],
@@ -826,7 +944,7 @@ async def _canonicalize_members(
         def rank(entry: tuple[RawFact, str, str, int]) -> tuple:
             rf = entry[0]
             filing = filings[rf.accession_number]
-            originally_filed = filing.fiscal_year == fiscal_year
+            originally_filed = period_years[rf.accession_number] == fiscal_year
             return (
                 0 if originally_filed else 1,
                 0 if originally_filed and is_amendment(filing.form_type) else 1,

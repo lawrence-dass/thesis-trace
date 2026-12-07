@@ -112,34 +112,8 @@ dispositions:
         0000021344-20-000006 (2020-02-24, Revenues, and RevenueforReportableSegments).
         The filing text was not read.
 
-  SHOP:
-    - concept: depreciation
-      fiscal_year: 2022
-      values: ["90520000", "93000000"]
-      verdict: accepted
-      cause: >-
-        Shopify's 2022 annual report gives 90.52 million; its 2023 and 2024 reports give
-        93 million for the same year. Cause not established.
-      evidence: >-
-        DepreciationDepletionAndAmortization 90.52M in 40-F 0001594805-23-000011
-        (2023-02-16); 93M in 40-F 0001594805-24-000007 (2024-02-13) and 10-K
-        0001594805-25-000012 (2025-02-11).
-        2.48M apart, five times the half-million rounding tolerance: not a precision pair.
-    - {concept: capex, fiscal_year: 2022, values: ["50000000", "50018000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: cash_and_equivalents, fiscal_year: 2022, values: ["1649000000", "1649328000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: cash_from_operations, fiscal_year: 2022, values: ["-136000000", "-136448000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: cogs, fiscal_year: 2022, values: ["2845745000", "2846000000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: current_assets, fiscal_year: 2022, values: ["6050000000", "6050473000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: current_liabilities, fiscal_year: 2022, values: ["856000000", "856008000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: ebit, fiscal_year: 2022, values: ["-822000000", "-822299000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: general_and_administrative, fiscal_year: 2022, values: ["707765000", "708000000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: gross_profit, fiscal_year: 2022, values: ["2754000000", "2754119000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: long_term_debt, fiscal_year: 2022, values: ["913000000", "913312000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: net_income, fiscal_year: 2022, values: ["-3460000000", "-3460418000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: ppe_net, fiscal_year: 2022, values: ["130821000", "131000000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: receivables, fiscal_year: 2022, values: ["273000000", "273055000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: retained_earnings, fiscal_year: 2022, values: ["-522000000", "-522276000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: revenue, fiscal_year: 2022, values: ["5599864000", "5600000000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: selling_and_marketing, fiscal_year: 2022, values: ["1230000000", "1230490000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: stockholders_equity, fiscal_year: 2022, values: ["8238889000", "8239000000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
-    - {concept: total_assets, fiscal_year: 2022, values: ["10757000000", "10757151000"], verdict: accepted, cause: *precision, evidence: *precision_evidence}
+  # SHOP's 19 FY2022 entries were removed by Ops 32 (2026-12-07). Their cause was not
+  # rounding: Shopify's FY2023 40-F carries EDGAR's fy label 2022, so it tied with the
+  # real FY2022 original. Selection now reads each filing's own statement period, the
+  # original 40-F (2023-02-16) wins, and canonicalization closes the warnings itself,
+  # keeping these entries' text under `previous_disposition`.
