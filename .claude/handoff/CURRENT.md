@@ -28,6 +28,7 @@ No runtime sizing defect found: pool remains 3 + 2, with pre-ping enabled.
 - Carried open workflow question: whether Codex should commit handovers on reviewed PRs
   when two PRs are open. Raised, not decided; do not silently change the guide.
 - Prior browser/cache and scratch-path tips remain in the archived 06:11 handover.
+- Never commit `.claude/settings.local.json.bak-2026-10-08` (main checkout).
 
 ## Uncommitted Files
 Only this review record and handover before the final commit; other checkouts were untouched.
