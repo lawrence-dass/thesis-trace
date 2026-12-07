@@ -113,7 +113,7 @@ absent-`ebit` path is pinned by a synthetic test. Prod's CPB is a year ahead of 
    with a visible focus ring. Inside: one intro sentence ("How revenue becomes earnings, one
    step at a time, against the year before. Each total row cites its filed fact; the grey rows
    are differences ThesisTrace computes, not filed lines."), the table, and the caption ("Tax
-   and other items is profit before tax minus earnings. ThesisTrace does not yet map a filed
+   and other items is earnings minus profit before tax. ThesisTrace does not yet map a filed
    income-tax line, so this can also include minority interests and discontinued operations.
    Changes are this year ÷ last year − 1. Every figure is computed in Python and served."). The
    table scrolls horizontally inside the card at narrow widths and never widens the card.

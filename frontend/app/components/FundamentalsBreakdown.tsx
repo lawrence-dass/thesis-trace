@@ -240,7 +240,7 @@ export function FundamentalsBreakdown({ data, cik }: { data: Breakdown; cik?: st
           </table>
         </div>
         <p className="text-caption leading-relaxed text-[var(--color-ink-faint)]">
-          Tax and other items is profit before tax minus earnings. ThesisTrace does not yet map a filed income-tax
+          Tax and other items is earnings minus profit before tax. ThesisTrace does not yet map a filed income-tax
           line, so this can also include minority interests and discontinued operations. Changes are this year ÷
           last year − 1. Every figure is computed in Python and served.
         </p>

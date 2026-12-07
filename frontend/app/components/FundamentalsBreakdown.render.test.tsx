@@ -195,6 +195,14 @@ describe("See the full breakdown", () => {
     ]);
   });
 
+  it("describes the signed tax step in the same direction as its displayed amount", () => {
+    const { container } = render(<FundamentalsCard data={card(KO)} cik={CIK} />);
+    const details = open(container);
+    expect(rows(details)).toHaveLength(9);
+    expect(rows(details)[7]).toEqual(["Tax and other items", "−2.89B", "−6.0%", "−2.46B", "−5.2%", ""]);
+    expect(details.textContent).toContain("Tax and other items is earnings minus profit before tax.");
+  });
+
   it("puts one chip per year on total rows and none on steps", () => {
     const { container } = render(<FundamentalsCard data={card(KO)} cik={CIK} />);
     const details = open(container);
