@@ -1,6 +1,6 @@
 # Ops 24: The repayment schedule fits a phone screen
 
-Status: review
+Status: done (merged #221 as 6a40cfa; verified on production 2026-12-07, see "Production check")
 Date: 2026-12-07
 Issue: closes #218 (M3: v1.0 released, due 2027-01-15). Found by Ops 23 (#192), finding F1.
 
@@ -149,10 +149,20 @@ target; backlog **#222** (Lawrence, 2026-12-07).
 **Checks after the last edit:** `make web-test` **386 passed** (37 files); `make web-types`
 and `make web-lint` clean.
 
+## Production check (2026-12-07, ~13:00Z)
+
+After the deploy, on the live site: all seven filers with a published schedule, swept from
+340 to 1500 px. **0 px overflow and 0 px spread between bar tracks at every width.** At
+375 and 1280 px, all 39 rows' labels, figures and bar fills match the production API.
+Chrome had kept the morning's pages cached, so iframe URLs needed `?cb=<time>`. A grep
+for `grid-cols-subgrid` does not prove this deploy (the trend cards use it too); use the
+deployment status or `grid-cols-[6rem_minmax`, which only this component carries.
+(Recorded from the 2026-12-07 06:11 handover.)
+
 ## Review focus
 
 - 375 px was checked in a same-origin iframe in desktop Chrome, not on a real phone.
 - The tests pin classes, not layout (jsdom has none); the revised evidence is in the Codex
   review above. Check shared bar widths around the 640 px citation-column breakpoint.
-- Checked on the dev DB. Only AAPL's schedule was compared to production (identical six
-  figures); the other six are verified on production after deploy.
+- The development review compared only AAPL's schedule with production. The completed
+  post-deploy check above covers all seven filers and 39 rows; real phones remain unchecked.

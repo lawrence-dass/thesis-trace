@@ -409,3 +409,14 @@
   2.5.3, not the locked 3.12 / 2.13.4), and the suite still passed. The tell is a warning
   path under `~/.pyenv/.../site-packages`. Fix: `uv sync --frozen --reinstall` in
   `backend/`. Worktrees build a fresh venv and are not affected. [Source: 2026-12-07]
+
+## Learnings — 2026-12-07 (Ops 23-24)
+
+- **A check must be able to fail when its claim is false; scope it to the element the
+  claim is about.** Three misses in one day, same shape. A page-wide text search passed
+  a wrong headline because the right value appeared elsewhere on the page (Codex R1,
+  #220). Measuring only the narrowest bar missed bars drawn on unequal tracks (#221). A
+  page-wide class search "confirmed" a deploy while the browser still showed the old
+  layout. What held up: compare THIS row or card with an independent source, and confirm
+  a deploy by its deployment status or by a class only that component uses.
+  [Source: PRs #220, #221, 2026-12-07]
