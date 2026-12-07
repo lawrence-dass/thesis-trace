@@ -374,3 +374,38 @@
   a snapshot failing behind Supabase's pooler would produce. Only curling
   thesis-trace.onrender.com's three endpoints (all 200, one shared `generation`) told
   the two apart. [Source: PR #209 deploy, 2026-12-06]
+
+## Learnings — 2026-12-06 (Ops 20 deploy)
+
+- **A deployed field is not on the page until that page's cache entry refreshes, and the
+  first visit after a deploy refreshes it.** `frontend/app/lib/api.ts` reads every API path
+  through Next's data cache (`revalidate: 3600`, stale-while-revalidate), and Vercel keeps
+  that cache across deployments. A company page nobody has opened since an earlier deploy
+  serves THAT response once, then refreshes in the background. After Ops 20, production
+  BCE first rendered the pre-Ops-19 fallback tiles (no $1 bar, no breakdown) while the API
+  already served both. A reload showed the new layout. **After every deploy: one GET to
+  each `/company/<T>`, then verify. Never read an old layout as a failed deploy** without
+  first curling the API (the 18b learning above). On-demand revalidation stays off: a
+  purge took every page to a 500 on 2026-11-24. [Source: PR #211 deploy, 2026-12-06]
+
+## Learnings — 2026-12-07 (Ops 21 deploy)
+
+- **A warm-up GET only refreshes an entry that is already an hour old.** Inside its
+  3600 s a cached response is FRESH: Next serves it as-is and starts no background refresh.
+  Ops 20 deployed at 04:48Z and its pages were warmed; Ops 21 deployed at 06:07Z, and
+  AAPL kept rendering the Ops 20 response, with no trend cards, after six visits, while
+  its API already served `model_histories`. **After two deploys less than an hour apart,
+  expect pages warmed after the first to show it for up to an hour after the second.**
+  Check the API, then wait it out; don't purge. Production covers 13 filers; NKE is
+  dev-only ("not yet covered"). [Source: Ops 21 deploy, 2026-12-07]
+- **Render's zero-downtime deploy shares Supabase's 15-connection session limit with the
+  instance it replaces.** The first Ops 21 start failed in `alembic upgrade head` with
+  EMAXCONNSESSION. The build had passed and the old deploy stayed live, so `update_failed`
+  costs nothing; read `list_events` (nonZeroExit), then ask before reading logs. A retry
+  went live. Root cause backlogged as #213 (`prod_db_pool_fills_supabase_session_limit`).
+- **`make test` can silently run on the wrong Python.** After the repo moved from
+  `~/Desktop` to `~/Documents/projects`, `backend/.venv/bin/pytest` kept a shebang to the
+  old path. `uv run pytest` then fell through to pyenv's pytest (Python 3.11, Pydantic
+  2.5.3, not the locked 3.12 / 2.13.4), and the suite still passed. The tell is a warning
+  path under `~/.pyenv/.../site-packages`. Fix: `uv sync --frozen --reinstall` in
+  `backend/`. Worktrees build a fresh venv and are not affected. [Source: 2026-12-07]

@@ -7617,3 +7617,36 @@ ops_21_score_history_render:
     Production and external filing destinations unverified. Story remains review;
     nothing merged/deployed. Backend deployment enables the new field; old API/cache
     safely keeps the existing year cards.
+
+prod_db_pool_fills_supabase_session_limit:
+  status: deferred
+  found: 2026-12-07
+  found_by: >
+    The first Render deploy of 287edf2 (Ops 21, dep-dcb4l23rjlhs73c0q140) failed at
+    start, 05:57:20Z, nonZeroExit 1. The build had succeeded. Read from Render's
+    events and app logs with Lawrence's yes.
+  finding: >
+    `alembic upgrade head`, the first step of render.yaml's startCommand, could not
+    open a connection: asyncpg InternalServerError (EMAXCONNSESSION) "max clients
+    reached in session mode - max clients are limited to pool_size: 15". The migration
+    uses NullPool (db/migrations/env.py:54) and needs one connection. The live app's
+    engine (backend/app/db.py:27) uses SQLAlchemy's default QueuePool, pool_size 5 plus
+    max_overflow 10, which is 15 per process. Production runs one uvicorn process, so the
+    live app alone can hold every slot Supabase's session pooler allows. During a
+    zero-downtime deploy the old instance keeps its connections while the new one
+    starts, so a deploy, or the nightly cron, gets none during a request burst. The
+    burst at 05:57Z is inferred (Vercel deployed the frontend on the same merge), not
+    measured.
+  impact: >
+    No user-visible failure observed. Render kept the Ops 20 deploy live, and /health
+    plus the OTEX overview answered normally afterwards. The retry
+    (dep-dcb4pph7lnhs73djhcd0) needed no code change. Latent risk: a burst of 16+
+    concurrent DB requests would leave the live app waiting for connections and
+    failing requests.
+  proposed_fix: >
+    Cap the app below the limit with headroom, e.g. create_async_engine(...,
+    pool_size=5, max_overflow=5), so 10 maximum leaves 5 for a deploy's migration and
+    the cron. Check the cron's own engine against the same budget.
+  decision: >
+    Lawrence 2026-12-07: option A, record and backlog (issue #213). Not on the frozen
+    v1.0 list, because no page has broken. Promote it if a 500 or failed deploy recurs.

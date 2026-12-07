@@ -2,7 +2,7 @@
 title: 'Ops 21: Model scores as trend cards, every year folded inside'
 type: feature
 created: '2026-12-06'
-status: in-review
+status: done
 route: dispatch
 baseline_commit: e2e357629a3e390a11f2c0f37a2f5105c43951cb
 review_loop_iteration: 0
@@ -10,7 +10,7 @@ context:
   - '{project-root}/CLAUDE.md'
 ---
 
-Status: review
+Status: done (merged #212; deployed dep-dcb4pph7lnhs73djhcd0 and verified in production 2026-12-07)
 Issue: #206.
 
 <frozen-after-approval reason="Lawrence authorized issue #206 and its previously chosen Option A">

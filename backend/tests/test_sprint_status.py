@@ -141,6 +141,7 @@ CURATED_SECTIONS = (
     "ops_19_per_dollar_render",
     "ops_20_breakdown_render",
     "ops_21_score_history_render",
+    "prod_db_pool_fills_supabase_session_limit",
     "story_13_5a_cpb_segment_concepts_mapped",
     "story_13_5b_segment_payloads_materialized",
     "story_13_5c_segment_kinds_recorded",
