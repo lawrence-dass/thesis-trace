@@ -2,7 +2,7 @@
 
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { CompactVerdictCard, LensCard, type LensScore } from "./page";
+import { CompactVerdictCard, LensCard, type LensScore } from "./CompanyReport";
 import type { VerdictItem } from "../../components/VerdictGlyph";
 import { chipCitations } from "../../components/ui/citationChipTestUtils";
 

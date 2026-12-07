@@ -53,7 +53,7 @@
 // bare punctuation — gets pushed onto a new line. Every Term below is
 // therefore the LAST rendered child of its own <li> or <p>, matching the
 // only pattern already used elsewhere in this codebase (ReverseDcf.tsx,
-// company/[ticker]/page.tsx's signal badges) — confirmed live in a browser
+// company/[ticker]/CompanyReport.tsx's signal badges) — confirmed live in a browser
 // (zoomed screenshot showed the earlier mid-sentence version forcing a hard
 // line break after every Term, well short of the paragraph's right edge).
 

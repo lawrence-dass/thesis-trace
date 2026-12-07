@@ -5,7 +5,7 @@
 // rather than silently shipping an undefined Term lookup — same shape as
 // the piotroski_v1.yaml declared-inputs-vs-actual-code-reads guard.
 import { describe, expect, it } from "vitest";
-import { SIGNAL_LABEL } from "../../company/[ticker]/page";
+import { SIGNAL_LABEL } from "../../company/[ticker]/CompanyReport";
 import { TERM_DEFINITIONS } from "./termDefinitions";
 import signalLabels from "../../lib/signalLabels.json";
 

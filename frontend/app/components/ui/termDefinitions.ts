@@ -3,7 +3,7 @@
 // render time. Presentation content only — it explains an already-published
 // formula's own sub-signal, it never originates a figure or a judgment.
 //
-// Signal-key entries mirror `SIGNAL_LABEL` in `company/[ticker]/page.tsx`
+// Signal-key entries mirror `SIGNAL_LABEL` in `company/[ticker]/CompanyReport.tsx`
 // (Beneish's 8, Altman's 5, Sloan's 1 = 14).
 //
 // v2 (Story 11.6) adds the reverse-DCF and free-cash-flow/enterprise-value
