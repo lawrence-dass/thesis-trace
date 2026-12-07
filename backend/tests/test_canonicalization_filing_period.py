@@ -19,8 +19,8 @@ from pathlib import Path
 import pytest
 from sqlalchemy import select
 
-from app.models import CanonicalFact, DataQualityIssue, Filing, IssueStatus, RawFact
-from canonicalization.canonicalize import canonicalize_issuer
+from app.models import CanonicalFact, DataQualityIssue, Filing, Issuer, IssueStatus, RawFact
+from canonicalization.canonicalize import _filing_period_years, canonicalize_issuer
 from canonicalization.mappings import seed_concept_mappings
 from ingestion.company_facts import parse_company_facts
 from raw_store.repository import persist_company_facts
@@ -231,6 +231,79 @@ async def test_only_filed_financial_periods_can_correct_a_stored_year_end(
     assert fact is not None
     assert fact.value == Decimal("13100000000")
     assert fact.accession_number == FY2024_10K
+
+
+@requires_db
+async def test_an_ifrs_statement_period_corrects_a_late_stored_year_end(db_session) -> None:
+    """BCE-shaped 40-F evidence must remain usable alongside us-gaap evidence."""
+    cik = "0000000032"
+    prior = "0000000032-19-000001"
+    original = "0000000032-20-000001"
+    later = "0000000032-21-000001"
+    db_session.add(Issuer(cik=cik, ticker="IFRS", name="Synthetic IFRS filer"))
+    await db_session.flush()
+    db_session.add_all([
+        # The issuer's other annual reports establish its normal December close;
+        # the late stored 2019 end is the anomalous one (as in the BCE inventory).
+        Filing(
+            accession_number=prior, issuer_cik=cik, form_type="40-F",
+            filing_date=date(2019, 3, 13), fiscal_year=2018,
+            fiscal_year_end=date(2018, 12, 31),
+        ),
+        Filing(
+            accession_number=original, issuer_cik=cik, form_type="40-F",
+            filing_date=date(2020, 3, 11), fiscal_year=2019,
+            fiscal_year_end=date(2020, 2, 5),
+        ),
+        Filing(
+            accession_number=later, issuer_cik=cik, form_type="40-F",
+            filing_date=date(2021, 3, 11), fiscal_year=2020,
+            fiscal_year_end=date(2020, 12, 31),
+        ),
+    ])
+    await db_session.flush()
+    facts = [
+        _fact(prior, "Revenue", 900000000, date(2018, 12, 31), date(2018, 1, 1)),
+        _fact(original, "Revenue", 1000000000, date(2019, 12, 31), date(2019, 1, 1)),
+        _fact(original, "Assets", 13100000000, date(2019, 12, 31)),
+        _fact(later, "Revenue", 2000000000, date(2020, 12, 31), date(2020, 1, 1)),
+        _fact(later, "Assets", 13000000000, date(2019, 12, 31)),
+    ]
+    for fact in facts:
+        fact.taxonomy = "ifrs-full"
+        fact.unit = "CAD"
+    db_session.add_all(facts)
+    await seed_concept_mappings(db_session)
+
+    counts = await canonicalize_issuer(db_session, cik)
+
+    assert counts["ambiguities_flagged"] == 0
+    rows = list((await db_session.execute(
+        select(CanonicalFact).where(
+            CanonicalFact.issuer_cik == cik,
+            CanonicalFact.canonical_concept == "total_assets",
+            CanonicalFact.fiscal_year == 2019,
+            CanonicalFact.superseded.is_(False),
+        )
+    )).scalars())
+    assert len(rows) == 1
+    assert rows[0].value == Decimal("13100000000")
+    assert rows[0].accession_number == original
+
+
+def test_a_statement_period_ending_on_filing_day_is_not_rejected() -> None:
+    """The filing-date guard is inclusive, matching ingestion's annual-period rule."""
+    accession = "0000000032-25-000001"
+    filing = Filing(
+        accession_number=accession, issuer_cik="0000000032", form_type="10-K",
+        filing_date=date(2025, 1, 1), fiscal_year=2025,
+        fiscal_year_end=date(2025, 1, 1),
+    )
+    periods = [
+        _fact(accession, "AnnualPeriod", 1, date(2024, 12, 31), date(2024, 1, 1)),
+        _fact(accession, "AnnualPeriod", 1, date(2025, 1, 1), date(2024, 1, 2)),
+    ]
+    assert _filing_period_years({accession: filing}, periods) == {accession: 2025}
 
 
 @requires_db
