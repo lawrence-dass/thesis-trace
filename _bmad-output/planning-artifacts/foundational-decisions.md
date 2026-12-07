@@ -399,8 +399,11 @@ January would mean exactly the "wide but shallow research dashboard" D9 exists t
 **Filers.** 13 live: SHOP, CP, QSR, OTEX, CCJ, BCE, SU, CPB, ZTS, AAPL, MSFT, NVDA, KO.
 - **Hand-verified (9):** SHOP, CP, QSR, OTEX, CCJ, BCE, SU, CPB, ZTS. `phase1_golden.yaml`
   pins their four model scores, reverse DCF, near-term debt share and debt maturity profile
-  (or the stated reason a filer has none),
-  each recomputed from real EDGAR data by code that imports nothing from the scoring modules.
+  (or the stated reason a filer has none). Independent recomputation uses real EDGAR facts
+  plus recorded market prices and FX inputs where required, without importing the scoring
+  modules. The primary fixture years are SHOP FY2024, CP/QSR FY2023, OTEX FY2019,
+  CCJ/BCE/SU FY2024 and CPB/ZTS FY2025. Additional snapshots are listed in `render_checks`;
+  this coverage does not certify every year currently displayed on a live page.
 - **Not hand-verified (4):** AAPL, MSFT, NVDA, KO. Added in Ops 4-5 as the names a first
   visitor tries. Scored nightly and reviewed, but `pending_fixture`: no golden entry pins a
   value, so SM-1 does not hold for them.
