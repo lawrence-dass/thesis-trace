@@ -18,8 +18,12 @@ export function DataQualityWarnings({ items }: { items: DataQualityItem[] }) {
                 {d.when ? (
                   <span className="font-mono tabular-nums text-[var(--color-ink)]">{d.when}{" "}</span>
                 ) : null}
-                {d.concept ? <span className="font-mono text-[var(--color-ink)]">{d.concept}{" "}</span> : null}
-                {d.member ? <span className="font-mono text-caption">{d.member}{" "}</span> : null}
+                {/* XBRL names have no spaces (dei:EntityListingParValuePerShare is
+                    26 px wider than a 320 px screen). These spans are flex items, and a
+                    flex item never shrinks below its longest word unless it has
+                    min-w-0; only then can break-words wrap it (Ops 28, #222). */}
+                {d.concept ? <span className="min-w-0 font-mono break-words text-[var(--color-ink)]">{d.concept}{" "}</span> : null}
+                {d.member ? <span className="min-w-0 font-mono break-words text-caption">{d.member}{" "}</span> : null}
                 <span>{d.label}{" "}</span>
                 <span className="text-caption">({d.meta})</span>
               </div>
