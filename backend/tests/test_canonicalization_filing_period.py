@@ -16,6 +16,7 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
 from sqlalchemy import select
 
 from app.models import CanonicalFact, DataQualityIssue, Filing, IssueStatus, RawFact
@@ -220,3 +221,70 @@ async def test_later_filing_mislabelled_as_this_year_does_not_tie_with_the_origi
     assert fy2025 is not None
     assert fy2025.value == Decimal("14000000000")
     assert fy2025.accession_number == LATER_10K
+
+
+@requires_db
+async def test_a_new_conflict_after_automatic_resolution_gets_a_visible_warning(db_session) -> None:
+    cik = await _ingest(db_session)
+    await canonicalize_issuer(db_session, cik)
+    old_issue = DataQualityIssue(
+        accession_number=FY2024_10K,
+        issue_type="ambiguous_selection",
+        detail={"canonical_concept": "total_assets", "fiscal_year": 2024,
+                "values": ["13000000000", "13100000000"]},
+        status=IssueStatus.needs_review,
+        raised_by="canonicalization",
+    )
+    db_session.add(old_issue)
+    await db_session.flush()
+    closed = await canonicalize_issuer(db_session, cik)
+    assert closed["ambiguities_resolved"] == 1
+    assert old_issue.status == IssueStatus.resolved
+    historical_detail = dict(old_issue.detail)
+
+    db_session.add(_fact(FY2024_10K, "Assets", 13200000000, date(2024, 12, 31)))
+    await db_session.flush()
+    recurrent = await canonicalize_issuer(db_session, cik)
+    assert recurrent["ambiguities_flagged"] == 1
+    issues = list((await db_session.execute(
+        select(DataQualityIssue).where(DataQualityIssue.issue_type == "ambiguous_selection")
+    )).scalars())
+    assert len(issues) == 2  # historical resolution stays; one new conflict is visible
+    open_rows = [issue for issue in issues if issue.status == IssueStatus.needs_review]
+    assert len(open_rows) == 1
+    assert open_rows[0].detail["values"] == ["13100000000.000000", "13200000000.000000"]
+    assert old_issue.status == IssueStatus.resolved
+    assert old_issue.detail == historical_detail
+    again = await canonicalize_issuer(db_session, cik)
+    assert again["ambiguities_flagged"] == 0
+    assert len(list((await db_session.execute(
+        select(DataQualityIssue).where(DataQualityIssue.issue_type == "ambiguous_selection")
+    )).scalars())) == 2
+
+
+@requires_db
+@pytest.mark.parametrize("status", [IssueStatus.dismissed, IssueStatus.resolved])
+async def test_a_manual_ambiguity_decision_is_not_reopened(db_session, status) -> None:
+    cik = await _ingest(db_session)
+    await canonicalize_issuer(db_session, cik)
+    issue = DataQualityIssue(
+        accession_number=FY2024_10K,
+        issue_type="ambiguous_selection",
+        detail={
+            "canonical_concept": "total_assets", "fiscal_year": 2024,
+            "values": ["13100000000", "13200000000"],
+            "disposition": {"verdict": "accepted", "by": "dispositions_v1"},
+        },
+        status=status,
+        raised_by="canonicalization",
+    )
+    db_session.add(issue)
+    db_session.add(_fact(FY2024_10K, "Assets", 13200000000, date(2024, 12, 31)))
+    await db_session.flush()
+    counts = await canonicalize_issuer(db_session, cik)
+    assert counts["ambiguities_flagged"] == 0
+    rows = list((await db_session.execute(
+        select(DataQualityIssue).where(DataQualityIssue.issue_type == "ambiguous_selection")
+    )).scalars())
+    assert len(rows) == 1
+    assert rows[0].id == issue.id and rows[0].status == status

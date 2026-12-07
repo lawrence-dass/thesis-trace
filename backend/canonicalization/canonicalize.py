@@ -310,13 +310,14 @@ async def canonicalize_issuer(
     # after the concepts_v9 bump: 24 identical "Ambiguous source selection" rows
     # for SHOP and 18 for CP, with BCE's and OTEX's four apiece doubled to eight.
     #
-    # Deliberately IGNORES status, so a `dismissed` issue is not resurrected as a
-    # fresh `needs_review` one — the same requirement recorded for validation.
+    # Preserve manual decisions, including dismissed rows. Automatic resolutions are
+    # historical decisions about a formerly decidable candidate set, not permission
+    # to hide a NEW conflict: a later pass may add a fresh needs_review row for it.
     existing_ambiguities = {
         (d.get("canonical_concept"), d.get("fiscal_year"))
-        for d in (
+        for d, status in (
             await session.execute(
-                select(DataQualityIssue.detail)
+                select(DataQualityIssue.detail, DataQualityIssue.status)
                 .join(Filing, Filing.accession_number == DataQualityIssue.accession_number)
                 .where(
                     Filing.issuer_cik == issuer_cik,
@@ -324,8 +325,11 @@ async def canonicalize_issuer(
                     DataQualityIssue.issue_type == "ambiguous_selection",
                 )
             )
-        ).scalars()
-        if d
+        ).all()
+        if d and not (
+            status == IssueStatus.resolved
+            and (d.get("disposition") or {}).get("by") == "canonicalization"
+        )
     }
     # The OPEN ones, so a warning the rules now decide closes itself (Ops 32). Without
     # this a warning stayed on the page after its figure was selected, and the only way
