@@ -2,8 +2,9 @@
 
 For each (issuer, canonical_concept, fiscal_year), choose one raw_fact by the
 ordered rules:
-  1. as-originally-filed  (fact from the filing whose fiscal_year == the period's
-     year) over a restated comparative carried in a later filing;
+  1. as-originally-filed  (fact from the filing whose own reported period ends in
+     the figure's year, from its statements, not EDGAR's `fy` label — see
+     `_filing_period_years`) over a restated comparative carried in a later filing;
   1a. within that tier, a same-year amendment (10-K/A or 40-F/A) over the original
      it amends; competing amendments remain ambiguous;
   2. concept priority (when several source XBRL concepts map to one canonical
@@ -130,6 +131,47 @@ def _issuer_fye_dates(filings: dict[str, Filing]) -> frozenset[date]:
     )
 
 
+def _filing_period_years(
+    filings: dict[str, Filing], raw_facts: list[RawFact]
+) -> dict[str, int | None]:
+    """The year each filing actually reports, from its own facts (Ops 32).
+
+    AD-3's "as originally filed" compares a figure's year (`period_end.year`) with its
+    filing's year, so both must be measured the same way. `Filing.fiscal_year` is
+    EDGAR's `fy` label, which is wrong on real filings: NVDA's 10-K for the year ending
+    2014-01-26 is labelled 2013, SHOP's FY2023 40-F is labelled 2022. The stored
+    `fiscal_year_end` is not a safe substitute either: BCE's FY2019 40-F carries
+    2020-02-05 (Ops 32 T1). The filing's own statement period is right for every
+    annual filing measured:
+
+    1. the latest end of a full-year duration fact that ends on or before the filing
+       date: a statement period cannot end after the report covering it was filed, so
+       a later one is guidance (the same bound ingestion applies). Full-year only:
+       QSR's 10-Ks tag the dividend declared in February as a one-day duration
+       before the filing date, which would otherwise move all eight to next year;
+    2. else the stored `fiscal_year_end`'s year. Only a narrow amendment has no
+       full-year statement, and its latest balance-sheet date may be a comparative,
+       so it is not used. The stored year end was wrong only on filings that DO have
+       full-year statements (Ops 32 T1), where step 1 applies instead.
+    """
+    statement_ends: dict[str, date] = {}
+    for rf in raw_facts:
+        if rf.period_end is None or rf.period_start is None:
+            continue
+        if (rf.period_end - rf.period_start).days < _MIN_FULL_YEAR_DAYS:
+            continue  # quarterly or half-year breakdown: not the filing's period
+        filing = filings.get(rf.accession_number)
+        if filing is None or rf.period_end > filing.filing_date:
+            continue
+        if rf.period_end > statement_ends.get(rf.accession_number, date.min):
+            statement_ends[rf.accession_number] = rf.period_end
+    years: dict[str, int | None] = {}
+    for accession, filing in filings.items():
+        end = statement_ends.get(accession) or filing.fiscal_year_end
+        years[accession] = end.year if end is not None else None
+    return years
+
+
 def _matches_fiscal_year_end(rf: RawFact, fye_day: int | None) -> bool:
     if fye_day is None or rf.period_end is None:
         return True
@@ -216,6 +258,7 @@ async def canonicalize_issuer(
         await session.execute(select(RawFact).where(RawFact.accession_number.in_(accns)))
     ).scalars().all()
     raw_by_id = {fact.id: fact for fact in raw_facts}
+    period_years = _filing_period_years(filings, raw_facts)
 
     # (concept, fiscal_year) ambiguities THIS module has already recorded for the
     # issuer. Without this the insert below has no idempotency key, which is the
@@ -322,7 +365,8 @@ async def canonicalize_issuer(
 
         def rank(rf: RawFact) -> tuple:
             filing = filings[rf.accession_number]
-            originally_filed = filing.fiscal_year == fiscal_year
+            # The period the filing reports, never EDGAR's `fy` label (Ops 32).
+            originally_filed = period_years[rf.accession_number] == fiscal_year
             # Within the originally-filed tier an amendment of THAT year (10-K/A,
             # 40-F/A) outranks the original it amends: the filer has explicitly
             # restated the figure, and AD-6 requires the restated value to be the
@@ -435,6 +479,7 @@ async def canonicalize_issuer(
         issuer_cik,
         dimensioned=dimensioned,
         filings=filings,
+        period_years=period_years,
         fye_dates=fye_dates,
         mapping_version=mapping_version,
         counts=counts,
@@ -618,6 +663,7 @@ async def _canonicalize_members(
     *,
     dimensioned: list[RawFact],
     filings: dict[str, Filing],
+    period_years: dict[str, int | None],  # each filing's reported year (Ops 32)
     fye_dates: frozenset[date],  # exact dates from original annual filings
     mapping_version: str,
     counts: dict[str, int],
@@ -826,7 +872,7 @@ async def _canonicalize_members(
         def rank(entry: tuple[RawFact, str, str, int]) -> tuple:
             rf = entry[0]
             filing = filings[rf.accession_number]
-            originally_filed = filing.fiscal_year == fiscal_year
+            originally_filed = period_years[rf.accession_number] == fiscal_year
             return (
                 0 if originally_filed else 1,
                 0 if originally_filed and is_amendment(filing.form_type) else 1,
