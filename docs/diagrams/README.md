@@ -15,7 +15,7 @@ provider in this repo — nothing is illustrative.
 
 | Layer | Technology / Service | Detail |
 |-------|----------------------|--------|
-| Frontend | Next.js 16.2.10 (App Router), React 19.2.7, Tailwind v4, TypeScript 5 | 4 route pages, 7 components. Host: Vercel — **not provisioned** |
+| Frontend | Next.js 16.5.0 (App Router), React 19.2.7, Tailwind v4, TypeScript 5 | 4 route pages, 7 components. Host: Vercel — **not provisioned** |
 | Backend | FastAPI 0.139, Python 3.12, uvicorn, managed by `uv` | 6 endpoints, 10 modules. Host: Render web service `thesistrace-api` (plan `starter`) — **not provisioned** |
 | Database | Postgres 17, SQLAlchemy 2.0.51 async + asyncpg, Alembic | 11 tables, 5 migrations. Host: Supabase — **not provisioned**; local dev uses Docker container `thesistrace-pg` |
 | Batch pipeline | `pipeline/run.py` — ingest → canonicalize → validate → score | Render Cron Job `thesistrace-pipeline`, `0 6 * * *`; the daily run doubles as the Supabase free-tier keep-alive |
