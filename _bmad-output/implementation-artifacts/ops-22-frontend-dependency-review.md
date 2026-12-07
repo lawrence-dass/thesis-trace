@@ -95,6 +95,65 @@ reload on every page:
 **Mutations**: not applicable. No product code changed; the evidence is the audit counts
 and the rendered pages above.
 
+## Codex review (2026-12-07)
+
+**Verdict: approve after two nit fixes; no original blocking or should-fix defect.**
+The exact locked install, production audit, production browser rendering and cache
+failure paths were rerun independently. No production dependency, score, source or
+cache regression was found. All five ACs are met with an explicit API URL for the build.
+
+- **N1, verification wording** (`2e695a9`): `npm audit --omit=dev --json` exits 1 and
+  reports two low package records for the same KaTeX advisory. Full audit reports five
+  package records (two low, one moderate, two critical); four underlying advisory IDs
+  are dev-only across three packages. Clarified these units, the direct-dependency
+  major boundary, the accepted exception, the actual build command and install-script
+  context. The dependency choices were correct; the surrounding wording was ambiguous.
+- **N2, stale architecture label** (`dcd6d66`): the production `/architecture` SVG still
+  named Next 16.2.10 after the upgrade. Updated its source label and companion inventory
+  to 16.5.0; no topology, financial figure or behaviour changed.
+
+**Independent evidence.** `npm ci --ignore-scripts` succeeds. Comparing both lockfiles
+shows 94 version changes, 17 additions, one removal and two metadata-only changes:
+114 entries differ in total. Only Vite and nested minimatch cross a numeric major;
+both are dev-only and within their parent's range. No production package crosses a
+numeric major. The existing Node engine warning is not introduced by this change.
+Backlog #215 is open and names both accepted major upgrades.
+
+In `next start --port 3036`, OTEX has four model cards / 84 year rows; its cost-of-sales
+card retains 1,377,940,000 USD and the FY2026 filing. KO's full breakdown has nine rows;
+its revenue card shows 47,941,000,000 USD, us-gaap:Revenues, accession
+0001628280-26-010047 and its CIK-correct SEC viewer URL. All three Mermaid SVGs render,
+including after dark/light theme changes (17 / 31 nodes in the two flowcharts).
+Read-only CDP Runtime/Log monitoring recorded zero console errors on these pages.
+No external filing link was followed.
+
+**Cache/outage probe.** Warmed the production build against `make api API_PORT=8036`,
+then stopped only that owned API and production server. A temporary probe aged 61
+generated `.next/cache/fetch-cache` entries to two hours, preserving every cached
+response body, then `next start` restarted. Next 16.5 uses the JSON `lastModified`
+field ahead of filesystem mtime, so both were aged (mtime alone is not an expiry test).
+Server logs then confirmed failed background refreshes with ECONNREFUSED, while OTEX
+and KO retained their full reports and citation values. A second KO reload retained
+the same data. An uncached OPS22MISS request showed the waking-service fallback;
+after restoring the API, an immediate reload showed the explicit not-covered response,
+confirming the failed fetch was not cached as data. The negative control's two browser
+resource errors were expected and separate from the three normal-page console checks.
+No application source was mutated for this probe; only ignored generated cache metadata.
+
+**Review triage.** The four review layers completed. The suggested Node minimum change
+was rejected as pre-existing (eslint-visitor-keys already required 22.13 before this PR).
+The build/major-policy/title/count/install-context wording suggestions were addressed
+by N1. Missing KO-citation and outage evidence was resolved by the runs above, not a
+product-code patch. Theme rerendering was checked; adding audit snapshots or new test
+runner/deploy policy was unnecessary. No new figure code exists to mutation-test.
+
+Final verification is rerun after this record: backend tests/lint, all four frontend
+targets (build with `NEXT_PUBLIC_API_BASE_URL=http://localhost:8036`), and production
+audit at moderate threshold. Status stays **review**; nothing merged or deployed.
+The low KaTeX exception and dev-only majors remain deliberately in #215. Production,
+external SEC destinations and non-local deployment platforms are not independently
+verified. No dev/production rows or financial-provider requests were made.
+
 ## Review focus
 
 - Next 16.2 → 16.5 is three minor releases: look for changed caching, `fetch` or
