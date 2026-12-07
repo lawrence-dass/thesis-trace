@@ -1,6 +1,6 @@
 # Ops 19: The Fundamentals block reads as "out of every $1 of revenue"
 
-Status: review
+Status: done (merged #210 as 5c5b8f1; deployed to Render and verified in prod 2026-12-06)
 Date: 2026-12-06
 Issue: closes #204 (M2: Page ready, due 2027-01-08). #205 (the "See the full breakdown" table)
 follows it and is NOT part of this story.
