@@ -362,3 +362,43 @@ async def test_resolution_cites_the_filing_the_equal_value_policy_actually_retai
         "Resolved: ThesisTrace's source-selection rules now choose 13,100,000,000 "
         "from the 10-K filed 2025-02-11."
     )
+
+
+@requires_db
+async def test_resolution_cites_the_replacement_filing_and_its_changed_value(db_session) -> None:
+    cik = await _ingest(db_session)
+    await canonicalize_issuer(db_session, cik)
+    original = await _current(db_session, "total_assets", 2024)
+    assert original is not None
+    amendment = "0001594805-25-000099"
+    db_session.add(Filing(
+        accession_number=amendment, issuer_cik=cik, form_type="10-K/A",
+        filing_date=date(2025, 6, 30), fiscal_year=2024,
+        fiscal_year_end=date(2024, 12, 31),
+    ))
+    await db_session.flush()
+    db_session.add(_fact(amendment, "Assets", 13200000000, date(2024, 12, 31)))
+    issue = DataQualityIssue(
+        accession_number=FY2024_10K, issue_type="ambiguous_selection",
+        detail={"canonical_concept": "total_assets", "fiscal_year": 2024,
+                "values": ["13000000000", "13100000000"]},
+        status=IssueStatus.needs_review, raised_by="canonicalization",
+    )
+    db_session.add(issue)
+    await db_session.flush()
+
+    counts = await canonicalize_issuer(db_session, cik)
+
+    assert counts["ambiguities_resolved"] == 1
+    assert counts["canonical_facts_superseded"] == 1
+    replacement = await _current(db_session, "total_assets", 2024)
+    assert replacement is not None and replacement.id != original.id
+    assert original.superseded is True
+    assert replacement.value == Decimal("13200000000")
+    assert replacement.accession_number == amendment
+    assert issue.status == IssueStatus.resolved
+    assert issue.detail["disposition"]["accession_number"] == amendment
+    assert issue.detail["resolution"] == (
+        "Resolved: ThesisTrace's source-selection rules now choose 13,200,000,000 "
+        "from the 10-K/A filed 2025-06-30."
+    )
