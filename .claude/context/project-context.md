@@ -374,3 +374,16 @@
   a snapshot failing behind Supabase's pooler would produce. Only curling
   thesis-trace.onrender.com's three endpoints (all 200, one shared `generation`) told
   the two apart. [Source: PR #209 deploy, 2026-12-06]
+
+## Learnings — 2026-12-06 (Ops 20 deploy)
+
+- **A deployed field is not on the page until that page's cache entry refreshes, and the
+  first visit after a deploy refreshes it.** `frontend/app/lib/api.ts` reads every API path
+  through Next's data cache (`revalidate: 3600`, stale-while-revalidate), and Vercel keeps
+  that cache across deployments. A company page nobody has opened since an earlier deploy
+  serves THAT response once, then refreshes in the background. After Ops 20, production
+  BCE first rendered the pre-Ops-19 fallback tiles (no $1 bar, no breakdown) while the API
+  already served both. A reload showed the new layout. **After every deploy: one GET to
+  each `/company/<T>`, then verify. Never read an old layout as a failed deploy** without
+  first curling the API (the 18b learning above). On-demand revalidation stays off: a
+  purge took every page to a 500 on 2026-11-24. [Source: PR #211 deploy, 2026-12-06]

@@ -1,6 +1,6 @@
 # Ops 20: "See the full breakdown": revenue to earnings, step by step, against last year
 
-Status: review
+Status: done (merged #211; deployed dep-dcb3klflk1mc73c73vo0 and verified in production 2026-12-06)
 Date: 2026-12-06
 Issue: closes #205 (M2: Page ready, due 2027-01-08). Builds on Ops 19 (#204, PR #210): this
 branch is stacked on that one and must be rebased onto `main` once #210 merges.
