@@ -133,7 +133,9 @@ function TotalRow({
                 {absent && i === 0 ? cell.reason : <Dash reason={cell.reason} />}
               </td>
             ) : (
-              <CellPair key={years[i]} value={amount(cell.value)} pct={`${minus(cell.pct_of_revenue ?? "")}%`} />
+              <CellPair key={years[i]} value={amount(cell.value)}
+                pct={cell.pct_of_revenue === null ? null : `${minus(cell.pct_of_revenue)}%`}
+                pctReason={cell.reason} />
             ),
           )}
           {years.length > 1 ? (
@@ -147,12 +149,16 @@ function TotalRow({
   );
 }
 
-function CellPair({ value, pct, faint = false }: { value: string; pct: string; faint?: boolean }) {
+function CellPair({ value, pct, pctReason, faint = false }: {
+  value: string; pct: string | null; pctReason?: string | null; faint?: boolean;
+}) {
   const tone = faint ? "text-[var(--color-ink-faint)]" : "text-[var(--color-ink)]";
   return (
     <>
       <td className={`${NUM} ${tone}`}>{value}</td>
-      <td className={`${NUM} ${faint ? tone : "text-[var(--color-ink-muted)]"}`}>{pct}</td>
+      <td className={`${NUM} ${faint ? tone : "text-[var(--color-ink-muted)]"}`}>
+        {pct === null ? <Dash reason={pctReason} /> : pct}
+      </td>
     </>
   );
 }
@@ -174,7 +180,8 @@ function StepRow({ row, years }: { row: BreakdownRow; years: number[] }) {
           <CellPair
             key={years[i]}
             value={signedAmount(cell.value)}
-            pct={`${signed(cell.pct_of_revenue ?? "")}%`}
+            pct={cell.pct_of_revenue === null ? null : `${signed(cell.pct_of_revenue)}%`}
+            pctReason={cell.reason}
             faint
           />
         ),

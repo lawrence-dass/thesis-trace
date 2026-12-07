@@ -499,6 +499,8 @@ class BreakdownCellOut(BaseModel):
     A total cell carries `figure` (the same serialization Ops 19 uses, so its
     chip cites exactly that fact); an absent total carries `reason`; a step
     whose endpoint is missing that year carries neither, and the page prints "—".
+    A present value with an undefined revenue share keeps its amount and figure;
+    `reason` then explains the missing percentage instead.
     """
 
     #: Signed for a step: next total − previous total (D-20-2).

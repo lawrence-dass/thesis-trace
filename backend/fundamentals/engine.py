@@ -391,13 +391,15 @@ ABSENT_REASONS: dict[str, str] = {
 }
 NOT_REPORTED_LAST_YEAR = "not reported last year"
 LAST_YEAR_NOT_POSITIVE = "last year was zero or negative"
+NON_POSITIVE_REVENUE_SHARE_REASON = "share unavailable: revenue was zero or negative that year"
 
 
 @dataclass(frozen=True)
 class BreakdownCell:
     """One year of one row. `value` is None when the year has no figure for the
     row; `reason` then says why (an absent total), or is None for a step whose
-    endpoint is missing that year (the page prints "—")."""
+    endpoint is missing that year (the page prints "—"). A present amount keeps
+    its figure when the share is undefined; reason then explains that share."""
 
     value: Decimal | None
     #: Signed, one decimal place, `ROUND_HALF_UP`; None when `value` is None.
@@ -525,7 +527,7 @@ def breakdown_for_facts(facts, fund: Fundamentals) -> Breakdown | None:
     prior_revenue = _as_decimal(prior_revenue_fact.value) if prior_revenue_fact is not None else None
     prior = (
         _year_totals(prior_concepts, _filed(prior_revenue_fact))
-        if prior_revenue is not None and prior_revenue > 0
+        if prior_revenue is not None
         else None
     )
     years = [fund.fiscal_year] if prior is None else [fund.fiscal_year, prior_year]
@@ -540,15 +542,20 @@ def breakdown_for_facts(facts, fund: Fundamentals) -> Breakdown | None:
             return BreakdownCell(value=None, pct_of_revenue=None, reason=ABSENT_REASONS[key])
         return BreakdownCell(
             value=figure.value,
-            pct_of_revenue=_pct(figure.value, totals["revenue"].value),
+            pct_of_revenue=_pct(figure.value, totals["revenue"].value) if totals["revenue"].value > 0 else None,
             figure=figure,
+            reason=NON_POSITIVE_REVENUE_SHARE_REASON if totals["revenue"].value <= 0 else None,
         )
 
     def step_cell(totals: dict[str, FundamentalsFigure], from_key: str, to_key: str) -> BreakdownCell:
         if from_key not in totals or to_key not in totals:
             return BreakdownCell(value=None, pct_of_revenue=None)
         value = _breakdown_difference(totals[to_key].value, totals[from_key].value)
-        return BreakdownCell(value=value, pct_of_revenue=_pct(value, totals["revenue"].value))
+        return BreakdownCell(
+            value=value,
+            pct_of_revenue=_pct(value, totals["revenue"].value) if totals["revenue"].value > 0 else None,
+            reason=NON_POSITIVE_REVENUE_SHARE_REASON if totals["revenue"].value <= 0 else None,
+        )
 
     rows: list[BreakdownRow] = []
     previous: str | None = None
