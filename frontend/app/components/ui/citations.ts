@@ -70,7 +70,8 @@ export type CitationFact = {
   canonical_concept: string;
   fiscal_year: number;
   accession_number: string;
-  value: number;
+  /** The API sends exact decimal strings; numbers support previously cached maps. */
+  value: string | number;
   unit: string | null;
   derivation: string | null;
   source_tag: string | null;
@@ -161,10 +162,13 @@ export type CitationCardModel = {
 
 /** A stored figure printed whole, with its unit: "47,941,000,000 USD". Never compacted:
  *  the card exists to show the figure as filed. */
-const FILED_DIGITS = new Intl.NumberFormat("en-US", { maximumFractionDigits: 6 });
-
-export function formatFiledValue(value: number, unit: string | null): string {
-  const digits = FILED_DIGITS.format(value);
+export function formatFiledValue(value: string | number, unit: string | null): string {
+  // Keep the decimal string intact: Number()/Intl would round large amounts and
+  // their fractional digits. Numeric(28,6) is sent without exponent notation.
+  const [whole, fraction = ""] = String(value).split(".");
+  const integer = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  const decimals = fraction.replace(/0+$/, "");
+  const digits = decimals ? `${integer}.${decimals}` : integer;
   return unit ? `${digits} ${unit}` : digits;
 }
 

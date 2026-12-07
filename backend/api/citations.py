@@ -80,7 +80,7 @@ async def get_citation_map(session: AsyncSession, ticker: str) -> CitationMapOut
                 canonical_concept=fact.canonical_concept,
                 fiscal_year=fact.fiscal_year,
                 accession_number=fact.accession_number,
-                value=float(fact.value),
+                value=format(fact.value, "f"),
                 unit=fact.unit or None,
                 derivation=fact.derivation,
                 source_tag=f"{taxonomy}:{concept}" if taxonomy and concept else None,

@@ -647,7 +647,8 @@ class CitationFactOut(BaseModel):
     canonical_concept: str
     fiscal_year: int
     accession_number: str
-    value: float
+    #: Exact stored decimal; JSON numbers lose digits before the card can format it.
+    value: str
     unit: str | None
     derivation: str | None
     #: `taxonomy:concept` of the selected raw fact; None for a derived fact.

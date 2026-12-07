@@ -12,6 +12,7 @@ from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 
+import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
@@ -103,7 +104,7 @@ async def _seed(s) -> None:
 
 
 @pytest_asyncio.fixture
-async def client():
+async def client(request):
     engine = create_async_engine(TEST_DB_URL)
     sm = async_sessionmaker(engine, expire_on_commit=False)
     async with engine.begin() as conn:
@@ -111,6 +112,14 @@ async def client():
         await conn.run_sync(Base.metadata.create_all)
     async with sm() as s:
         await _seed(s)
+        precision_value = getattr(request, "param", None)
+        if precision_value is not None:
+            # A current fact that is also a canonical derivation's operand.
+            assets = _raw(ACC_2025, "Assets", precision_value)
+            s.add(assets)
+            await s.flush()
+            s.add(_fact(ACC_2025, "total_assets", 2025, precision_value, raw=assets))
+            await s.commit()
 
     async def _override():
         async with sm() as s:
@@ -134,19 +143,19 @@ async def test_citation_map_entries_are_literal(client) -> None:
     assert (body["ticker"], body["cik"], body["mapping_version"]) == ("KO", CIK, MAPPING_VERSION)
     assert body["facts"] == [
         {"canonical_concept": "cogs", "fiscal_year": 2025, "accession_number": ACC_2025,
-         "value": 18324000000.0, "unit": "USD", "derivation": None,
+         "value": "18324000000.000000", "unit": "USD", "derivation": None,
          "source_tag": "us-gaap:CostOfGoodsAndServicesSold", "restated": True},
         {"canonical_concept": "net_income", "fiscal_year": 2025, "accession_number": ACC_2025,
-         "value": 13108000000.0, "unit": "USD", "derivation": None,
+         "value": "13108000000.000000", "unit": "USD", "derivation": None,
          "source_tag": "us-gaap:NetIncomeLoss", "restated": True},
         {"canonical_concept": "revenue", "fiscal_year": 2016, "accession_number": ACC_2018,
-         "value": 41863000000.0, "unit": "USD", "derivation": None,
+         "value": "41863000000.000000", "unit": "USD", "derivation": None,
          "source_tag": "us-gaap:Revenues", "restated": True},
         {"canonical_concept": "revenue", "fiscal_year": 2025, "accession_number": ACC_2025,
-         "value": 47941000000.0, "unit": "USD", "derivation": None,
+         "value": "47941000000.000000", "unit": "USD", "derivation": None,
          "source_tag": "us-gaap:Revenues", "restated": False},
         {"canonical_concept": "total_liabilities", "fiscal_year": 2025, "accession_number": ACC_2025,
-         "value": 72647000000.0, "unit": "USD", "derivation": "assets_minus_equity",
+         "value": "72647000000.000000", "unit": "USD", "derivation": "assets_minus_equity",
          "source_tag": None, "restated": False},
     ]
     # Each cited filing once; the other issuer's filing never appears.
@@ -169,13 +178,30 @@ async def test_ifrs_filing_keeps_its_taxonomy_and_form(client) -> None:
     assert (body["ticker"], body["cik"], body["mapping_version"]) == ("BCE", OTHER_CIK, MAPPING_VERSION)
     assert body["facts"] == [
         {"canonical_concept": "revenue", "fiscal_year": 2025, "accession_number": ACC_OTHER,
-         "value": 1.0, "unit": "USD", "derivation": None,
+         "value": "1.000000", "unit": "USD", "derivation": None,
          "source_tag": "ifrs-full:Revenues", "restated": False},
     ]
     assert body["filings"] == {
         ACC_OTHER: {"form_type": "40-F", "filing_date": "2026-03-06", "fiscal_year": 2025,
                     "fiscal_year_end": "2025-12-31", "primary_document": "d86374d40f.htm",
                     "is_inline_xbrl": True},
+    }
+
+
+@requires_db
+@pytest.mark.parametrize(("client", "expected"), [
+    ("47941000000.123456", "47941000000.123456"),
+    ("9007199254740993.000000", "9007199254740993.000000"),
+], indirect=["client"])
+async def test_citation_operand_keeps_every_stored_decimal_digit(client, expected) -> None:
+    async with client as c:
+        r = await c.get("/api/companies/KO/citations")
+    assert r.status_code == 200
+    operand = next(f for f in r.json()["facts"] if f["canonical_concept"] == "total_assets")
+    assert operand == {
+        "canonical_concept": "total_assets", "fiscal_year": 2025, "accession_number": ACC_2025,
+        "value": expected, "unit": "USD", "derivation": None,
+        "source_tag": "us-gaap:Assets", "restated": False,
     }
 
 

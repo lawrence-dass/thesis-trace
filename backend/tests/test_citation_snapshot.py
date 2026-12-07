@@ -103,7 +103,7 @@ async def test_generation_includes_history_outside_current_mapping(snapshot_app)
     after = (await client.get("/api/companies/KO/citations")).json()
     # Current value did not move, but history now proves it cannot be safely
     # repeated beside an arbitrary older run; its cached guard must expire too.
-    assert before["facts"][0]["value"] == after["facts"][0]["value"] == 100
+    assert before["facts"][0]["value"] == after["facts"][0]["value"] == "100.000000"
     assert before["facts"][0]["restated"] is False
     assert after["facts"][0]["restated"] is True
     assert before["generation"] != after["generation"]
@@ -166,8 +166,8 @@ async def test_commit_between_restated_and_current_queries_cannot_mix_snapshots(
     after = (await client.get("/api/companies/KO/citations")).json()
     # READ COMMITTED returns 200 with False here: the exact unsafe response.
     # REPEATABLE READ keeps the first request wholly before the writer's commit.
-    assert during["facts"][0]["value"] == 100
+    assert during["facts"][0]["value"] == "100.000000"
     assert during["facts"][0]["restated"] is False
-    assert after["facts"][0]["value"] == 200
+    assert after["facts"][0]["value"] == "200.000000"
     assert after["facts"][0]["restated"] is True
     assert during["generation"] != after["generation"]
