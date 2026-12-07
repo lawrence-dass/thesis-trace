@@ -62,7 +62,7 @@ Ops 34 is needed only if any rounding pair is left.
 ## Tasks
 
 - [x] T1 Re-measure the open warnings after Ops 32; update the table.
-- [ ] T2 Failing tests first; implement D-33-1, then D-33-2.
+- [x] T2 Failing tests first; implement D-33-1, then D-33-2.
 - [ ] T3 Spine + docstring + methodology page text.
 - [ ] T4 Snapshot, re-canonicalize, re-score, diff; one message naming every CIK; verify.
 - [ ] T5 Dispositions, golden entries (fixture check first), browser, mutations, PR.
@@ -77,6 +77,33 @@ other filer has one open. Each expected value is one of the row's recorded candi
 (AAPL FY2008 revenue 37,491M; KO FY2017 revenue 35,410M; MSFT FY2009 G&A 3,700M). Every
 row is a two-value tie with no canonical fact written. BCE, CP and KO rows already carry a
 13.8b `accepted` disposition; AAPL, MSFT and NKE carry none.
+
+`scripts/ambiguity_candidates.py` (read-only) lists every candidate behind each open
+warning. None of the 43 has an originally-filed candidate, so all are D-33-1/D-33-2
+cases. Predicted winners match the table: AAPL's 10-K/A replaces the FY2009 10-K's
+comparatives; NKE's FY2010 10-K and CP's 40-F/A are the earliest reports and carry the
+finer value of every rounding pair; BCE FY2016 equity takes the FY2017 40-F's
+`ifrs-full:Equity` 17,854M (priority 0; the same filing's p1 parent-only figure does not
+contend). CP's 40-F/A has no original with candidates on file, so D-33-1 drops nothing
+there and D-33-2 alone picks it.
+
+**T2.** D-33-1 is a candidate filter (`_amended_originals` + `replaced`); D-33-2 is a
+rank key after concept priority, `date.min` in the originally-filed tier, and part of
+the tie test (`rank[:4]`). An amendment takes its original's filing date, so two
+amendments of one filing still tie. Member facts keep their own selection unchanged: no
+`ambiguous_member_selection` row has ever been raised. 7 tests in
+`test_canonicalization_restated_years.py`. Mutations, each restored, each caught:
+
+| Mutation | Caught by |
+|---|---|
+| D-33-1 filter removed | `..._an_amendment_replaces_the_comparatives...`, `..._two_different_amendments...` |
+| Any amendment drops its original, with or without a figure | `test_a_part_iii_amendment_displaces_nothing` (+7 existing) |
+| Amendment keeps its own date | `test_two_different_amendments_of_one_filing_stay_flagged` |
+| Date left out of the tie test (`rank[:3]`) | `test_with_no_original_the_earliest_report_wins`, Part III test |
+| Report date ranked before the originally-filed tier | `test_the_earliest_report_never_outranks_an_original` |
+| Amendment matched to the first of two originals | `test_an_amendment_matching_two_originals_replaces_neither` |
+
+Full suite after the last edit: 1341 passed; ruff clean.
 
 ## Review focus
 
