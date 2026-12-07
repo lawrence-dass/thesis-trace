@@ -288,3 +288,38 @@ async def test_a_manual_ambiguity_decision_is_not_reopened(db_session, status) -
     )).scalars())
     assert len(rows) == 1
     assert rows[0].id == issue.id and rows[0].status == status
+
+
+@requires_db
+async def test_resolution_cites_the_filing_the_equal_value_policy_actually_retains(db_session) -> None:
+    cik = await _ingest(db_session)
+    await canonicalize_issuer(db_session, cik)
+    original = await _current(db_session, "total_assets", 2024)
+    assert original is not None
+    amendment = "0001594805-25-000099"
+    db_session.add(Filing(
+        accession_number=amendment, issuer_cik=cik, form_type="10-K/A",
+        filing_date=date(2025, 6, 30), fiscal_year=2024,
+        fiscal_year_end=date(2024, 12, 31),
+    ))
+    await db_session.flush()
+    db_session.add(_fact(amendment, "Assets", 13100000000, date(2024, 12, 31)))
+    issue = DataQualityIssue(
+        accession_number=FY2024_10K, issue_type="ambiguous_selection",
+        detail={"canonical_concept": "total_assets", "fiscal_year": 2024,
+                "values": ["13000000000", "13100000000"]},
+        status=IssueStatus.needs_review, raised_by="canonicalization",
+    )
+    db_session.add(issue)
+    await db_session.flush()
+    counts = await canonicalize_issuer(db_session, cik)
+    assert counts["ambiguities_resolved"] == 1
+    assert counts["canonical_facts_superseded"] == 0
+    retained = await _current(db_session, "total_assets", 2024)
+    assert retained is not None and retained.id == original.id
+    assert retained.accession_number == FY2024_10K
+    assert issue.detail["disposition"]["accession_number"] == FY2024_10K
+    assert issue.detail["resolution"] == (
+        "Resolved: ThesisTrace's source-selection rules now choose 13,100,000,000 "
+        "from the 10-K filed 2025-02-11."
+    )

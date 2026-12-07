@@ -485,32 +485,29 @@ async def canonicalize_issuer(
             counts["ambiguities_flagged"] += 1
             continue
 
-        # The rules decide this concept-year now: close any open warning about it
-        # BEFORE the same-winner shortcut below, so a figure selected on an earlier
-        # pass still closes its warning.
-        for issue in open_ambiguities.pop((canonical, fiscal_year), []):
-            _resolve_ambiguity(issue, best_value, filings[best.accession_number])
-            counts["ambiguities_resolved"] += 1
-
-        if current is not None:
-            if current.selected_from_raw_fact_id == best.id:
-                continue  # same winner as the last pass — nothing to do
-            # A different raw fact won, but the figure, source concept, and
-            # measurement metadata are unchanged (a re-filed identical value,
-            # a higher-precision duplicate): leave the original in place rather
-            # than rewrite provenance for no semantic change. A derived row is
-            # the exception — a filed figure is the stronger evidential class
-            # and replaces it whatever the value (AD-3).
-            current_raw = raw_by_id.get(current.selected_from_raw_fact_id)
-            if (
+        # Decide which row the idempotency policy retains before describing its
+        # provenance in a resolution. An equal re-filed figure does not rewrite
+        # history; a directly filed figure still replaces a derived one (AD-3).
+        current_raw = raw_by_id.get(current.selected_from_raw_fact_id) if current else None
+        retain_current = current is not None and (
+            current.selected_from_raw_fact_id == best.id or (
                 current.derivation is None
                 and Decimal(str(current.value)) == best_value
                 and current.unit == best.unit
                 and current.period_end == best.period_end
                 and current_raw is not None
                 and (current_raw.taxonomy, current_raw.concept) == (best.taxonomy, best.concept)
-            ):
-                continue
+            )
+        )
+        selected_accession = current.accession_number if retain_current else best.accession_number
+        selected_value = Decimal(str(current.value)) if retain_current else best_value
+        # Close BEFORE the shortcut: a previously selected figure still closes its
+        # warning, and the resolution must cite the row that will actually remain.
+        for issue in open_ambiguities.pop((canonical, fiscal_year), []):
+            _resolve_ambiguity(issue, selected_value, filings[selected_accession])
+            counts["ambiguities_resolved"] += 1
+        if retain_current:
+            continue
 
         replacement = CanonicalFact(
             issuer_cik=issuer_cik,
