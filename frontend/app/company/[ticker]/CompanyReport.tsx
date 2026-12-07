@@ -466,9 +466,13 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
 
       <section id="overview" className="scroll-mt-28 space-y-3">
         <h2 className="text-title font-semibold text-[var(--color-ink)]">Overview</h2>
-        {/* Story 10.4: the scale and shape of the business — canonical facts
-            only, no ThesisTrace judgment — before the forensic detail below. */}
-        <FundamentalsCard data={data.fundamentals} cik={data.cik} />
+        {/* Story 10.4 / Ops 19: the scale and shape of the business, as "out of
+            every $1 of revenue" — canonical facts only, no ThesisTrace judgment. */}
+        <FundamentalsCard
+          data={data.fundamentals}
+          cik={data.cik}
+          companyName={data.display_name ?? data.name}
+        />
         {/* Verdict: each live model's own cited classification, side by side (FR-9, AD-12). */}
         {data.verdict && data.verdict.length > 0 ? (
           <>

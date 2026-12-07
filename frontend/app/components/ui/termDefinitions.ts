@@ -85,6 +85,11 @@ export const TERM_DEFINITIONS = {
   "carrying-value": "The amount a company records an asset at on its balance sheet: for an acquired brand, roughly what it paid, less any write-downs since. It is the company's own figure, not a market price.",
   impairment: "A write-down: the company formally reduces what it carries an asset at because it judges the asset is now worth less. An acquired brand is tested for this at least once a year.",
   "trade-name": "A brand name the company owns and records as an asset, usually because it bought the business that built it.",
+
+  // Fundamentals "out of every $1" (Ops 19). One per derivation the API can serve
+  // for the middle part, so the definition names the subtraction actually used.
+  "running-the-business-from-gross-profit": "Operating expenses, interest and tax combined: gross profit minus earnings, computed by ThesisTrace from filed figures rather than filed itself.",
+  "running-the-business-from-revenue": "Every cost combined (this filer reports no cost-of-revenue line): revenue minus earnings, computed by ThesisTrace from filed figures rather than filed itself.",
 } as const;
 
 export type TermId = keyof typeof TERM_DEFINITIONS;
