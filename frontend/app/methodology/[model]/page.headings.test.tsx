@@ -80,6 +80,24 @@ describe("a methodology page names its model (Ops 30)", () => {
     expect(heading((await renderPage("altman")).container)).toBe("Altman Z-Score");
   });
 
+  // Ops 33: every model's page publishes the source-selection rules, in order.
+  it.each(["altman", "reverse_dcf"])("%s: states which report a figure comes from", async (model) => {
+    apiGet.mockImplementation(async (path: string) => {
+      if (path === `/api/methodology/${model}`) return model === "reverse_dcf" ? fixture : academic(model);
+      if (path === "/api/companies/QSR/overview") return overview(model);
+      throw new Error(`unexpected ${path}`);
+    });
+    const { container } = await renderPage(model);
+    const h2 = [...container.querySelectorAll("h2")].find((h) => h.textContent === "Which report a figure comes from");
+    const rules = [...(h2?.parentElement?.querySelectorAll("li") ?? [])].map((li) => li.textContent ?? "");
+    expect(rules).toHaveLength(4);
+    expect(rules[0]).toBe("The year’s own annual report wins over any later report that repeats it.");
+    expect(rules[1]).toMatch(/^An amended report replaces the report it amends, for every year that report shows/);
+    expect(rules[2]).toMatch(/the earliest later report that shows it wins\./);
+    expect(rules[3]).toMatch(/the figure is left blank/);
+    expect(h2?.parentElement?.textContent).not.toMatch(/Ops \d|D-33|AD-3/);
+  });
+
   it("a key that names an Object property is still just a key", () => {
     expect(modelLabel("constructor")).toBe("constructor");
     expect(modelLabel("toString")).toBe("toString");

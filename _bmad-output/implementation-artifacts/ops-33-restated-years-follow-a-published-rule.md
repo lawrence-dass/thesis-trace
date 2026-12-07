@@ -63,7 +63,7 @@ Ops 34 is needed only if any rounding pair is left.
 
 - [x] T1 Re-measure the open warnings after Ops 32; update the table.
 - [x] T2 Failing tests first; implement D-33-1, then D-33-2.
-- [ ] T3 Spine + docstring + methodology page text.
+- [x] T3 Spine + docstring + methodology page text.
 - [ ] T4 Snapshot, re-canonicalize, re-score, diff; one message naming every CIK; verify.
 - [ ] T5 Dispositions, golden entries (fixture check first), browser, mutations, PR.
 - [ ] T6 Production, step by step, after merge.
@@ -104,6 +104,14 @@ amendments of one filing still tie. Member facts keep their own selection unchan
 | Amendment matched to the first of two originals | `test_an_amendment_matching_two_originals_replaces_neither` |
 
 Full suite after the last edit: 1341 passed; ruff clean.
+
+**T3.** Spine AD-3 gains rules 1b and 2a (consolidated facts only, stated as such);
+`canonicalize.py`'s docstring lists both in order. The methodology page had no
+source-selection text at all, so every model's page gains "Which report a figure comes
+from" (`SourceSelection.tsx`): four rules in plain language, no story numbers. Tested on
+an academic model and the reverse DCF (`page.headings.test.tsx`); dropping the section
+from one model fails it. Rendered on dev: altman and reverse_dcf at 1728 px, and both in
+a 320 px frame with no page or section overflow. vitest 405 passed, eslint clean.
 
 ## Review focus
 
