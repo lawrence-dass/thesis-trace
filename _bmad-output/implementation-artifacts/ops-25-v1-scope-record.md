@@ -1,6 +1,6 @@
 # Ops 25: The v1.0 scope is a recorded decision
 
-Status: review
+Status: done
 Date: 2026-12-07
 Issue: closes #193 (M3: v1.0 released, due 2027-01-15).
 

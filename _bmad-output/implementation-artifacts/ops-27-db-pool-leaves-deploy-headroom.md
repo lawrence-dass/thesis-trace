@@ -1,6 +1,6 @@
 # Ops 27: The app's DB pool leaves room for a deploy
 
-Status: review
+Status: done
 Date: 2026-12-07
 Issue: closes #213 (moved to M3 by Lawrence, 2026-12-07).
 

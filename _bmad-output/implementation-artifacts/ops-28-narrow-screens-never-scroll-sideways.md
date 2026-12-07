@@ -1,6 +1,6 @@
 # Ops 28: MSFT's report never scrolls sideways at 320 px
 
-Status: review
+Status: done
 Date: 2026-12-07
 Issue: closes #222 (moved to M3 by Lawrence, 2026-12-07). Found verifying Ops 24.
 

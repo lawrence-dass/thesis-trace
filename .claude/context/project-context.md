@@ -420,3 +420,14 @@
   layout. What held up: compare THIS row or card with an independent source, and confirm
   a deploy by its deployment status or by a class only that component uses.
   [Source: PRs #220, #221, 2026-12-07]
+
+## Learnings — 2026-12-07 (Ops 28)
+
+- **A closed `<details>` hides layout bugs from a width sweep.** Chrome lays out folded
+  content but never counts it toward page overflow, so a sweep with folds closed reports a
+  clean page. #225 (an expanded SignalBreakdown overflowing every filer at 640–760 px)
+  appeared only with every fold open. Sweep twice: as loaded, and with all `<details>` open.
+- **`break-words` cannot wrap a flex item's text without `min-w-0`.** A flex item's
+  `min-width: auto` keeps it at least as wide as its longest word. MSFT's
+  `dei:EntityListingParValuePerShare` overflowed 26 px at 320 px although its row already
+  had `break-words`; the span needed `min-w-0` too. [Source: PR #226, #225]

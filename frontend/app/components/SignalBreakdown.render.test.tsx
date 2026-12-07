@@ -194,9 +194,9 @@ describe("arithmetic table (Altman, Beneish)", () => {
 });
 
 describe("phone layout keeps every column's label (Codex round 1 of #178, F2)", () => {
-  // The header row is hidden below 640px; each cell then carries its own label.
+  // Below a 768px container width the header hides; each cell carries its own label.
   const stackLabels = (row: HTMLElement) =>
-    [...row.querySelectorAll<HTMLElement>("td > span.sm\\:hidden")].map((s) => s.textContent);
+    [...row.querySelectorAll<HTMLElement>("td > span.\\@3xl\\:hidden")].map((s) => s.textContent);
 
   it("condition rows", () => {
     const t = renderLens(PIOTROSKI);
@@ -341,13 +341,69 @@ describe("arithmetic table sources (Ops 17)", () => {
   it("keeps a component's name on one line beside the Sources column (browser check)", () => {
     // jsdom has no layout: this pins the class; the screenshot in the PR is the check.
     const name = renderLens(ALTMAN_SOURCED).row("x4_market_value_equity").querySelector('[data-cell="component"]');
-    expect(name?.className.split(" ")).toContain("sm:whitespace-nowrap");
+    expect(name?.className.split(" ")).toContain("@3xl:whitespace-nowrap");
   });
 
   it("labels the Sources cell when rows stack on a phone", () => {
     const t = renderLens(ALTMAN_SOURCED);
-    const labels = [...t.row("x4_market_value_equity").querySelectorAll<HTMLElement>("td > span.sm\\:hidden")];
+    const labels = [...t.row("x4_market_value_equity").querySelectorAll<HTMLElement>("td > span.\\@3xl\\:hidden")];
     expect(labels.map((s) => s.textContent)).toEqual(["Input ratio", "× Weight", "= Adds", "Sources"]);
+  });
+});
+
+// Ops 29 (#225): stacked or table follows the CARD's width, through a container query on
+// a wrapper around the table, with a sideways-scroll fallback inside the card. jsdom has
+// no layout, so these pin the classes; the browser sweep in the story is the check.
+describe("the breakdown fits its card (Ops 29)", () => {
+  const classes = (el: Element | null | undefined) => (el?.getAttribute("class") ?? "").split(" ");
+
+  it.each([PIOTROSKI, ALTMAN_SOURCED, BENEISH])("$model: the table sits in a container with a scroll fallback", (lens) => {
+    const { container } = renderLens(lens);
+    const table = container.querySelector("table");
+    const scroller = table?.parentElement;
+    const box = scroller?.parentElement;
+    expect(classes(scroller)).toContain("overflow-x-auto");
+    expect(classes(box)).toContain("@container");
+    expect(box?.hasAttribute("data-breakdown-container")).toBe(true);
+  });
+
+  it.each([
+    { lens: PIOTROSKI, bodyRows: 3, footerCells: 1, placeholders: 0 },
+    { lens: ALTMAN_SOURCED, bodyRows: 3, footerCells: 4, placeholders: 2 },
+    { lens: BENEISH, bodyRows: 2, footerCells: 3, placeholders: 3 },
+  ])("$lens.model: becomes a table at the card's @3xl, never the viewport's sm", ({ lens, bodyRows, footerCells, placeholders }) => {
+    const { container } = renderLens(lens);
+    expect(classes(container.querySelector("thead"))).toEqual(["hidden", "@3xl:table-header-group"]);
+    expect(classes(container.querySelector("tbody"))).toEqual(["block", "@3xl:table-row-group"]);
+    const rows = [...container.querySelectorAll("tbody tr")];
+    expect(rows).toHaveLength(bodyRows);
+    for (const row of rows) expect(classes(row)).toContain("@3xl:table-row");
+    const foot = container.querySelector("tfoot");
+    expect(classes(foot)).toEqual(["block", "@3xl:table-footer-group"]);
+    expect(foot?.querySelectorAll("tr")).toHaveLength(1);
+    expect(classes(foot?.querySelector("tr"))).toContain("@3xl:table-row");
+    expect(foot?.querySelectorAll("td")).toHaveLength(footerCells);
+    const cells = [...container.querySelectorAll("tbody td, tfoot td")];
+    expect(cells.length).toBeGreaterThan(0);
+    for (const cell of cells) expect(classes(cell)).toContain("@3xl:table-cell");
+    const hiddenCells = cells.filter((cell) => classes(cell).includes("hidden"));
+    expect(hiddenCells).toHaveLength(placeholders);
+    for (const cell of hiddenCells) expect(classes(cell)).toContain("@3xl:table-cell");
+    expect(container.innerHTML).not.toMatch(/\bsm:/);
+  });
+
+  it("a source chip wider than a phone card wraps instead of sticking out", () => {
+    // A 260 px chip set the stacked table's width in a 230 px card at 320 px.
+    const cell = renderLens(ALTMAN_SOURCED).row("x4_market_value_equity").querySelector('[data-cell="sources"]');
+    const filing = [...(cell?.querySelectorAll("button[aria-haspopup]") ?? [])];
+    const market = [...(cell?.querySelectorAll("[data-market-source]") ?? [])];
+    expect(filing).toHaveLength(2);
+    expect(market).toHaveLength(2);
+    for (const chip of [...filing, ...market]) {
+      expect(classes(chip)).toContain("flex-wrap");
+      expect(classes(chip)).toContain("max-w-full");
+    }
+    for (const chip of filing) expect(classes(chip.parentElement)).toContain("max-w-full");
   });
 });
 
