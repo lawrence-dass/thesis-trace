@@ -32,7 +32,7 @@ Made while writing this story (2026-12-06). Each one comes from the coverage mea
   and the step spans from the previous present total to the next. Every one of the 10 possible
   spans has a fixed label (AC 3), so CP's revenue → operating profit becomes one "all operating
   costs" row.
-- **D-20-2: steps carry a SIGN, not a minus in the label.** The mockup wrote "− cost…" with a
+- **D-20-2 (confirmed by Lawrence 2026-12-06): steps carry a SIGN, not a minus in the label.** The mockup wrote "− cost…" with a
   positive amount, but "+ interest…" with a positive one too. Steps go both ways (SHOP FY2024:
   pre-tax 2,228M above operating profit 1,075M), so each step is served as
   `next total − previous total`. It's printed with an explicit sign (−18.40B, +2.24B), and its
@@ -47,7 +47,7 @@ Made while writing this story (2026-12-06). Each one comes from the coverage mea
   zero.** Otherwise there's no figure and a short reason ("not reported last year", "last year
   was zero or negative"). A % change from a negative base reads backwards. Step rows have no
   change column, matching the mockup.
-- **D-20-5: each total row cites both years.** The label cell carries the latest-year chip and
+- **D-20-5 (confirmed by Lawrence 2026-12-06): each total row cites both years.** The label cell carries the latest-year chip and
   the prior-year chip (each opens Ops 18b's card for that year's fact). Steps carry no chip and
   say "computed" in their definition.
 - **D-20-6: the latest year and its numbers equal Ops 19's.** The breakdown is built from the
