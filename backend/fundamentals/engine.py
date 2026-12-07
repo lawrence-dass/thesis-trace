@@ -390,6 +390,7 @@ ABSENT_REASONS: dict[str, str] = {
     "earnings": "Not disclosed for this year.",
 }
 NOT_REPORTED_LAST_YEAR = "not reported last year"
+NOT_REPORTED_THIS_YEAR = "not reported this year"
 LAST_YEAR_NOT_POSITIVE = "last year was zero or negative"
 NON_POSITIVE_REVENUE_SHARE_REASON = "share unavailable: revenue was zero or negative that year"
 
@@ -563,7 +564,10 @@ def breakdown_for_facts(facts, fund: Fundamentals) -> Breakdown | None:
         label = EBIT_DERIVED_LABEL if key == "ebit" and ebit_derived else TOTAL_LABELS[key]
         cells = [total_cell(totals, key) for totals in year_totals]
         if key not in latest:
-            rows.append(BreakdownRow(kind="absent", key=key, label=label, cells=cells))
+            rows.append(BreakdownRow(
+                kind="absent", key=key, label=label, cells=cells,
+                change_reason=NOT_REPORTED_THIS_YEAR if prior is not None and key in prior else None,
+            ))
             continue
         if previous is not None:
             span = (previous, key)
