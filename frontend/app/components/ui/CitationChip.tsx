@@ -142,7 +142,7 @@ export function CitationChip({
                   </span>
                   <span className="whitespace-nowrap font-mono tabular-nums">
                     {input.missing
-                      ? "not a filed figure this year"
+                      ? "not in the current facts"
                       : input.value
                         ? `${input.negated ? "− " : ""}${input.value}`
                         : "see the filing"}
