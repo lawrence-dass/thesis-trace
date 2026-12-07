@@ -269,6 +269,80 @@ async def test_overview_serves_per_dollar_cents_citing_what_the_waterfall_cites(
     ]
     assert pd["bar"] is True
     assert pd["bar_reason"] is None
+    # Pin the payload to the seeded facts, independently of the waterfall:
+    # comparing two fields from the same response misses a shared serializer bug.
+    expected_earnings = {
+        "value": 13108000000.0,
+        "provenance": {
+            "accession_number": "0001628280-26-010047",
+            "canonical_concept": "net_income",
+            "fiscal_year": 2025,
+            "period_end": "2025-12-31",
+            "source_filing_form": None,
+            "derivation": None,
+            "member": None,
+        },
+        "reason": None,
+        "as_of": None,
+        "source": None,
+    }
+    assert pd["parts"] == [
+        {
+            "stage": "cost_of_revenue",
+            "cents": "38.2",
+            "figure": {
+                "value": 18324000000.0,
+                "provenance": {
+                    "accession_number": "0001628280-26-010047",
+                    "canonical_concept": "cogs",
+                    "fiscal_year": 2025,
+                    "period_end": "2025-12-31",
+                    "source_filing_form": None,
+                    "derivation": None,
+                    "member": None,
+                },
+                "reason": None,
+                "as_of": None,
+                "source": None,
+            },
+        },
+        {
+            "stage": "other",
+            "cents": "34.4",
+            "figure": {
+                "value": 16509000000.0,
+                "provenance": {
+                    "accession_number": "0001628280-26-010047",
+                    "canonical_concept": "other",
+                    "fiscal_year": 2025,
+                    "period_end": "2025-12-31",
+                    "source_filing_form": None,
+                    "derivation": "fundamentals_v1.other_from_gross_profit_minus_earnings",
+                    "member": None,
+                },
+                "reason": None,
+                "as_of": None,
+                "source": None,
+            },
+        },
+        {"stage": "earnings", "cents": "27.4", "figure": expected_earnings},
+    ]
+    assert fundamentals["revenue"] == {
+        "value": 47941000000.0,
+        "provenance": {
+            "accession_number": "0001628280-26-010047",
+            "canonical_concept": "revenue",
+            "fiscal_year": 2025,
+            "period_end": "2025-12-31",
+            "source_filing_form": None,
+            "derivation": None,
+            "member": None,
+        },
+        "reason": None,
+        "as_of": None,
+        "source": None,
+    }
+    assert fundamentals["earnings"] == expected_earnings
     waterfall = {bar["stage"]: bar["figure"] for bar in fundamentals["waterfall"]}
     for part in pd["parts"]:
         assert part["figure"] == waterfall[part["stage"]]

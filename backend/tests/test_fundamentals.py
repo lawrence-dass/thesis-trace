@@ -271,6 +271,7 @@ def test_per_dollar_part_figures_are_the_waterfall_figures() -> None:
     fund = _fund("1000", "150", cogs="400")
     pd = per_dollar(fund)
     assert pd is not None
+    assert [part.stage for part in pd.parts] == ["cost_of_revenue", "other", "earnings"]
     for part in pd.parts:
         assert part.figure is _bar(fund, part.stage).figure
 
