@@ -2,24 +2,29 @@
 
 Status: backlog (starts after Ops 32 merges; Lawrence, 2026-12-07)
 Date: 2026-12-07
-Issue: #234 (M3). Wrong figure, found by Ops 32 T1.
+Issue: #234 (M3). Missing figures, found by Ops 32 T1 (first reported as wrong
+figures; corrected the same day, see Evidence).
 
 ## Intent
 
-The Altman Z market-value term uses the last close on or before the fiscal year end
-(`get_fye_close`). Five filings carry a wrong stored year end, 1-6 weeks late, and the
-price was fetched on that wrong date. Take every year-end price (and FX rate) on the true
-fiscal year end: the filing's own statement period, the same derivation Ops 32 builds.
+Five filings carry a wrong stored year end, 1-6 weeks late, and the pipeline fetched
+their year-end price on that wrong date. Scoring resolves the price at the true period
+end with a 7-day age limit, so it correctly refuses those rows, and the Altman market
+term for those years is missing. Store the true year end (the filing's own statement
+period, as Ops 32 derives it) and fetch prices and FX rates on it, so the scores exist.
 
 ## Evidence (Ops 32 T1, dev store)
 
-| Filer, year | Stored year end | True year end | Price used |
-|---|---|---|---|
-| BCE FY2019 | 2020-02-05 | 2019-12-31 | 2020-02-05 close |
-| OTEX FY2011 | 2011-07-07 | 2011-06-30 | 2011-07-07 close |
-| SU FY2022 | 2023-02-03 | 2022-12-31 | 2023-02-03 close |
-| SU FY2023 | 2024-02-12 | 2023-12-31 | 2024-02-12 close |
-| SU FY2018 | 2019-01-01 | 2018-12-31 | same close as 2018-12-31: harmless |
+| Filer, year | Stored year end | True year end | Price stored | Altman today |
+|---|---|---|---|---|
+| BCE FY2019 | 2020-02-05 | 2019-12-31 | 2020-02-05 only | no value (refused) |
+| OTEX FY2011 | 2011-07-07 | 2011-06-30 | 2011-07-07 only | no value (refused) |
+| SU FY2022 | 2023-02-03 | 2022-12-31 | 2023-02-03 only | no price input |
+| SU FY2023 | 2024-02-12 | 2023-12-31 | 2024-02-12 only | no price input |
+| SU FY2018 | 2019-01-01 | 2018-12-31 | 2018-12-31 close | correct |
+
+SU's Altman value is empty in every year, priced or not: a separate existing gap, out of
+scope here (record what causes it in T1, do not fix it).
 
 ## Acceptance criteria
 
@@ -30,7 +35,8 @@ fiscal year end: the filing's own statement period, the same derivation Ops 32 b
    statements; Ops 32 T1's table is the check).
 3. Year-end closes, and FX rates for the CAD reporters, exist at the true year end for
    the affected years. Fetched after naming every ticker and series in one message.
-4. Altman Z is recomputed for the affected years. Every changed input and score (old,
+4. Altman Z is recomputed for the affected years: BCE FY2019 and OTEX FY2011 gain a
+   value; SU FY2022-23 gain a price input. Every new or changed input and score (old,
    new, source and date) is listed in the PR and verified (same bar as Ops 32 AC 4-5).
 5. No other filer-year's price date changes; any that does is explained or stops the
    story.
@@ -51,6 +57,6 @@ fiscal year end: the filing's own statement period, the same derivation Ops 32 b
 
 ## Review focus
 
-- That stale prices at the wrong dates can no longer win `get_fye_close` (they stay in
-  the table: the latest row on or before the TRUE year end must be the right one).
+- The stale wrong-date price rows stay in the table (append-only): the 7-day limit must
+  keep refusing them, and the new true-date rows must be what scoring picks.
 - The FX rate is looked up the same way and must move with the price.

@@ -124,14 +124,17 @@ wrong for 5 filings, and `fiscal_year_end.year` would be wrong for BCE FY2019 an
 FY2018 and FY2022 (it falls in the next calendar year). The statement period is right
 for all 202 filings that have statements, so "originally filed" compares against it.
 
-**Wrong figure found (outside this story's ACs; reported to Lawrence 2026-12-07).**
-`get_fye_close` takes the latest stored price on or before the stored year end, and
-those prices were fetched at the wrong date too (`.mockups/ops32_t1_price_dates.sql`):
-BCE FY2019 used 2020-02-05, OTEX FY2011 2011-07-07, SU FY2022 2023-02-03, SU FY2023
-2024-02-12. No price exists at the true year end for any of them. The Altman Z
-market-value term (and the FX rate, looked up the same way) for those four years is off
-the documented "last close of the fiscal year". SU FY2018's 2019-01-01 row carries the
-2018-12-31 close: harmless.
+**Missing figures found (outside this story's ACs; Ops 35, #234).** The year-end prices
+for these filings were FETCHED at the wrong stored date (`.mockups/ops32_t1_price_dates.sql`):
+BCE FY2019 at 2020-02-05, OTEX FY2011 at 2011-07-07, SU FY2022 at 2023-02-03, SU FY2023
+at 2024-02-12. No price exists near the true year end. **No score used them:** Altman
+resolves its price at the canonical fact's own `period_end` with a 7-day age limit
+(`scoring/runner.py`, `MAX_FYE_INPUT_AGE`), so it refused the stale rows
+(`.mockups/ops32_t1_altman_prices.sql`). BCE FY2019 and OTEX FY2011 have no Altman value,
+and SU FY2022-23 have no price input. A first reading of the stored rows reported these
+as wrong-date prices in use; the score inputs show they were refused. SU's Altman value
+is empty in every year, priced or not, which is a separate existing gap. SU FY2018's
+2019-01-01 row carries the 2018-12-31 close and is used correctly.
 
 (T2-T7 to follow)
 
