@@ -92,9 +92,15 @@ describe("a methodology page names its model (Ops 30)", () => {
     const rules = [...(h2?.parentElement?.querySelectorAll("li") ?? [])].map((li) => li.textContent ?? "");
     expect(rules).toHaveLength(4);
     expect(rules[0]).toBe("The year’s own annual report wins over any later report that repeats it.");
-    expect(rules[1]).toMatch(/^An amended report replaces the report it amends, for every year that report shows/);
+    expect(rules[1]).toMatch(/^An amended report replaces the matching figures in the report it amends, including earlier years/);
+    expect(rules[1]).toContain("same SEC concept, unit and exact period");
+    expect(rules[1]).toContain("a matched amendment takes its original’s date");
+    expect(rules[1]).toContain("Two amendments of one report that disagree remain a conflict.");
+    expect(rules[2]).toContain("preferred SEC concept for that figure is considered first");
     expect(rules[2]).toMatch(/the earliest later report that shows it wins\./);
-    expect(rules[3]).toMatch(/the figure is left blank/);
+    expect(rules[3]).toContain("An unselected figure is left blank.");
+    expect(rules[3]).toContain("that earlier selection is kept alongside the warning.");
+    expect(h2?.parentElement?.textContent).toContain("company-wide annual figures");
     expect(h2?.parentElement?.textContent).not.toMatch(/Ops \d|D-33|AD-3/);
   });
 

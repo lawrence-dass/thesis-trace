@@ -195,7 +195,7 @@ included. 2 derived figures checked by arithmetic: MSFT FY2009 SG&A 3,700M + 12,
   dropped the preferred 100M measurement and stored 90M. Replacement now matches
   source taxonomy/concept, unit, period start and period end; the regression requires
   100M closing shares from the original.
-- [ ] [Review][Patch][Should-fix] Make the published report-selection description
+- [x] [Review][Patch][Should-fix] Make the published report-selection description
   accurate (`SourceSelection.tsx`): source-concept priority precedes report date;
   amendments inherit a uniquely matched original's date; an existing selection stays
   visible if later candidates conflict; these rules cover company-wide figures.
@@ -212,3 +212,29 @@ criterion; AC 6 requires literal amendment tests, which are present. The edge-ca
 reviewer's period-match and diagnostic findings duplicate the findings above. The
 verification-gap and acceptance reviewers found no further code defects; the latter
 did not independently repeat the recorded live verification.
+
+Review corrections: `ca4f0c2` fixes period matching; `2dd0b05` fixes measurement
+replacement. A read-only comparison on all 14 stored issuers and 5,347 eligible
+concept-years found **0 selection changes** from these corrections (one issuer's
+amendment matching changed, with no effect on a selected figure). This preserves the
+author's recorded 45 filled figures and 14 changed scores. `make dq-dispositions`:
+1 matched, 0 would change. No dev/production writes or external-data requests were
+made in this review.
+
+Final review checks: `make test` 1,344 passed (one existing golden-fixture warning);
+`make lint` clean; `make web-test` 405 passed (39 files); `make web-lint` and
+`make web-types` clean. `make web-build` could not complete: after allowing the
+configured Google font download, Turbopack's CSS worker still could not bind its
+local socket (`Operation not permitted`), including on the escalated retry. All seven
+named mutations were repeated, plus the two review regressions: **9/9 caught** and
+restored. Row-unpacking failures in the two original tests enforce their exact-one-row
+expectation when a mutation suppresses the figure; the other mutations fail named
+assertions. The frontend render tests cover the amended wording on both model paths.
+
+Not independently verified: live company facts (the review guide forbids those
+requests), the author's original before/after database run and six-company browser
+sweep, or production T6. The stored-candidate comparison was read-only. Browser access
+was unavailable, so the revised methodology text could not be visually rechecked;
+the production frontend build also remains unverified because of the socket restriction.
+Status stays `review`; production remains after merge. The sprint ledger has no
+OPS-33 key and was left unchanged.
