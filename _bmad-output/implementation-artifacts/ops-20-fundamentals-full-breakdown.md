@@ -171,7 +171,7 @@ absent-`ebit` path is pinned by a synthetic test. Prod's CPB is a year ahead of 
   - [ ] (5) Browser (`make api` + `make web`), subjects by code path: **KO** (all filed),
         **CP** (no cost detail), **SHOP** (a positive step), **ZTS** (derived EBIT plus
         engine-derived gross profit), **BCE** (canonical-derived gross profit and EBIT, and a
-        several-hundred-percent change from a weak FY2024). Closed and open, dark and light,
+        `+1637.1%` earnings change from a weak FY2024: check the column stays readable). Closed and open, dark and light,
         keyboard open/close, the card at 358px.
   - [ ] (6) Record `ops_20_breakdown_render` in engineering-findings.yaml and add it to
         `CURATED_SECTIONS` (Ops 19 forgot this until the suite caught it).
