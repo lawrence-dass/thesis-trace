@@ -23,6 +23,7 @@ import { AlertIcon } from "./ui/icons";
 import { issueLabel } from "./issueLabels";
 import { CONCEPT_LABEL, SignalName } from "./SignalBreakdown";
 import { exactScore, scoreText } from "./ui/scoreFormat";
+import { MODEL_LABEL } from "../lib/modelLabels";
 
 function exactOrDash(value: number | null): string {
   return value === null ? "—" : exactScore(value);
@@ -105,12 +106,6 @@ export type Changes = {
   data_quality_changes?: DataQualityChange[];
 };
 
-const MODEL_LABEL: Record<string, string> = {
-  piotroski: "Piotroski F-Score",
-  altman: "Altman Z-Score",
-  beneish: "Beneish M-Score",
-  sloan: "Sloan Accruals",
-};
 
 // Deliberately non-directional wording for the two coverage kinds. See rule 2.
 const KIND_LABEL: Record<string, string> = {
