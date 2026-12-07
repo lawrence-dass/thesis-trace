@@ -10,7 +10,7 @@ provider or computes a score** — the API only reads rows the batch pipeline al
 flowchart TB
     USER(["Investor / Analyst<br/>public · no auth in Phase 1"]):::actor
 
-    subgraph FE["FRONTEND — Next.js 16.2.10 App Router · React 19.2.7 · Tailwind v4 · Vercel target"]
+    subgraph FE["FRONTEND — Next.js 16.5.0 App Router · React 19.2.7 · Tailwind v4 · Vercel target"]
         direction LR
         PAGES["4 route pages<br/>/ · /company/[ticker]<br/>/compare · /methodology/[model]"]:::frontend
         COMP["7 components<br/>SearchBox · AddToCompare<br/>Badge Button Card CitationChip Gauge icons"]:::frontend
