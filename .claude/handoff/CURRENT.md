@@ -26,6 +26,16 @@ No blocking or should-fix defect was found; Lawrence's D13 scope decision is unc
 - v1.0 is portfolio-complete; full Value/Growth remain later under D9, as Lawrence approved.
 - No new product work, agent policy, data change, deployment, financial-provider request or merge.
 - Historical production measurements and independent financial hand calculations were not rerun.
+- **Still open, carried from the 06:11 handover:** Codex commits `.claude/handoff/` on the PRs
+  it reviews (it did so again on #223), which conflicts when two PRs are open. A one-line
+  rule in docs/CODE_REVIEW.md would stop it. Raised, not decided; not v1.0 work.
+
+## Context Needed (carried from the 06:11 handover)
+- Chrome keeps production pages cached; add `?cb=<time>` to iframe URLs.
+- A grep for `grid-cols-subgrid` does not prove a deploy (trend cards use it too). Use the
+  deployment status API or `grid-cols-[6rem_minmax`.
+- `make py F=` needs a repo-relative path; throwaway scripts live in .worktrees/scratch/.
+- Never commit `.claude/settings.local.json.bak-2026-10-08`.
 
 ## Uncommitted Files
 Only this review record and handover before the final commit; other checkouts were untouched.

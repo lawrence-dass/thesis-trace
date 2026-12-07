@@ -133,5 +133,5 @@ the last edit; frontend checks and mutation audits do not apply to this doc-only
 
 - Is any per-lens or per-filer claim in D13 wrong against the code? It is the one place a
   reader learns what v1.0 is.
-- "Hand-verified" here means the four model scores (and, where listed, the reverse DCF)
-  in the golden dataset; not every figure on the page.
+- "Hand-verified" here means what `phase1_golden.yaml` pins for one fixture year per filer
+  (models, reverse DCF, debt share and profile); not every figure or year on the page.
