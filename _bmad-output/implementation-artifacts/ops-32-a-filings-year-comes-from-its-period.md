@@ -1,6 +1,6 @@
 # Ops 32: a filing's year comes from the period it reports
 
-Status: review
+Status: done (merged #235; production updated 2026-12-07)
 Date: 2026-12-07
 Issue: #230 (M3). First of three data-quality stories; Ops 33 and Ops 34 follow, in order.
 
@@ -104,7 +104,7 @@ Make both sides use the same measure: the period the filing actually reports.
 - [x] T5 Update dispositions and golden entries (confirm each fixture can exercise the
       case first, DoD 6).
 - [x] T6 Browser check; record findings; mutations; PR with the full change list.
-- [ ] T7 Production, step by step, after merge.
+- [x] T7 Production, step by step, after merge.
 
 ## Verification
 
@@ -729,3 +729,12 @@ No new production defect, migration, version bump, frontend change, provider req
 dev/production write, merge or deploy. Story status stays review. The original blocking
 findings have now had their requested second review; these coverage fixes do not need
 another blocking review round under docs/CODE_REVIEW.md.
+
+## Production (T7, 2026-12-07, each step after Lawrence's yes)
+
+| Step | Result |
+|---|---|
+| `make prod-check` | revision `e5b9a3c7d214` = repo head; 87,120 score rows |
+| `make prod-recanonicalize YES=1` | NVDA: 12 facts + 1 derived added, 12 warnings resolved. SHOP: 20 + 2 derived added, 1 superseded (FY2023 revenue, same value, own 40-F), 19 resolved. Other 11 issuers: no change. Member-fact comparison: IDENTICAL. Production holds 13 issuers (no NKE), dev 14. |
+| `make prod-rescore YES=1` | 792 runs, exit 0 (dev 862; the difference is NKE) |
+| Production API, read-only | Open `ambiguous_selection` warnings: NVDA 0, SHOP 0, AAPL 17 (control, unchanged). All 10 score changes equal dev's to the last digit. SHOP FY2023 Altman still empty (Ops 35). |
