@@ -90,6 +90,13 @@ export const TERM_DEFINITIONS = {
   // for the middle part, so the definition names the subtraction actually used.
   "running-the-business-from-gross-profit": "Operating expenses, interest and tax combined: gross profit minus earnings, computed by ThesisTrace from filed figures rather than filed itself.",
   "running-the-business-from-revenue": "Every cost combined (this filer reports no cost-of-revenue line): revenue minus earnings, computed by ThesisTrace from filed figures rather than filed itself.",
+
+  // "See the full breakdown" (Ops 20). What each total IS, and that a grey row is computed.
+  "gross-profit": "Revenue minus the cost of making what was sold: what is left to run the business, pay interest and pay tax.",
+  "operating-profit": "Profit from the business's own operations, before interest, investments and tax: the company's own filed operating-profit line.",
+  "ebit-rebuilt": "This company files no operating-profit line, so ThesisTrace rebuilds it as profit before tax plus interest expense: computed, not filed. It can differ slightly from a figure the company would report itself.",
+  "breakdown-step": "The difference between the filed totals above and below this row, computed by ThesisTrace: not a line the company files.",
+  "breakdown-interest-step": "Exactly the interest expense added back to rebuild the figure above, so this row is computed, not a line the company files.",
 } as const;
 
 export type TermId = keyof typeof TERM_DEFINITIONS;
