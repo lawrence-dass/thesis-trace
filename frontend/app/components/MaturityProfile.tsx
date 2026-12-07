@@ -82,11 +82,26 @@ export function MaturityProfileCard({
         <span className="text-caption text-[var(--color-ink-faint)]">FY{latest.fiscal_year}</span>
       </div>
 
-      <ul className="space-y-1.5">
+      {/* Shared columns keep every bar on the same scale. Independent flex rows
+          can wrap only the longer tail citation, making that one track much wider.
+          Below sm all citations occupy a second line; above it they share one
+          intrinsic-width column, leaving every bar exactly the same track width. */}
+      <ul className="grid grid-cols-[6rem_minmax(3rem,1fr)_5rem] gap-x-3 gap-y-1.5 sm:grid-cols-[6rem_minmax(3rem,1fr)_5rem_max-content]">
         {latest.buckets.map((bucket) => (
-          <li key={bucket.canonical_concept} className="flex items-center gap-3 text-caption">
-            <span className="w-24 flex-shrink-0 text-[var(--color-ink-muted)]">{bucket.label}</span>
-            <span className="h-2 flex-1 overflow-hidden rounded-[var(--radius-pill)] bg-[var(--color-canvas)]">
+          // Use the list's columns so chip length never changes one bar's scale.
+          <li
+            key={bucket.canonical_concept}
+            data-testid="maturity-row"
+            className="col-span-full grid grid-cols-subgrid items-center gap-x-3 gap-y-1 text-caption"
+          >
+            {/* Widths come from the list's columns only: a width class on a grid
+                item would look like it sizes the cell while doing nothing. The
+                bar's visible floor is the column's minmax(3rem, ...). */}
+            <span className="text-[var(--color-ink-muted)]">{bucket.label}</span>
+            <span
+              data-testid="maturity-bar"
+              className="h-2 overflow-hidden rounded-[var(--radius-pill)] bg-[var(--color-canvas)]"
+            >
               {/* A filed zero draws NO bar. It is a real value — the company
                   scheduled nothing that year — and a minimum-width bar would
                   render it identically to a small real repayment. */}
@@ -100,17 +115,19 @@ export function MaturityProfileCard({
                 }}
               />
             </span>
-            <span className="w-20 flex-shrink-0 text-right font-medium tabular-nums text-[var(--color-ink)]">
+            <span className="text-right font-medium tabular-nums text-[var(--color-ink)]">
               {compactAmount(bucket.value)}
             </span>
             {cik ? (
-              <CitationChip
-                cik={cik}
-                accessionNumber={bucket.accession_number}
-                canonicalConcept={bucket.canonical_concept}
-                fiscalYear={bucket.fiscal_year}
-                derivation={null}
-              />
+              <span data-testid="maturity-chip" className="col-span-full justify-self-end sm:col-span-1">
+                <CitationChip
+                  cik={cik}
+                  accessionNumber={bucket.accession_number}
+                  canonicalConcept={bucket.canonical_concept}
+                  fiscalYear={bucket.fiscal_year}
+                  derivation={null}
+                />
+              </span>
             ) : null}
           </li>
         ))}
