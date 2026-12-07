@@ -255,3 +255,26 @@ literal ordered lists and full/default coverage without pinning today's universe
 SU's existing Altman insufficiency, frontend dependency advisories and Ops 33/34 work
 are outside this story and were not expanded. No provider requests, dev/production
 writes, production trigger, cache purge, deploy or merge performed. Story stays review.
+
+## Review round 2 (Claude, at Lawrence's request, 2026-12-07)
+
+Codex's round 2 found that round 1's guard fix was incomplete, then its probing was
+cut short by OpenAI's security filter, so it could not finish. Claude completed it.
+
+**Finding (blocking, fixed):** every user value in the Makefile could run as code, not
+only `pipeline`'s `ARGS`. See `engineering-findings.yaml#make_user_values_ran_as_shell_code`.
+Three holes: Make expanded `$(shell ...)` in a value; recipes pasted values into their
+command text (with no guard on `rescore`, `psql`, `migration` and the production `YES`
+gate, and before the guard on `test-one` and `dq-dispositions`); and the guard itself
+pasted the value into its own quoting and message.
+
+**Fix:** the nine user values are kept as literal text (`$(value ...)`), exported, and
+read by recipes as `$$NAME`, so the shell only ever sees them as data. The guard reads
+the environment and never prints the value.
+
+**Verification:** `tests/test_make_user_values.py`, 109 probes (7 attacks x 15
+target/value pairs, plus 4 behaviour tests), all harmless: each tries to create a marker
+file in an empty temporary project whose programs are inert stand-ins. The pre-fix
+Makefile fails 59; four single-hole mutations fail 15, 1, 3 and 9. Real targets still
+work: `psql` with quotes, `dq-dispositions`, `prod-check`, the production gate,
+`test-one`. `make test` 1,332 passed; `make lint` clean.

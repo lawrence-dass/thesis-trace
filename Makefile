@@ -16,6 +16,17 @@ DC := thesistrace-pg
 API_PORT ?= 8001
 WEB_PORT ?= 3001
 
+# User-supplied values never become shell code (Ops 35 review, 2026-12-07). Two holes
+# closed together: (1) Make EXPANDS a command-line value, so `ARGS='$(shell ...)'` ran
+# inside Make before any recipe; `$(value ...)` keeps each as literal text. (2) A recipe
+# that pasted `$(ARGS)` into its command line let `;`, quotes and backticks become
+# commands; exported, each is read by the shell as data (`$$ARGS`), whatever it holds.
+# `Bash(make *)` pre-approves every target, so this is what stands between a crafted
+# value and a command that runs without a prompt. Add any new user value here.
+USER_VARS := ARGS F T Q M YES APPLY API_PORT WEB_PORT
+$(foreach v,$(USER_VARS),$(eval override $(v) := $$(value $(v))))
+export $(USER_VARS)
+
 .DEFAULT_GOAL := help
 .PHONY: help test test-one lint api web web-lint web-test web-build web-types \
         migrate migration db-up db-down psql pipeline brands segments reverse-dcf rescore py fmt \
@@ -31,17 +42,17 @@ help:  ## List targets
 # drop_all itself — a direct `pytest` never reaches a make target. This is the cheap
 # early check; both are needed.
 test:  ## Backend tests (refuses to run against the dev database)
-	@$(call safe,$(ARGS))
+	@$(call safe)
 	@cd backend && $(LOADENV) && \
 	if [ -z "$$TEST_DATABASE_URL" ]; then \
 	  echo "refusing: TEST_DATABASE_URL is not set — the teardown drops every table."; \
 	  exit 1; \
 	fi; \
-	uv run pytest -q $(ARGS)
+	set -f; uv run pytest -q $$ARGS
 
 test-one:  ## One test file or node: make test-one T=tests/test_foo.py::test_bar
-	@if [ -z "$(T)" ]; then echo "usage: make test-one T=tests/test_x.py::test_y"; exit 1; fi
-	@$(MAKE) test ARGS="$(T)"
+	@if [ -z "$$T" ]; then echo "usage: make test-one T=tests/test_x.py::test_y"; exit 1; fi
+	@$(MAKE) test ARGS="$$T"
 
 lint:  ## ruff check (matches CI)
 	@cd backend && uv run ruff check .
@@ -50,11 +61,11 @@ fmt:  ## ruff format
 	@cd backend && uv run ruff format .
 
 api:  ## Backend on :8001 — NOT :8000, which is the riskpulse dev server
-	@cd backend && $(LOADENV) && uv run uvicorn app.main:app --port $(API_PORT) --reload
+	@cd backend && $(LOADENV) && uv run uvicorn app.main:app --port "$$API_PORT" --reload
 
 pipeline:  ## Batch pipeline (LIVE EDGAR, Tiingo, Bank of Canada fetches — name every CIK first); ARGS="NVDA SHOP" for some
-	@$(call safe,$(ARGS))
-	@cd backend && $(LOADENV) && uv run python -m pipeline.run $(ARGS)
+	@$(call safe)
+	@cd backend && $(LOADENV) && set -f && uv run python -m pipeline.run $$ARGS
 
 brands:  ## Materialize per-brand figures from stored facts (no network fetch)
 	@cd backend && $(LOADENV) && uv run python -m brands
@@ -66,22 +77,22 @@ reverse-dcf:  ## Materialize every issuer's reverse DCF from stored facts (no ne
 	@cd backend && $(LOADENV) && uv run python -m valuation
 
 rescore:  ## Re-score every issuer from stored facts (no network fetch); ARGS="<cik> ..." for some
-	@cd backend && $(LOADENV) && uv run python -m scoring.rescore $(ARGS)
+	@cd backend && $(LOADENV) && set -f && uv run python -m scoring.rescore $$ARGS
 
 dq-dispositions:  ## Data-quality dispositions on dev (13.8b): dry run; APPLY=1 writes; ARGS=--report|--evidence
-	@$(MAKE) --no-print-directory py F=scripts/disposition_data_quality.py ARGS="$(if $(filter 1,$(APPLY)),--apply) $(ARGS)"
+	@$(MAKE) --no-print-directory py F=scripts/disposition_data_quality.py ARGS="$(if $(filter 1,$(APPLY)),--apply) $$ARGS"
 
 filing-documents:  ## Filings' main documents on dev (Ops 18a): dry run; APPLY=1 writes; ARGS=--fetch (LIVE EDGAR, name every CIK first)
-	@$(MAKE) --no-print-directory py F=scripts/filing_documents.py ARGS="$(if $(filter 1,$(APPLY)),--apply) $(ARGS)"
+	@$(MAKE) --no-print-directory py F=scripts/filing_documents.py ARGS="$(if $(filter 1,$(APPLY)),--apply) $$ARGS"
 
 py:  ## Run a script with the backend env: make py F=scripts/recanonicalize.py
-	@$(call safe,$(F) $(ARGS))
-	@if [ ! -f "$(ROOT)/$(F)" ]; then echo "no such script: $(F)"; exit 1; fi
-	@cd backend && $(LOADENV) && uv run python "$(ROOT)/$(F)" $(ARGS)
+	@$(call safe)
+	@if [ ! -f "$(ROOT)/$$F" ]; then echo "no such script: $$F"; exit 1; fi
+	@cd backend && $(LOADENV) && set -f && uv run python "$(ROOT)/$$F" $$ARGS
 
 permissions-audit:  ## Manual approvals in the newest session, by command shape (ARGS="--list")
-	@$(call safe,$(ARGS))
-	@python3 $(ROOT)/scripts/permission_audit.py $(ARGS)
+	@$(call safe)
+	@set -f; python3 $(ROOT)/scripts/permission_audit.py $$ARGS
 
 # --- database --------------------------------------------------------------
 
@@ -93,17 +104,21 @@ db-down:  ## Stop the Postgres container (data survives)
 	@docker stop $(DC)
 
 psql:  ## Query the dev database: make psql Q="select 1"
-	@docker exec $(DC) psql -U postgres -d thesistrace -c "$(Q)"
+	@docker exec $(DC) psql -U postgres -d thesistrace -c "$$Q"
 
-# Variables interpolate into a shell line, so `make py F='x; rm -rf .'` would otherwise
-# run whatever follows the semicolon — and `Bash(make *)` pre-approves the lot, so it
-# would run WITHOUT a prompt. Metacharacters are rejected rather than escaped: every
-# legitimate value here is a path, a pytest node id or a flag.
+# A second, friendlier line: every legitimate ARGS, F or T is a path, a pytest node id, a
+# CIK or a flag, so a shell metacharacter is a mistake. Recipes already read these as data
+# (see USER_VARS above), so this check is not what makes them safe. It reads the values
+# from the environment and never prints them: the first version pasted the value into
+# its own `case '...'` and its refusal message, so a quote or backtick in it ran as code
+# even while it was being refused (Ops 35 review).
 define safe
-	case '$(1)' in \
-	  *[\;\&\|\`\$$\(\)\<\>\!]*) \
-	    echo "refusing: '$(1)' contains shell metacharacters"; exit 1;; \
-	esac
+	for value in "$$ARGS" "$$F" "$$T"; do \
+	  case "$$value" in \
+	    *[\;\&\|\`\$$\(\)\<\>\!\'\"]*) \
+	      echo "refusing: ARGS, F or T contains a shell metacharacter"; exit 1;; \
+	  esac; \
+	done
 endef
 
 migrate:  ## alembic upgrade head (run from the repo root, as CI does)
@@ -113,7 +128,7 @@ migrate:  ## alembic upgrade head (run from the repo root, as CI does)
 # .env, never typed; every line printed is masked. Writes need YES=1. After a manual Render
 # deploy of a PR with a migration: prod-check, then prod-migrate YES=1 (scripts/prod_db.py).
 PROD_DB = $(MAKE) --no-print-directory py F=scripts/prod_db.py
-REQUIRE_YES = if [ "$(YES)" != "1" ]; then echo "$@ writes to PRODUCTION: re-run as make $@ YES=1"; exit 1; fi
+REQUIRE_YES = if [ "$$YES" != "1" ]; then echo "$@ writes to PRODUCTION: re-run as make $@ YES=1"; exit 1; fi
 
 prod-check:  ## PRODUCTION, read-only: revision vs repo head, row count (masked)
 	@$(PROD_DB) ARGS=check
@@ -144,13 +159,13 @@ prod-github-secret:  ## PRODUCTION URL into the nightly pipeline's DATABASE_URL 
 	@$(PROD_DB) ARGS="github-secret --yes"
 
 migration:  ## New revision: make migration M="add widgets table"
-	@if [ -z "$(M)" ]; then echo 'usage: make migration M="what it does"'; exit 1; fi
-	@$(LOADENV) && uv run --project backend alembic revision -m "$(M)"
+	@if [ -z "$$M" ]; then echo 'usage: make migration M="what it does"'; exit 1; fi
+	@$(LOADENV) && uv run --project backend alembic revision -m "$$M"
 
 # --- frontend --------------------------------------------------------------
 
 web:  ## Frontend on :3001, pointed at the :8001 backend
-	@cd frontend && NEXT_PUBLIC_API_BASE_URL=http://localhost:$(API_PORT) npm run dev -- --port $(WEB_PORT)
+	@cd frontend && NEXT_PUBLIC_API_BASE_URL="http://localhost:$$API_PORT" npm run dev -- --port "$$WEB_PORT"
 
 web-lint:  ## eslint
 	@cd frontend && npm run lint

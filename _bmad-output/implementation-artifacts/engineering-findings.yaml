@@ -7757,3 +7757,34 @@ primary_filing_picker_keyed_on_edgar_label:
     all 202 statement-bearing filings have matching stored and statement ends.
     Browser checks cover those four repaired Altman histories at 375/1280px in both
     themes (16 renders). No provider requests or dev/production writes by the reviewer.
+
+make_user_values_ran_as_shell_code:
+  status: resolved  # Ops 35 review round 2, done by Claude (Lawrence's request)
+  found: 2026-12-07
+  found_by: >
+    Codex's round-2 review of Ops 35 showed the `safe` guard itself ran an embedded
+    command while refusing it; its probing was then cut short by OpenAI's security
+    filter. Claude finished the review with harmless marker-file probes in an empty
+    temporary project.
+  finding: >
+    Every value typed after `make <target>` could run as code, and `Bash(make *)`
+    pre-approves every target, so it would have run without a prompt. Three holes:
+    (1) GNU Make expands a command-line value, so ARGS='$(shell ...)' ran inside Make
+    itself; (2) recipes pasted $(ARGS), $(F), $(T), $(Q), $(M), $(YES) and the ports
+    into their command text, so a quote, backtick or newline became shell syntax, on
+    targets with no guard (rescore, psql, migration, the prod-* YES gate) and before
+    the guard on others (test-one, dq-dispositions); (3) the `safe` guard pasted the
+    value into its own case '...' and its refusal message. The pre-fix Makefile failed
+    59 of 109 probes. Threat is local (values are typed on Lawrence's machine), but an
+    agent copying untrusted text into ARGS would have reached a shell unprompted.
+  fix: >
+    USER_VARS (ARGS F T Q M YES APPLY API_PORT WEB_PORT) are re-stored with
+    `override V := $(value V)` (literal, never expanded by Make) and exported; recipes
+    read them as $$V, so the shell treats them as data; `set -f` stops globbing. The
+    guard reads the environment and never prints the value.
+  verification: >
+    tests/test_make_user_values.py: 7 attacks x 15 target/value pairs, each trying to
+    create a marker file in an empty project with inert stand-ins for uv, docker, npm
+    and python3: 109 pass; the pre-fix Makefile fails 59; each of 4 single-hole
+    mutations fails 1-15. Real targets still work (psql with quotes, dq-dispositions,
+    prod-check, the prod YES gate, test-one).
