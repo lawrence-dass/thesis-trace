@@ -71,12 +71,6 @@ function totalLabel(row: BreakdownRow, ebitDerived: boolean): React.ReactNode {
   return term ? <Term id={term}>{row.label}</Term> : row.label;
 }
 
-function stepTerm(row: BreakdownRow, ebitDerived: boolean): TermId {
-  return ebitDerived && row.from_key === "ebit" && row.to_key === "profit_before_tax"
-    ? "breakdown-interest-step"
-    : "breakdown-step";
-}
-
 /** "—" with the reason for screen readers and on hover. */
 function Dash({ reason }: { reason?: string | null }) {
   return (
@@ -163,11 +157,13 @@ function CellPair({ value, pct, faint = false }: { value: string; pct: string; f
   );
 }
 
-function StepRow({ row, years, ebitDerived }: { row: BreakdownRow; years: number[]; ebitDerived: boolean }) {
+function StepRow({ row, years }: { row: BreakdownRow; years: number[] }) {
   return (
+    // Plain faint text, as in the chosen mockup: a Term's link styling would make the
+    // computed rows louder than the filed totals. The intro says what grey rows are.
     <tr data-testid="breakdown-row" data-kind="step" className="text-caption">
       <th scope="row" className="py-1 pl-4 pr-2 text-left align-top font-normal text-[var(--color-ink-faint)]">
-        <Term id={stepTerm(row, ebitDerived)}>{row.label}</Term>
+        {row.label}
       </th>
       {row.cells.map((cell, i) =>
         cell.value === null ? (
@@ -192,7 +188,9 @@ export function FundamentalsBreakdown({ data, cik }: { data: Breakdown; cik?: st
   const { years, rows, ebit_derived: ebitDerived } = data;
   return (
     <details className="group border-t border-[var(--color-border)] pt-3" data-testid="fundamentals-breakdown">
-      <summary className="cursor-pointer rounded text-label font-semibold text-[var(--color-brand-link)] hover:text-[var(--color-brand-link-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-link)]">
+      {/* list-none drops the native marker (Tailwind's reset leaves it inconsistent);
+          the ▸/▾ follows the open state in CSS, as in the chosen mockup. */}
+      <summary className="cursor-pointer list-none rounded text-label before:content-['▸_'] group-open:before:content-['▾_'] [&::-webkit-details-marker]:hidden font-semibold text-[var(--color-brand-link)] hover:text-[var(--color-brand-link-hover)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-brand-link)]">
         See the full breakdown
       </summary>
       <div className="mt-3 space-y-3">
@@ -226,7 +224,7 @@ export function FundamentalsBreakdown({ data, cik }: { data: Breakdown; cik?: st
             <tbody>
               {rows.map((row) =>
                 row.kind === "step" ? (
-                  <StepRow key={row.key} row={row} years={years} ebitDerived={ebitDerived} />
+                  <StepRow key={row.key} row={row} years={years} />
                 ) : (
                   <TotalRow key={row.key} row={row} years={years} ebitDerived={ebitDerived} cik={cik} />
                 ),

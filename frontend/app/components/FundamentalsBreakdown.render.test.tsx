@@ -213,9 +213,10 @@ describe("See the full breakdown", () => {
     ]);
     const terms = [...details.querySelectorAll<HTMLButtonElement>("button[aria-expanded]:not([aria-haspopup])")];
     const definition = (term: HTMLButtonElement) => document.getElementById(term.getAttribute("aria-controls")!)!;
-    expect(terms.map((t) => t.textContent)).toEqual(["Earnings before interest and tax", "Interest expense"]);
+    // Only the total is a Term: grey step rows stay plain text (the chosen mockup).
+    expect(terms.map((t) => t.textContent)).toEqual(["Earnings before interest and tax"]);
     expect(definition(terms[0]).textContent).toContain("rebuilds it as profit before tax plus interest expense");
-    expect(definition(terms[1]).textContent).toContain("Exactly the interest expense added back");
+    expect(definition(terms[0]).textContent).toContain("The interest expense row below is that same figure");
     fireEvent.click(terms[0]);
     expect(definition(terms[0]).getAttribute("aria-hidden")).toBe("false");
   });

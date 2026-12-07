@@ -1,6 +1,6 @@
 # Ops 20: "See the full breakdown": revenue to earnings, step by step, against last year
 
-Status: ready-for-dev
+Status: review
 Date: 2026-12-06
 Issue: closes #205 (M2: Page ready, due 2027-01-08). Builds on Ops 19 (#204, PR #210): this
 branch is stacked on that one and must be rebased onto `main` once #210 merges.
@@ -134,49 +134,49 @@ absent-`ebit` path is pinned by a synthetic test. Prod's CPB is a year ahead of 
 
 ## Tasks
 
-- [ ] T1 Engine (AC 1-4, 8): `breakdown_for_facts(facts, fund)` in `fundamentals/engine.py`;
+- [x] T1 Engine (AC 1-4, 8): `breakdown_for_facts(facts, fund)` in `fundamentals/engine.py`;
   the span-label table as data next to the stage constants; widen the concepts list.
-  - [ ] Literal tests: KO, CP, ZTS and SHOP (Dev Notes table): every value, %, step and change.
-  - [ ] Synthetic tests: absent `ebit` (NKE shape, gross profit → profit before tax as one
+  - [x] Literal tests: KO, CP, ZTS and SHOP (Dev Notes table): every value, %, step and change.
+  - [x] Synthetic tests: absent `ebit` (NKE shape, gross profit → profit before tax as one
         step); a prior year missing one total (that step shows "—"); prior value ≤ 0 (no change,
         reason); no prior year at all; a positive step (SHOP FY2024 +1,153M, `+13.0%`).
-  - [ ] All 10 spans have a label; `ebit_derived` flips exactly the two labels in AC 3.
-  - [ ] Ops 19 consistency (AC 8).
-- [ ] T2 API (AC 1, 9): schema models; serialize in `repository.py`, reusing Ops 19's figure
+  - [x] All 10 spans have a label; `ebit_derived` flips exactly the two labels in AC 3.
+  - [x] Ops 19 consistency (AC 8).
+- [x] T2 API (AC 1, 9): schema models; serialize in `repository.py`, reusing Ops 19's figure
   objects; extend `test_citations_api.py`'s overview test with the seeded KO breakdown.
-- [ ] T3 Frontend (AC 5-7, 9): a `FundamentalsBreakdown` component in its own file, rendered
+- [x] T3 Frontend (AC 5-7, 9): a `FundamentalsBreakdown` component in its own file, rendered
   by `FundamentalsCard` when `data.breakdown` is present. Types optional for the stale cache.
-- [ ] T4 Behaviour grep: `Fundamentals*.tsx` contains no figure arithmetic (`toFixed`, `Math.`,
+- [x] T4 Behaviour grep: `Fundamentals*.tsx` contains no figure arithmetic (`toFixed`, `Math.`,
   `/`, `* 100`, `parseFloat`, `Number(`), other than the sign handling in AC 6.
-- [ ] T5 Render tests (`FundamentalsBreakdown.render.test.tsx`): closed by default; opening it
+- [x] T5 Render tests (`FundamentalsBreakdown.render.test.tsx`): closed by default; opening it
   shows KO's 9 rows with literal text; CP's absent gross-profit row and "All operating costs";
   ZTS's "Earnings before interest and tax" and "Interest expense"; a change with a reason;
   chips per year on total rows only.
-- [ ] T6 Pre-review checks: full suites after the last edit; mutations, each confirmed caught:
+- [x] T6 Pre-review checks: full suites after the last edit; mutations, each confirmed caught:
   (a) step = previous − next (sign flip); (b) half-even rounding for %; (c) change computed
   when prior ≤ 0; (d) `ebit_derived` ignored in labels; (e) the step skips an absent total
   wrongly (spans the absent one as present); (f) prior-year step served when an endpoint is
   missing; (g) chips on step rows; (h) the disclosure renders open. Record them in the PR body.
-- [ ] T7 Live-data DoD:
-  - [ ] (1) engineering-findings.yaml: checked 2026-12-06. `nke_deferred` and the us-gaap
+- [x] T7 Live-data DoD:
+  - [x] (1) engineering-findings.yaml: checked 2026-12-06. `nke_deferred` and the us-gaap
         pre-tax-tag trap are the relevant prior answers; nothing covers this table.
-  - [ ] (2) Per-year coverage: measured on the dev store (table above). A live `data.sec.gov`
+  - [x] (2) Per-year coverage: measured on the dev store (table above). A live `data.sec.gov`
         check is **not needed**: no mapping changes, and the stored facts are the
         already-verified mappings' output. If review disagrees, the tickers would be KO, CP,
         SHOP and ZTS.
-  - [ ] (3) Mapping-spec notes read: us-gaap `profit_before_tax` is continuing-operations
+  - [x] (3) Mapping-spec notes read: us-gaap `profit_before_tax` is continuing-operations
         scoped and single-sourced (ZTS-verified); `ebit_pbt_plus_interest`'s rationale is
         quoted in D-20-3. Both shape labels, and neither is a defect to fix.
-  - [ ] (4) No golden entry: presentation arithmetic, pinned by T1's literals.
-  - [ ] (5) Browser (`make api` + `make web`), subjects by code path: **KO** (all filed),
+  - [x] (4) No golden entry: presentation arithmetic, pinned by T1's literals.
+  - [x] (5) Browser (`make api` + `make web`), subjects by code path: **KO** (all filed),
         **CP** (no cost detail), **SHOP** (a positive step), **ZTS** (derived EBIT plus
         engine-derived gross profit), **BCE** (canonical-derived gross profit and EBIT, and a
         `+1637.1%` earnings change from a weak FY2024: check the column stays readable). Closed and open, dark and light,
         keyboard open/close, the card at 358px.
-  - [ ] (6) Record `ops_20_breakdown_render` in engineering-findings.yaml and add it to
+  - [x] (6) Record `ops_20_breakdown_render` in engineering-findings.yaml and add it to
         `CURATED_SECTIONS` (Ops 19 forgot this until the suite caught it).
-  - [ ] (7) Triage findings: blocking only if they contradict these ACs or show a wrong figure.
-- [ ] T8 Rebase onto `main` after #210 merges; story Review focus, Status → review; PR body
+  - [x] (7) Triage findings: blocking only if they contradict these ACs or show a wrong figure.
+- [x] T8 Rebase onto `main` after #210 merges; story Review focus, Status → review; PR body
   `Closes #205`.
 
 ## Dev Notes
@@ -236,16 +236,37 @@ cell and its null reason both come from the server); a caveat annotates but neve
 - An income-tax concept, so "tax and other items" can be split: needs a new mapping version.
   Backlog (also sketched at engineering-findings line ~1060).
 - NKE's missing `ebit` and its pre-tax tag switch: `nke_deferred`, not a live filer.
-- Removing the API's `waterfall` field: still read by nothing on the page after Ops 19. It
-  goes in this story only if T3 confirms no consumer remains; otherwise backlog.
+- Removing the API's `waterfall` field: **backlog.** T3 found a consumer: `PerDollarView`
+  reads an absent cost stage's reason from it (CP's "Not disclosed" line).
 - More than two years, or a choice of years: not in the chosen design.
 - `Term` centring its wrapped label (from Ops 19): backlog.
+- At 358px the label column (with two chips per total) takes most of the width and the
+  figures sit behind the horizontal scroll. Within AC 5; a sticky label column is a
+  candidate follow-up.
+
+## Implementation notes (2026-12-06)
+
+- **Steps carry no `Term`** (refines D-20-5's "say 'computed' in their definition"). A Term's
+  link styling made the grey rows louder than the filed totals in the browser; the chosen
+  mockup has plain faint step labels. The intro sentence says the grey rows are computed,
+  and the rebuilt-EBIT Term says the interest row is that same figure taken back out.
+- **The summary carries a ▸/▾ marker** in CSS, as the mockup does; Tailwind's reset had
+  dropped the native one, so the closed disclosure did not read as openable.
+- **Rounding is exact half-up via `divmod`** (`_percent_one_decimal`), not
+  divide-then-`quantize(ROUND_HALF_UP)`: a recurring quotient rounded to the context
+  precision first can move onto or off a tie. Same technique as D-19-1.
+- Gross profit's filed-else-derived rule is factored into `_cost_and_gross_profit`, shared
+  by Ops 19's year and the breakdown's prior year.
 
 ## Review focus
 
-- D-20-1's spans when a total is absent in only ONE of the two years.
-- D-20-3: is "Interest expense" exactly right for every derived-EBIT filer, given the rule's
-  operands (profit before tax + interest expense)?
-- Rounding of signed percentages with `ROUND_HALF_UP` (Decimal's half-up rounds ties away
-  from zero, so it's symmetric for negative values).
-- Not verified until implementation: real phone breakpoints, and production after deploy.
+- D-20-1's spans when a total is absent in only ONE of the two years
+  (`test_a_total_present_only_last_year_still_shows_last_years_value`, and the
+  missing-endpoint test): the row kind comes from the latest year, cells per year.
+- `ebit_derived` is read from the LATEST year's `ebit` fact only. If a filer's EBIT were
+  filed one year and rebuilt the other, the prior-year step keeps the latest year's label.
+  No live filer does this (BCE, SU, ZTS are rebuilt in both years, checked on the dev store).
+- `_breakdown_out` anchors a derived prior-year figure on THAT year's revenue fact (the API
+  test pins FY2024's derived gross profit to the FY2024 accession).
+- Not verified: real phone breakpoints (window resize had no effect; the card was pinned to
+  358px in place), and production after deploy.

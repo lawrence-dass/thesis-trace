@@ -7513,3 +7513,51 @@ ops_19_per_dollar_render:
     scripts/verify_per_dollar_guards.py 20/20 assertion-only mutations killed.
     No dev/production writes or financial-provider requests; SEC URLs inspected
     only. No migration/rescore needed. Story remains review; production unverified.
+
+ops_20_breakdown_render:
+  status: done
+  found: 2026-12-06
+  found_by: >
+    Ops 20 (closes #205): "See the full breakdown", revenue to earnings step by step
+    against last year. No EDGAR fetch and no mapping change: every total is a stored
+    canonical fact (or Ops 19's gross-profit rule), every step, share and change is
+    computed in Python and served.
+  question: >
+    For each code path (all filed, no cost detail, a positive step, derived EBIT with
+    engine-derived gross profit, canonical-derived gross profit and EBIT), does the served
+    table match the story's hand-worked literals, and does the page print exactly that?
+  finding: >
+    All five subjects match the story's Dev Notes to the digit, served and rendered:
+    KO (9 rows, mockup figures), CP (gross profit absent with its reason, one "All
+    operating costs" step -9,469 / -9,367), SHOP (FY2024 non-operating step +1,153M,
+    +13.0%; profit before tax -32.3%), ZTS and BCE (rebuilt EBIT labelled "Earnings
+    before interest and tax"; the next step equals the stored interest_expense exactly:
+    ZTS 222 / 225, BCE 1,775 / 1,713, and SU 698 / 623 checked the same way). BCE's
+    +255.8 / +709.6 / +1637.1% changes come from a weak FY2024 and are shown as computed.
+  rendered_2026_12_06: >
+    make api + make web, Chrome. Closed by default; opened with Enter on the focused
+    summary. Dark (KO) and light (BCE) themes. BCE's FY2024 ebit chip opened Ops 18b's
+    card: 2,665,000,000 CAD = pre-tax 952,000,000 + interest 1,713,000,000, the 40-F for
+    FY2024. ZTS's gross-profit chips read "derived" in both years (fundamentals_v1). No
+    console errors. Two presentation fixes before review, both to match the chosen mockup
+    (.mockups/fundamentals/final-a-with-breakdown.html): the summary had no open/closed
+    marker (Tailwind's reset drops it; now a CSS triangle following the open state), and
+    each step label was a Term, whose link styling made the computed rows louder than the
+    filed totals. Steps are now plain faint text; the intro sentence says what grey rows
+    are, and the rebuilt-EBIT Term explains the interest row.
+  phone_width: >
+    Window resize had no effect again, so the card was pinned to 358px in place: the card
+    keeps its width (content 356px) and the 613px table scrolls inside a 316px box. At
+    that width the label column with two chips per total takes most of the visible width,
+    so the figures sit behind the scroll. Within AC 5; a sticky label column or a
+    chips-below-label layout is a candidate follow-up, not a defect. Real phone
+    breakpoints are unverified.
+  method_note: >
+    T6 mutations, each confirmed caught then restored, with the catching test read from
+    pytest/vitest output: step sign flipped (KO literal table and 8 others); ties not
+    rounded half-up (the 0.25% tie test, and 23.75% -> "23.8"); change computed from a
+    zero base (zero-or-negative-base[0]); ebit_derived ignored in labels (ZTS); a step
+    spanning an absent total (CP, absent-ebit); a prior step served with an endpoint
+    missing (missing-endpoint test); step cells carrying a citation (KO endpoints test and
+    the API test); the disclosure rendered open (closed-by-default render test).
+    Percentages use exact Decimal divmod, like D-19-1, not divide-then-quantize.
