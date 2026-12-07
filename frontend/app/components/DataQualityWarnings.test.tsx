@@ -49,6 +49,24 @@ describe("DataQualityWarnings", () => {
     expect(rows[1].textContent).toBe("new_check (needs_review, raised by canonicalization)");
   });
 
+  // Ops 28 (#222): an XBRL concept or member has no spaces, and these spans are
+  // flex items. Without min-w-0 a flex item never shrinks below its longest word,
+  // so break-words cannot wrap it and a 320 px page scrolls sideways (MSFT, 26 px).
+  // jsdom has no layout: this pins the classes; the measured widths are in the story.
+  it("lets an unbroken XBRL concept or member wrap inside its flex row", () => {
+    render(<DataQualityWarnings items={[{
+      ...meta, issue_type: "ambiguous_member_selection", detail: {
+        fiscal_year: 2025, canonical_concept: "EntityListingParValuePerShare",
+        member_as_filed: "us-gaap:ProductAndServiceOtherMember",
+      },
+    }]} />);
+    const row = screen.getByRole("listitem");
+    for (const text of ["EntityListingParValuePerShare", "us-gaap:ProductAndServiceOtherMember"]) {
+      const span = within(row).getByText(text, { exact: false, selector: "span" });
+      expect(span.className.split(" ")).toEqual(expect.arrayContaining(["min-w-0", "break-words"]));
+    }
+  });
+
   it("renders nothing for an empty list", () => {
     const { container } = render(<DataQualityWarnings items={[]} />);
     expect(container.textContent).toBe("");
