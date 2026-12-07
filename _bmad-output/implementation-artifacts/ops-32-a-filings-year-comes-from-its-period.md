@@ -182,7 +182,8 @@ filled figures (the old Piotroski values counted missing inputs as unmet signals
 
 **Live check** (`data.sec.gov` company facts, NVDA CIK 0001045810 and SHOP CIK
 0001594805, named before fetching): 40 figures match, 0 mismatch; 3 derived figures
-(EBIT, gross profit) checked by arithmetic. Live data also shows EDGAR's `fy` 2013 on
+(NVDA total liabilities; SHOP total liabilities and SG&A) checked by arithmetic.
+The reviewer independently checked those three stored identities below. Live data also shows EDGAR's `fy` 2013 on
 NVDA's FY2014 10-K, so the label is EDGAR's, not a parser fault.
 
 ### T5: dispositions and golden entries
@@ -239,7 +240,8 @@ no page renders it.
   filers, but was not measured.
 - Auto-close runs before the same-winner shortcut on purpose; check nothing else in the
   loop between ambiguity and that shortcut can `continue` past it.
-- Production (T7) has no `prod-recanonicalize` target yet; how it runs there is open.
+- Production (T7) uses the new `prod-recanonicalize` target, then `prod-rescore` and
+  `prod-check`; none has been run by the reviewer. Per-filer counts still need checking.
 - Not verified: production data, and filers outside the 14.
 
 ## Complete reviewer evidence (AC 1 and AC 4)
