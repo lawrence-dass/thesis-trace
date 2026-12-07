@@ -221,6 +221,16 @@ def test_per_dollar_negative_part_with_a_remainder_floors_toward_negative_infini
     assert pd.bar is False
 
 
+def test_per_dollar_break_even_draws_no_bar() -> None:
+    # Earnings exactly zero: a 0.0 part has no width, so no bar (AD-16).
+    # Found by mutating `value > 0` to `>= 0` (T6).
+    pd = per_dollar(_fund("100", "0", cogs="60"))
+    assert pd is not None
+    assert _cents(pd) == ["60.0", "40.0", "0.0"]
+    assert pd.bar is False
+    assert pd.bar_reason == NEGATIVE_PART_REASON
+
+
 def test_per_dollar_tie_goes_to_the_earlier_part() -> None:
     # Three equal thirds: floors 33.3 each = 99.9, equal remainders.
     pd = per_dollar(_fund("3", "1", cogs="1"))
