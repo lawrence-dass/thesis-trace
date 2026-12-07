@@ -1,56 +1,43 @@
-# Handover — 2026-12-07 06:11 | Claude Code (Opus 5.5)
+# Handover — 2026-12-07 06:27 | Codex
 
 ## Mode
-Task complete (Ops 23 #192 and Ops 24 #218 merged; #218 verified on production)
+Task complete, independent review pending Lawrence's merge decision
 
 ## Focus
-- **Task**: M3 "v1.0 released" (due 2027-01-15). Next: #193 record the v1.0 scope decision
-- **Branch**: main (no open PR). Main checkout is 2 behind origin/main (6a40cfa)
-- **State**: complete; M3 is 3 of 5 closed (#191, #192, #218)
-- **Progress**: left: #193 scope record, #194 README + tag v1.0
+- **Task**: Ops 25 scope record, PR #223 / issue #193
+- **Branch**: claude/v1-scope-record-2026-12-07
+- **Worktree**: .worktrees/pr-ops25-review (detached HEAD, pushed explicitly to the PR branch)
+- **State**: review; never merged or deployed
 
 ## Resume Point
-Pull main by carrying this CURRENT.md across (a plain `git pull` refuses: it is modified
-here and changed on origin). Then a worktree for #193, story file first
-(_bmad-output/implementation-artifacts/ops-25-…md). Documentation only: what v1.0 ships,
-what was deliberately left out and why (backlog #213, #215, #219, #222; the accepted
-katex low advisory, Ops 22 AC 1). The same PR carries the Ops 24 close-out: set
-ops-24-repayment-schedule-fits-a-phone.md Status to done and add the production check below.
+Inspect the three documentation nit fixes and dated review in the Ops 25 story.
+No blocking or should-fix defect was found; Lawrence's D13 scope decision is unchanged.
+
+## What Happened
+- Matched the per-lens table against report sections and repository lens categories.
+- Confirmed 13 universe filers, 9 active golden snapshots, 4 pending and 63 result blocks.
+- Added the fixture fiscal years and recorded market/FX inputs to the verification disclosure (438a799).
+- Removed the stale Ops 24 note saying six production comparisons were still pending (abe2a06).
+- Confirmed #221 merged as 6a40cfa, #218 closed, and four deferred issues have no milestone.
+- Expanded the superseded-claim search; remaining historical/end-state references are justified.
+- Final test/lint counts and review commit IDs are in the review reply.
+
+## Decisions
+- v1.0 is portfolio-complete; full Value/Growth remain later under D9, as Lawrence approved.
+- No new product work, agent policy, data change, deployment, financial-provider request or merge.
+- Historical production measurements and independent financial hand calculations were not rerun.
 
 ## Uncommitted Files
-- Main checkout: this CURRENT.md, archive/2026-12-07-06-11.md, archive/2026-12-07-04-41.md,
-  archive/2026-12-06-19-06.md, archive/2026-12-06-22-02.md. Never commit
-  .claude/settings.local.json.bak-2026-10-08
-
-## What Happened This Session
-- Ops 23 (#220): 22 pages, 88 renders at 375/1280 px, light/dark. One finding (F1). Codex R1:
-  my page-wide figure match passed a wrong value; it re-verified each figure in its own card
-- Ops 24 (#221): repayment schedule overflowed 101–130 px at 375 px on 7 filers. My flex-wrap
-  fix had a blocking defect (bars on unequal tracks at 570–640 px); Codex replaced it with
-  shared grid columns + subgrid; I removed 4 dead width classes and retested the real floor
-- Ops 24 on production 2026-12-07 ~13:00Z: 7 filers × 340–1500 px, 0 overflow, 0 px bar
-  spread; 39 rows' labels, figures and bar fills match the API at 375 and 1280 px
-- Resolved #221's merge conflict: both Codex reviews committed CURRENT.md (kept 05:30)
-- Issues opened: #218 (M3, done), #219 and #222 (backlog)
-
-## Decisions Made
-- F1 counts as a broken page on phones → fixed in v1.0 (Lawrence). #219, #222 → backlog
-- Codex committing .claude/handoff/ on reviewed PRs causes conflicts with 2 PRs open; a
-  one-line rule in docs/CODE_REVIEW.md would stop it. Raised, not decided; not v1.0 work
-
-## Context Needed
-- Chrome kept this morning's production pages cached; add `?cb=<time>` to iframe URLs
-- A grep for `grid-cols-subgrid` does not prove a deploy: trend cards use it too. Use the
-  deployment status API or `grid-cols-[6rem_minmax`
-- `make py F=` needs a repo-relative path; throwaway scripts live in .worktrees/scratch/
+Only this review record and handover before the final commit; other checkouts were untouched.
 
 ## Next Action
-Run /session-start, pull main (carrying CURRENT.md), then start #193 with its story file.
+Lawrence can inspect the individual review commits and decide whether to merge PR #223.
+After that, the release plan's remaining item is #194 (README and v1.0 tag); do not start it automatically.
 
 ## References
-- _bmad-output/implementation-artifacts/ops-23-visitor-walkthrough.md
-- _bmad-output/implementation-artifacts/ops-24-repayment-schedule-fits-a-phone.md
-- project-context.md: .claude/context/project-context.md
+- _bmad-output/implementation-artifacts/ops-25-v1-scope-record.md
+- _bmad-output/planning-artifacts/foundational-decisions.md
+- docs/CODE_REVIEW.md
 
 ---
-*Generated by /session-end — 2026-12-07 06:11*
+*Generated by /session-end — 2026-12-07 06:27*

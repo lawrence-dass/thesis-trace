@@ -70,6 +70,65 @@ Growth lens|Value lens` over `_bmad-output/` minus `archive/`:
 
 **Mutations**: not applicable, documentation only.
 
+## Codex review (2026-12-07)
+
+**Verdict: approve after three documentation nits; no blocking or should-fix defect.**
+All four review layers completed. Lawrence's scope decision and the existing backlog
+decisions stand; no product code, data, formula spec or deployment was changed.
+
+### Review findings
+
+- [x] **R1, nit — stale Ops 24 production limitation.** Its final Review focus still said
+  only AAPL had been compared with production and the other six awaited deployment,
+  immediately below the new seven-filer production check. Comparing those two paragraphs
+  reproduces the contradiction. Corrected the limitation to distinguish the earlier
+  development pass from the completed recorded production pass (`abe2a06`).
+- [x] **R2, nit — golden verification needed explicit limits and input sources.** D13's
+  hand-verified description did not name fixture years and described recomputation only
+  as from EDGAR. `test_golden_dataset.py` selects each company's `fiscal_year` and supplies
+  separate `fye_close`/`fx_rate` inputs. The read-only local probe confirmed nine specific
+  fixture snapshots, nine recorded prices and four FX inputs. D13 now names the primary
+  years, points to additional `render_checks`, and states that market/FX inputs accompany
+  EDGAR facts; it does not certify every displayed year (`438a799`). No fixture changed.
+- [x] **R3, nit — CURRENT handover instructed the next session to start completed work.**
+  Its Resume Point/Next Action still requested creating Ops 25 and closing out Ops 24,
+  both already present in this diff. Updated the current handover for this review and
+  preserved the original 06:11 archive. No agent policy or historical archive was changed.
+
+### Acceptance evidence
+
+- **AC 1:** D13's table and rationale agree with the company report's Valuation,
+  Financial Health and Integrity & Evidence sections, and `LENS_CATEGORY`/`PENDING_LENSES`.
+  Reverse DCF's historical comparisons and sensitivity surface remain part of that
+  capability; they do not establish a separate Growth lens.
+- **AC 2:** `make py F=_scratchpad/ops25_scope_probe.py` exited 0:
+  `PASS: 13 universe entries = 9 active fixture snapshots + 4 pending; 63 expected blocks present`.
+  The probe compared literal expected filer sets with the universe AST and golden YAML,
+  checked all seven result blocks and fixture files for every active entry, and confirmed
+  that pending entries contain neither fixtures nor expected values. No scorer was run.
+- **AC 3:** Read-only GitHub checks confirmed #213, #215, #219 and #222 are open and have
+  no milestone. Their bodies match D13, including the accepted KaTeX exception and #213's
+  promotion condition. No issue or milestone was modified.
+- **AC 4–5:** D5/D9 pointers sit next to the affected claims. An expanded case-insensitive
+  search for four-lens, first-release and portfolio-complete claims outside `archive/`
+  found no additional current governing promise. The consolidation review is explicitly
+  a pre-PRD proposal; the story already explains why it remains historical. Epic 2's
+  title refers to four models. End-state vision and Phase 2 descriptions remain valid.
+- **AC 6:** GitHub confirms #221 merged as `6a40cfa` and #218 closed. Ops 24 is `done`
+  and records its production check with its archived handover source. This review did
+  not repeat that historical production sweep or independently recover its sampling step.
+
+### Review triage and limits
+
+The blind review's fixture-year and input-source suggestions are one disclosure issue
+(R2). Its request to enumerate reverse DCF subfeatures is not a contradictory scope
+claim: those remain within the explicitly included reverse DCF. Additional production
+measurement artifacts would improve the historical record, but their absence does not
+disprove the cited check; no new production result was invented. The other three review
+layers found no additional confirmed defect. Raw SEC correctness and the original
+independent hand calculations were not re-executed. Backend tests/lint are run after
+the last edit; frontend checks and mutation audits do not apply to this doc-only diff.
+
 ## Review focus
 
 - Is any per-lens or per-filer claim in D13 wrong against the code? It is the one place a
