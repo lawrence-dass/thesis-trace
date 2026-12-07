@@ -292,3 +292,20 @@ async def test_two_reports_filed_the_same_day_stay_flagged(db_session) -> None:
     assert counts["ambiguities_flagged"] == 1
     (warning,) = await _open_warnings(db_session)
     assert warning.detail["values"] == ["35410000000.000000", "36212000000.000000"]
+
+
+@requires_db
+async def test_an_amendment_does_not_replace_a_different_period_in_the_same_year(db_session) -> None:
+    """An absent December original does not make a June report its amendment's target."""
+    await _filer(db_session)
+    comparative = date(2008, 6, 30)
+    await _filing(db_session, AAPL_10K, form="10-K", filed=date(2009, 8, 20),
+                  year_end=date(2009, 6, 30), revenue={comparative: 32_479})
+    await _filing(db_session, AAPL_10KA, form="10-K/A", filed=date(2010, 3, 1),
+                  year_end=date(2009, 12, 31), revenue={comparative: 37_491})
+
+    await canonicalize_issuer(db_session, CIK)
+
+    (fy08,) = await _revenue(db_session, 2008)
+    assert fy08.value == Decimal("32479000000")
+    assert fy08.accession_number == AAPL_10K

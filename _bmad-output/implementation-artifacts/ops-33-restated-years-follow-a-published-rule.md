@@ -182,3 +182,31 @@ included. 2 derived figures checked by arithmetic: MSFT FY2009 SG&A 3,700M + 12,
 - "The filing it amends" must match one filing exactly; a 10-K/A that amends only Part III
   (CP's April 10-K/As) carries no financial facts and must not displace anything.
 - D-33-2 must apply only where no original exists; it must never outrank an original.
+
+### Review Findings (Codex, 2026-12-07)
+
+- [x] [Review][Patch][Blocking] Match the complete derived reporting-period end, not
+  just its calendar year (`canonicalize.py`, `_amended_originals`). Reproduced with a
+  June original and December amendment in 2009: FY2008 revenue incorrectly became
+  37,491M instead of 32,479M. The regression now requires the June original to remain.
+- [ ] [Review][Patch][Blocking] Limit replacement to the same filed concept and
+  period (`canonicalize.py`, `replaced`). Reproduced with 100M closing shares in an
+  original and 90M weighted-average shares in its amendment: selection silently
+  dropped the preferred 100M measurement and stored 90M.
+- [ ] [Review][Patch][Should-fix] Make the published report-selection description
+  accurate (`SourceSelection.tsx`): source-concept priority precedes report date;
+  amendments inherit a uniquely matched original's date; an existing selection stays
+  visible if later candidates conflict; these rules cover company-wide figures.
+  Checked against `rank`, `report_date`, the ambiguity branch and the separate member
+  selector. The existing incremental ambiguity tests preserve the earlier selection.
+- [x] [Review][Defer][Should-fix] The diagnostic's claim to apply canonicalization's
+  filters is inaccurate (`scripts/ambiguity_candidates.py:68`): it omits issuer and
+  accession exclusions and amendment replacement. For example it admits the explicitly
+  excluded OTEX FY2009 weighted-average shares source. Left because this diagnostic
+  discrepancy is outside the acceptance criteria and does not store or show a figure.
+
+Rejected: an additional real amendment fixture is optional coverage, not an unmet
+criterion; AC 6 requires literal amendment tests, which are present. The edge-case
+reviewer's period-match and diagnostic findings duplicate the findings above. The
+verification-gap and acceptance reviewers found no further code defects; the latter
+did not independently repeat the recorded live verification.

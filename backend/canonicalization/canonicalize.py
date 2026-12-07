@@ -147,10 +147,10 @@ def _issuer_fye_dates(filings: dict[str, Filing]) -> frozenset[date]:
     )
 
 
-def _filing_period_years(
+def _filing_period_ends(
     filings: dict[str, Filing], raw_facts: list[RawFact]
-) -> dict[str, int | None]:
-    """The year each filing actually reports, from its own facts (Ops 32).
+) -> dict[str, date | None]:
+    """The period each filing actually reports, from its own facts (Ops 32).
 
     AD-3's "as originally filed" compares a figure's year (`period_end.year`) with its
     filing's year, so both must be measured the same way. `Filing.fiscal_year` is
@@ -189,15 +189,24 @@ def _filing_period_years(
             continue  # a comparative year, or guidance ending after the year end
         if rf.period_end > statement_ends.get(rf.accession_number, date.min):
             statement_ends[rf.accession_number] = rf.period_end
-    years: dict[str, int | None] = {}
-    for accession, filing in filings.items():
-        end = statement_ends.get(accession) or filing.fiscal_year_end
-        years[accession] = end.year if end is not None else None
-    return years
+    return {
+        accession: statement_ends.get(accession) or filing.fiscal_year_end
+        for accession, filing in filings.items()
+    }
+
+
+def _filing_period_years(
+    filings: dict[str, Filing], raw_facts: list[RawFact]
+) -> dict[str, int | None]:
+    """Calendar-year buckets for AD-3, derived from the actual statement periods."""
+    return {
+        accession: end.year if end is not None else None
+        for accession, end in _filing_period_ends(filings, raw_facts).items()
+    }
 
 
 def _amended_originals(
-    filings: dict[str, Filing], period_years: dict[str, int | None]
+    filings: dict[str, Filing], period_ends: dict[str, date | None]
 ) -> dict[str, str]:
     """Each amendment's accession -> the one original filing it amends (D-33-1).
 
@@ -209,14 +218,14 @@ def _amended_originals(
     matched: dict[str, str] = {}
     for accession, filing in filings.items():
         original_form = AMENDMENT_TO_ORIGINAL.get(filing.form_type)
-        year = period_years.get(accession)
-        if original_form is None or year is None:
+        end = period_ends.get(accession)
+        if original_form is None or end is None:
             continue
         originals = [
             other.accession_number
             for other in filings.values()
             if other.form_type == original_form
-            and period_years.get(other.accession_number) == year
+            and period_ends.get(other.accession_number) == end
             and other.filing_date < filing.filing_date
         ]
         if len(originals) == 1:
@@ -345,8 +354,12 @@ async def canonicalize_issuer(
         await session.execute(select(RawFact).where(RawFact.accession_number.in_(accns)))
     ).scalars().all()
     raw_by_id = {fact.id: fact for fact in raw_facts}
-    period_years = _filing_period_years(filings, raw_facts)
-    amended_original = _amended_originals(filings, period_years)
+    period_ends = _filing_period_ends(filings, raw_facts)
+    period_years = {
+        accession: end.year if end is not None else None
+        for accession, end in period_ends.items()
+    }
+    amended_original = _amended_originals(filings, period_ends)
 
     # (concept, fiscal_year) ambiguities THIS module has already recorded for the
     # issuer. Without this the insert below has no idempotency key, which is the
