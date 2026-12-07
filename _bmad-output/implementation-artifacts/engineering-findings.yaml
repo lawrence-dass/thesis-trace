@@ -7648,5 +7648,5 @@ prod_db_pool_fills_supabase_session_limit:
     pool_size=5, max_overflow=5), so 10 maximum leaves 5 for a deploy's migration and
     the cron. Check the cron's own engine against the same budget.
   decision: >
-    Lawrence 2026-12-07: option A, record and backlog. Not on the frozen v1.0 list,
-    because no page has broken. Promote it if a 500 or failed deploy recurs.
+    Lawrence 2026-12-07: option A, record and backlog (issue #213). Not on the frozen
+    v1.0 list, because no page has broken. Promote it if a 500 or failed deploy recurs.
