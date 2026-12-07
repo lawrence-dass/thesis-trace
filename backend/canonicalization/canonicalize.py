@@ -57,7 +57,7 @@ from canonicalization.mappings import (
     SOURCE_TO_CANONICAL,
     is_excluded,
 )
-from canonicalization.taxonomies import ORIGINAL_ANNUAL_FORM_TYPES, is_amendment
+from canonicalization.taxonomies import FINANCIAL_TAXONOMIES, ORIGINAL_ANNUAL_FORM_TYPES, is_amendment
 
 # A 10-K's own accession routinely tags BOTH the true annual duration figure
 # AND quarterly sub-periods under the exact same (fy, fp="FY") label — e.g. a
@@ -153,17 +153,23 @@ def _filing_period_years(
     filing deadline of the real one, a comparative year about 365 days before it. A
     filing carrying only comparatives (a narrow amendment) keeps its stored year end.
 
-    Full-year statement periods only: QSR's 10-Ks tag the dividend declared in
-    February as a one-day duration, which would otherwise move all eight forward.
+    Only filed financial-taxonomy periods are evidence, as in ingestion's period
+    derivation; cover-page facts and forward guidance cannot establish a statement
+    year. Full-year periods only: QSR's 10-Ks tag February dividends as a one-day
+    duration, which would otherwise move all eight forward.
     """
     statement_ends: dict[str, date] = {}
     for rf in raw_facts:
+        if rf.taxonomy not in FINANCIAL_TAXONOMIES:
+            continue
         if rf.period_end is None or rf.period_start is None:
             continue
         if (rf.period_end - rf.period_start).days < _MIN_FULL_YEAR_DAYS:
             continue  # quarterly, half-year or one-day: not the filing's period
         filing = filings.get(rf.accession_number)
         if filing is None or filing.fiscal_year_end is None:
+            continue
+        if rf.period_end > filing.filing_date:
             continue
         stored = filing.fiscal_year_end
         if not (stored - timedelta(days=_LATE_YEAR_END_WINDOW) <= rf.period_end <= stored):

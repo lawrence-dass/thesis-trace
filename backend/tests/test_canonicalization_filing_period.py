@@ -94,6 +94,11 @@ async def test_original_filing_mislabelled_one_year_early_is_still_the_original(
     db_session.add(
         _fact(FY2024_10K, "ForwardLookingGuidanceUnmapped", 1, date(2025, 12, 31), date(2025, 1, 1))
     )
+    # Independently pin the stored-end upper bound: this period is before filing,
+    # but after the stored year end, so the filing-date guard alone cannot reject it.
+    db_session.add(
+        _fact(FY2024_10K, "SubsequentAnnualPeriodUnmapped", 1, date(2025, 1, 1), date(2024, 1, 2))
+    )
     await _file_later_10k(
         db_session,
         cik,
@@ -192,6 +197,40 @@ async def test_an_open_warning_the_rules_now_decide_closes_itself(db_session) ->
 
     again = await canonicalize_issuer(db_session, cik)
     assert again["ambiguities_resolved"] == 0  # idempotent
+
+
+@requires_db
+@pytest.mark.parametrize("candidate_kind", ["nonfinancial", "future"])
+async def test_only_filed_financial_periods_can_correct_a_stored_year_end(
+    db_session, candidate_kind,
+) -> None:
+    cik = await _ingest(db_session)
+    original = await db_session.get(Filing, FY2024_10K)
+    assert original is not None
+    original.fiscal_year_end = date(2025, 1, 31)
+    candidate = _fact(
+        FY2024_10K, "UnmappedPeriodDisclosure", 1,
+        date(2025, 1, 31), date(2024, 2, 1),
+    )
+    if candidate_kind == "nonfinancial":
+        candidate.taxonomy = "dei"
+        candidate.unit = "pure"
+    else:
+        original.filing_date = date(2025, 1, 15)  # guidance ends after this filing
+    db_session.add(candidate)
+    await _file_later_10k(
+        db_session, cik, edgar_fy=2025,
+        facts=[
+            _fact(LATER_10K, "Revenues", 9000000000, date(2025, 12, 31), date(2025, 1, 1)),
+            _fact(LATER_10K, "Assets", 13000000000, date(2024, 12, 31)),
+        ],
+    )
+    counts = await canonicalize_issuer(db_session, cik)
+    assert counts["ambiguities_flagged"] == 0
+    fact = await _current(db_session, "total_assets", 2024)
+    assert fact is not None
+    assert fact.value == Decimal("13100000000")
+    assert fact.accession_number == FY2024_10K
 
 
 @requires_db
