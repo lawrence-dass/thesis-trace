@@ -51,7 +51,7 @@ and each year's existing breakdown and citations. Follow the chosen inline mocku
 
 - `backend/api/repository.py`: loaded runs/results, formatting, trajectory and Verdict.
 - `backend/api/schemas.py`: additive `model_histories` contract, default empty.
-- `backend/trajectory/history.py` (new): pure history presentation and spec bands.
+- `backend/api/score_history.py` (new): pure history API presentation and spec bands.
 - `frontend/app/company/[ticker]/CompanyReport.tsx`: group models, preserve category,
   freshness, generation-matched CitationProvider and model/year explanation keys.
 - `frontend/app/components/ModelTrendCard.tsx` (new): card, custom SVG and folded table.
@@ -61,13 +61,13 @@ and each year's existing breakdown and citations. Follow the chosen inline mocku
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] T1 `backend/trajectory/history.py`, `api/schemas.py`, `api/repository.py`: serve
+- [x] T1 `backend/api/score_history.py`, `api/schemas.py`, `api/repository.py`: serve
   per-model history/reading/bands from already-loaded rows, preserving raw scores.
-- [ ] T2 `backend/tests/test_score_history.py`, overview/query tests: literal examples
+- [x] T2 `backend/tests/test_score_history.py`, overview/query tests: literal examples
   for matrix states, versioned bands, gap years and unchanged bounded query count.
-- [ ] T3 `frontend/app/components/ModelTrendCard.tsx`, `CompanyReport.tsx`: implement
+- [x] T3 `frontend/app/components/ModelTrendCard.tsx`, `CompanyReport.tsx`: implement
   chosen layout and reuse the yearly body, preserving all callers and fallback.
-- [ ] T4 frontend render tests: real page wiring, stale FY, exact served strings,
+- [x] T4 frontend render tests: real page wiring, stale FY, exact served strings,
   counts, gaps, yearly explanations/citations/caveats/trajectory and old API.
 - [ ] T5 `scripts/verify_score_history_guards.py`: assertion-only mutations of the
   selection, gaps, formatting boundary, grouping and historical-content wiring.
@@ -103,9 +103,18 @@ or background servers from the implementation agent. Keep temporary files in thi
 
 ## Spec Change Log
 
+- Kept the schema-shaped history projection in `backend/api/score_history.py` so the
+  domain trajectory package does not depend on API schemas; behavior and scope are unchanged.
+
 ## Review Triage Log
 
 ## Verification
+
+Implementation handoff: focused backend matrix, repository and query tests passed
+(17 tests; bounded history queries remain 12/12). The frontend suite passed 378 tests,
+including six real company-page history tests; backend/frontend lint and frontend
+types passed. T5–T7 remain with the parent for mutation audit, browser verification,
+final full checks and review PR.
 
 `make test`, `make lint`, `make web-test`, `make web-types`, `make web-lint`,
 `make py F=scripts/verify_score_history_guards.py`; browser subjects as T6.
