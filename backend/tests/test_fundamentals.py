@@ -273,3 +273,11 @@ def test_per_dollar_part_figures_are_the_waterfall_figures() -> None:
     assert pd is not None
     for part in pd.parts:
         assert part.figure is _bar(fund, part.stage).figure
+
+
+def test_per_dollar_small_loss_can_be_allocated_zero_cents() -> None:
+    pd = per_dollar(_fund("100", "-0.01", cogs="60"))
+    assert pd is not None
+    assert _cents(pd) == ["60.0", "40.0", "0.0"]
+    assert pd.parts[2].figure.value == Decimal("-0.01")
+    assert pd.bar is False

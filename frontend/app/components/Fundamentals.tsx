@@ -209,7 +209,9 @@ function PerDollarView({
   cik?: string;
 }) {
   const earnings = perDollar.parts.find((p) => p.stage === "earnings");
-  const lost = earnings !== undefined && earnings.cents.startsWith("-");
+  // Rounding can allocate 0.0 cents to a small loss. Choose words from the
+  // served amount's sign; continue printing the served cents without arithmetic.
+  const lost = earnings !== undefined && earnings.figure.value !== null && earnings.figure.value < 0;
   const absentCost = data.waterfall.find((b) => b.stage === "cost_of_revenue" && b.figure.value === null);
 
   return (
