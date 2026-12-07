@@ -83,6 +83,7 @@ from diff.engine import diff_company_since, latest_filing_pivot
 from explanation.score_format import band_edges, format_component, format_published_constant, format_score
 from formulas.engine import load_spec
 from trajectory.engine import trajectories_for_scores
+from api.score_history import histories_for_scores
 from rewards_risks.engine import rewards_risks_for_overview
 
 #: cik -> the readable name the universe declares for it (Ops 9's price sentence).
@@ -943,6 +944,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
         lenses_pending=PENDING_LENSES,
         verdict=verdict,
         scores=scores,
+        model_histories=histories_for_scores(scores, _spec_raw),
         near_term_debt_share=near_term_debt_share,
         debt_maturity_profile=debt_maturity_profile,
         reverse_dcf=reverse_dcf,

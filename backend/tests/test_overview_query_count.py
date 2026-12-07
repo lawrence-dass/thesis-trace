@@ -121,6 +121,9 @@ async def test_overview_query_count_does_not_grow_with_history(db_session) -> No
         long_overview = await get_company_overview(db_session, "LONGH")
 
     assert short_overview is not None and long_overview is not None
+    assert len(short_overview.model_histories) == len(long_overview.model_histories) == 4
+    assert [h.total_count for h in short_overview.model_histories] == [2, 2, 2, 2]
+    assert [h.total_count for h in long_overview.model_histories] == [6, 6, 6, 6]
 
     short_count, long_count = short_counter["n"], long_counter["n"]
 

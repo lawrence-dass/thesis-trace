@@ -9,6 +9,7 @@ import { WhatChanged, type Changes } from "../../components/WhatChanged";
 import { Badge, applicabilityLabel, applicabilityVariant, bandTone } from "../../components/ui/Badge";
 import { Card } from "../../components/ui/Card";
 import { SignalBreakdown } from "../../components/SignalBreakdown";
+import { ModelTrendCard, type ModelHistory } from "../../components/ModelTrendCard";
 import { Gauge, type BandClass } from "../../components/ui/Gauge";
 import { TrajectoryChip, type Trajectory } from "../../components/ui/TrajectoryChip";
 import {
@@ -113,6 +114,7 @@ type Overview = ApiSnapshot & {
   /** The readable name (Ops 9), for prose; `name` is EDGAR's registry form. */
   display_name?: string | null;
   scores?: LensScore[];
+  model_histories?: ModelHistory[];
   // ThesisTrace presentation rule (PRD OQ9, Story 5.6). Newest year first.
   near_term_debt_share?: NearTermDebtShare[];
   // Story 5.7. Empty for most of the universe by structure — the component
@@ -366,19 +368,23 @@ export function LensCard({ lens, explanation, cik }: { lens: LensScore; explanat
         </summary>
 
         <div className="space-y-4 border-t border-[var(--color-border)] p-5">
-          {explanation ? <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">{explanation}</p> : null}
-          {/* Ops 14: a condition table or an arithmetic table, by signal_kind. */}
-          <SignalBreakdown lens={lens} cik={cik} />
-          <a
-            href={`/methodology/${lens.model}`}
-            className="inline-flex items-center gap-1 text-sm font-medium text-[var(--color-brand-link)] hover:text-[var(--color-brand-link-hover)]"
-          >
-            Methodology →
-          </a>
+          <LensYearContent lens={lens} explanation={explanation} cik={cik} />
         </div>
       </details>
     </Card>
   );
+}
+
+/** The original yearly body, shared by trend rows and the old-API fallback. */
+export function LensYearContent({ lens, explanation, cik }: { lens: LensScore; explanation?: string; cik?: string }) {
+  return <>
+    {explanation ? <p className="text-sm leading-relaxed text-[var(--color-ink-muted)]">{explanation}</p> : null}
+    {showsCaveatReason(lens) ? <p className="rounded-[var(--radius-control)] border border-[var(--color-signal-caveat-border)] bg-[var(--color-signal-caveat-bg)] px-3 py-2 text-xs leading-snug text-[var(--color-signal-caveat)]">
+      <span className="font-semibold">Caveat: </span>{caveatReasonText(lens.caveat_reason)}
+    </p> : null}
+    <SignalBreakdown lens={lens} cik={cik} />
+    <a href={`/methodology/${lens.model}`} className="inline-flex items-center gap-1 text-sm font-medium text-[var(--color-brand-link)] hover:text-[var(--color-brand-link-hover)]">Methodology →</a>
+  </>;
 }
 
 export default async function CompanyPage({ params }: { params: Promise<{ ticker: string }> }) {
@@ -396,13 +402,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
   const [explanations, bandsByModel]: [Explanation[], Record<string, BandClass[]>] = data.state === "ok"
     ? await Promise.all([getExplanations(ticker), getAllBands()])
     : [[], {}];
-  // Keyed by (model, fiscal_year), not model alone: a filer with N scored
-  // years renders N cards per model (renderLensCards below has no
-  // fiscal-year filter), and the API returns one explanation per scored
-  // year — keying by model alone silently kept only the LAST year's
-  // explanation and applied it to every card of that model, mismatching
-  // the card's own header for every year but one (found live on BCE,
-  // Story 10.7).
+  // Keep each year's explanation with its own breakdown, including folded years.
   const explanationByModel = new Map(explanations.map((e) => [`${e.model}-${e.fiscal_year}`, e]));
   if (data.state !== "ok") {
     return (
@@ -423,14 +423,28 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
   // Integrity & Evidence) instead of a page-order-derived heading.
   function renderLensCards(cat: string) {
     const lenses = data.scores?.filter((l) => l.category === cat) ?? [];
-    return lenses.map((lens) => (
+    const histories = data.model_histories?.filter((h) => h.category === cat) ?? [];
+    const historyModels = new Set(histories.map((h) => h.model));
+    return [...histories.map((history) => (
+      <ModelTrendCard
+        key={history.model}
+        history={history}
+        label={MODEL_LABEL[history.model] ?? history.model}
+        lenses={lenses.filter((lens) => lens.model === history.model)}
+        renderYear={(lens) => <LensYearContent
+          lens={lens}
+          explanation={explanationByModel.get(`${lens.model}-${lens.fiscal_year}`)?.text}
+          cik={data.cik}
+        />}
+      />
+    )), ...lenses.filter((lens) => !historyModels.has(lens.model)).map((lens) => (
       <LensCard
         key={`${lens.model}-${lens.fiscal_year}`}
         lens={lens}
         explanation={explanationByModel.get(`${lens.model}-${lens.fiscal_year}`)?.text}
         cik={data.cik}
       />
-    ));
+    ))];
   }
 
   const financialHealthLenses = renderLensCards("quality_health");

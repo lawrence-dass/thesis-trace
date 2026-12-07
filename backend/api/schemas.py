@@ -225,6 +225,40 @@ class LensScoreOut(_ScoreDisplay):
     trajectory: TrajectoryOut | None = None
 
 
+class HistoryBandOut(BaseModel):
+    label: str
+    min: float | None = None
+    max: float | None = None
+    above: float | None = None
+    below: float | None = None
+
+
+class ModelHistoryYearOut(_ScoreDisplay):
+    fiscal_year: int
+    band_label: str | None = None
+    formula_version: str | None = None
+    applicability: str | None = None
+    #: None for a scored year; explicit for an unscored run or absent calendar slot.
+    missing_reason: str | None = None
+
+
+class ModelHistoryOut(BaseModel):
+    model: str
+    category: str
+    latest_observed_fiscal_year: int
+    latest_scored_fiscal_year: int | None
+    scored_count: int
+    total_count: int
+    #: Factual server-authored description; never an LLM interpretation.
+    reading: str
+    #: All calendar slots, newest first, including years with no stored run.
+    years: list[ModelHistoryYearOut]
+    #: Only shared when every run's own spec has the same published bands.
+    bands: list[HistoryBandOut] = []
+    bands_citation: str | None = None
+    bands_unavailable_reason: str | None = None
+
+
 class NearTermDebtShareOut(BaseModel):
     """Share of long-term debt falling due within twelve months (Story 5.6).
 
@@ -584,6 +618,8 @@ class CompanyOverviewOut(BaseModel):
     lenses_pending: list[str]
     verdict: list[VerdictItem]
     scores: list[LensScoreOut]
+    #: Additive trend presentation over the same loaded scores. Old clients keep scores.
+    model_histories: list[ModelHistoryOut] = []
     #: Newest fiscal year first. Empty when the filer resolves no year at all.
     near_term_debt_share: list[NearTermDebtShareOut] = []
     #: Newest fiscal year first. EMPTY for most of the universe by structure —

@@ -1,53 +1,44 @@
-# Handover — 2026-12-06 17:59 | Claude Code (Opus 5.5)
+# Handover — 2026-12-06 | Codex
 
 ## Mode
-Task complete
+Task complete, pending Claude review
 
 ## Focus
-- **Task**: Ops 18b — citation card (#207, closed by PR #209)
-- **Branch**: main @ 84a990f (all work merged; no open PR)
-- **State**: complete — one post-deploy check outstanding
-- **Progress**: 18a + 18b merged and backend deployed; M2 left: #204, #205, #206
+- **Task**: Ops 21, issue #206 — model scores as trend cards, every year folded inside
+- **Branch**: claude/206-score-trends-2026-12-06
+- **Worktree**: .worktrees/206-score-trends
+- **State**: review; never merged or deployed
 
 ## Resume Point
-Confirm the live citation card, then start #204. The backend deploy
-(dep-dcb076t9el5s73avojdg) went live 00:55Z. At 00:58Z the live KO page showed
-filing-only cards ("couldn't be loaded") because Vercel's cached /overview predates the
-`generation` stamp. Direct API calls proved the backend healthy (all three endpoints 200,
-same generation 191c5f37…). Open https://thesis-trace.vercel.app/company/KO, click
-"revenue FY2025": expect 47,941,000,000 USD, us-gaap:Revenues, and an "Open the 10-K"
-link to the sec.gov/ix viewer. If still filing-only after 02:00Z, compare the generation
-of thesis-trace.onrender.com/api/companies/KO/{overview,changes,citations} first.
+Review this branch following docs/CODE_REVIEW.md and the Ops 21 story's Review focus.
+PR #211 was already merged when this branch started; base is e2e357629a3e390a11f2c0f37a2f5105c43951cb.
+
+## What Happened
+- Reused the approved inline mockup: four cards, explicit scored FY, labelled band charts and folded yearly content.
+- Additive API history uses loaded rows, stored bands/display strings and historical spec versions; query count remains 12/12.
+- Preserved yearly explanations, sources/CIK, trajectory, applicability/caveats, methodology and old-API fallback.
+- Internal reviews and 32 assertion-only mutations strengthened accessibility, outlier labels, gaps and historical-state coverage.
+- Browser checked OTEX/KO/CP in dark/light themes and a true 375px viewport; own servers/sessions closed.
+
+## Verification
+- Final: 1190 backend tests; 381 frontend tests (36 files); both linters and types clean; 32/32 audit kills.
+- No dev/prod writes, provider requests, migration, rescore or deploy.
+- Physical keyboard default activation, production and external filing destinations remain unverified.
+
+## Decisions
+- Keep independent models; no client score/classification arithmetic or LLM-authored readings.
+- Mixed historical band definitions omit shared shading rather than reinterpret scores.
+- Date the latest actual missing/excluded run separately from the last scored FY and later calendar gaps.
 
 ## Uncommitted Files
-- `.claude/settings.local.json.bak-2026-10-08` (never commit)
-- this handover (CURRENT.md + archive copy) — carry into the next session's first PR
-
-## What Happened This Session
-- 18a: reviewed Codex's 9 commits, merged #208, deployed, wrote 194 prod filings with Lawrence's yes; CPB FY2026 filled by the 18:48Z nightly run (prod: 195 filings, 0 missing)
-- 18b: story, endpoint, card, browser pass, 19/19 mutations; PR #209
-- Codex round on #209: 6 blocking + 1 should-fix, all fixed by Codex; I checked all 9 commits and fixed one more gap myself (998050c: fundamentals_v1 inputs must share the chip's accession); 32/32 mutations
-- #209 merged; backend deployed; prod-check up to date (e5b9a3c7d214, no migration)
-
-## Decisions Made
-- D-18b-2 (Lawrence, A): restated keys show filing + reason, never a value, tag or inputs
-- Page uses the citation map only when overview/changes/citations share a `generation`; otherwise filing-only cards (Codex 0be984f, accepted)
-- Citation values are exact decimal strings, not floats (1e31d3a)
-
-## Context Needed
-- Production DB sits behind Supabase's pooler; the REPEATABLE READ, READ ONLY snapshot works there (verified)
-- `make web-build` defaults to :8000 (riskpulse); run it with NEXT_PUBLIC_API_BASE_URL=http://localhost:8001
-- Story file still says `Status: review`; set it to done after the live check
+None in this story worktree after its final commit. Main checkout's pre-existing handover edits were untouched.
 
 ## Next Action
-1. Live-card check above; then set the 18b story Status to done in its first PR.
-2. `git worktree remove .worktrees/18b-citation-card` and `.worktrees/pr-ops18b-review` (both merged).
-3. Start #204 (fundamentals "out of every $1", M2 due Jan 8): story file first, from the 2026-12-05 mockup choice.
+Have Claude review the story branch; do not merge until Lawrence approves.
+Backend deployment enables model_histories; no migration/rescore is needed, and old API responses keep year cards.
 
 ## References
-- _bmad-output/implementation-artifacts/ops-18b-citations-open-a-card-then-the-main-document.md
-- _bmad-output/implementation-artifacts/engineering-findings.yaml (ops_18b_citation_card)
-- project-context.md: .claude/context/project-context.md (new 2026-12-06 learning: verify a post-deploy fallback via the API)
-
----
-*Generated by /session-end — 2026-12-06 17:59*
+- _bmad-output/implementation-artifacts/ops-21-model-scores-as-trend-cards.md
+- _bmad-output/implementation-artifacts/engineering-findings.yaml#ops_21_score_history_render
+- scripts/verify_score_history_guards.py
+- docs/CODE_REVIEW.md
