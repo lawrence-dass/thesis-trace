@@ -32,7 +32,7 @@ import { ChevronIcon } from "../../components/ui/icons";
 import signalLabels from "../../lib/signalLabels.json";
 import type { DataQualityItem } from "../../components/ui/dataQuality";
 import { DataQualityWarnings } from "../../components/DataQualityWarnings";
-import { apiGet, apiGetAtBuild } from "../../lib/api";
+import { apiGet, apiGetAtBuild, type ApiSnapshot } from "../../lib/api";
 import { CitationProvider } from "../../components/ui/CitationContext";
 import type { CitationMap } from "../../components/ui/citations";
 import { exactScore, scoreText } from "../../components/ui/scoreFormat";
@@ -105,7 +105,7 @@ export type LensScore = {
   trajectory?: Trajectory | null;
 };
 type DataQuality = DataQualityItem;
-type Overview = {
+type Overview = ApiSnapshot & {
   state: string;
   cik?: string;
   ticker?: string;
@@ -303,9 +303,9 @@ async function getOverview(ticker: string): Promise<Overview> {
 // did the latest filing change?". A failure here must not take the page down:
 // change detection is supplementary to the scores, so it degrades to absent
 // rather than blocking the Verdict from rendering.
-async function getChanges(ticker: string): Promise<Changes> {
+async function getChanges(ticker: string): Promise<Changes & ApiSnapshot> {
   try {
-    return await apiGet<Changes>(`/api/companies/${ticker}/changes`);
+    return await apiGet<Changes & ApiSnapshot>(`/api/companies/${ticker}/changes`);
   } catch {
     return { state: "unreachable" };
   }
@@ -382,8 +382,19 @@ export function LensCard({ lens, explanation, cik }: { lens: LensScore; explanat
 
 export default async function CompanyPage({ params }: { params: Promise<{ ticker: string }> }) {
   const { ticker } = await params;
-  const data = await getOverview(ticker);
-  const explanations = data.state === "ok" ? await getExplanations(ticker) : [];
+  const [data, changes, citationMap] = await Promise.all([
+    getOverview(ticker), getChanges(ticker), getCitations(ticker),
+  ]);
+  // The three URLs retain their own stale-while-revalidate cache and last-good
+  // responses. Never pair a newer report with an older map whose restated guard
+  // predates a correction, even when the accession is unchanged. Missing generation
+  // (an older API/cache entry) safely follows the same filing-only fallback.
+  const citations = data.generation && citationMap?.generation === data.generation
+    && (changes.state !== "ok" || changes.generation === data.generation)
+    ? citationMap : null;
+  const [explanations, bandsByModel]: [Explanation[], Record<string, BandClass[]>] = data.state === "ok"
+    ? await Promise.all([getExplanations(ticker), getAllBands()])
+    : [[], {}];
   // Keyed by (model, fiscal_year), not model alone: a filer with N scored
   // years renders N cards per model (renderLensCards below has no
   // fiscal-year filter), and the API returns one explanation per scored
@@ -392,12 +403,6 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
   // the card's own header for every year but one (found live on BCE,
   // Story 10.7).
   const explanationByModel = new Map(explanations.map((e) => [`${e.model}-${e.fiscal_year}`, e]));
-  const bandsByModel = data.state === "ok" ? await getAllBands() : {};
-  const [changes, citations] =
-    data.state === "ok"
-      ? await Promise.all([getChanges(ticker), getCitations(ticker)])
-      : [{ state: "skipped" } as Changes, null];
-
   if (data.state !== "ok") {
     return (
       <main className="mx-auto w-full max-w-5xl space-y-3">
