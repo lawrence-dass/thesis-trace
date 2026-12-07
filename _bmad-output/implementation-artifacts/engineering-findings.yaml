@@ -7791,3 +7791,42 @@ make_user_values_ran_as_shell_code:
     and python3: 109 pass; the pre-fix Makefile fails 59; each of 4 single-hole
     mutations fails 1-15. Real targets still work (psql with quotes, dq-dispositions,
     prod-check, the prod YES gate, test-one).
+
+comparatives_without_an_original_had_no_rule:
+  status: resolved  # Ops 33, #231; dev verified, production pending (story T6)
+  found: 2026-12-07
+  found_by: >
+    Same research as edgar_fy_label_breaks_originally_filed: the restatement (23) and
+    rounding (20) causes left after Ops 32.
+  finding: >
+    When no filing for a year carries its figure (it predates XBRL, or tagged the figure
+    under an unmapped concept), every candidate is a comparative in a later report, and
+    AD-3 had no rule to choose between them: any disagreement left the year blank with a
+    warning. 43 on dev: AAPL FY2007-08 17 (the FY2009 10-K vs its own 10-K/A, which
+    restated for the 2009 revenue-recognition change), NKE FY2008-09 11 and CP FY2008-09
+    9 (one figure at two roundings), KO FY2010/FY2017 3, BCE FY2016 2, MSFT FY2009 1.
+    CP's 10-K/As of April amend Part III only and carry no financial facts.
+  fix: >
+    canonicalize.py, decided by Lawrence 2026-12-07. D-33-1 (rule 1b): an amendment
+    replaces the one original of its form family and reporting period filed before it,
+    for every year that filing carries, but only where the amendment shows the figure
+    (`_amended_originals`, `replaced`). D-33-2 (rule 2a): with no original, the earliest
+    report by filing date, an amendment taking its original's date; the date is in the
+    tie test, so same-day reports or two amendments of one filing stay flagged.
+    Methodology pages state the rules ("Which report a figure comes from").
+  verification: >
+    Dev, recanonicalize + make rescore (864 runs), full before/after diff of every
+    current canonical fact, member fact, score and open warning on all 14 filers: 0
+    figures changed value, 0 removed, 0 member facts changed, 45 filled (the 43 warning
+    keys plus derived MSFT FY2009 sga 3,700M + 12,879M = 16,579M and NKE FY2009 total
+    liabilities 13,249.6M - 8,693.1M = 4,556.5M), 14 scores changed or filled, 43
+    warnings closed. Live data.sec.gov company facts (AAPL 0000320193, NKE 0000320187,
+    CP 0000016875, KO 0000021344, BCE 0000718940, MSFT 0000789019, named before
+    fetching; run by Lawrence after auto mode refused the fetch): 43 match accession,
+    concept, period end and value, 0 mismatch; for none of the 43 years does a filing
+    made within 200 days of the period end carry the figure (no live original), so
+    D-33-2's premise holds (.mockups/ops33_live_verify.py).
+  open: >
+    Ops 34 (rounding pairs) is no longer needed on dev: every rounding pair had no
+    original and D-33-2 picked the finer, earlier value. Member facts keep their own
+    selection; no ambiguous_member_selection row has ever been raised.

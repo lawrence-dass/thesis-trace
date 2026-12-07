@@ -64,7 +64,7 @@ Ops 34 is needed only if any rounding pair is left.
 - [x] T1 Re-measure the open warnings after Ops 32; update the table.
 - [x] T2 Failing tests first; implement D-33-1, then D-33-2.
 - [x] T3 Spine + docstring + methodology page text.
-- [ ] T4 Snapshot, re-canonicalize, re-score, diff; one message naming every CIK; verify.
+- [x] T4 Snapshot, re-canonicalize, re-score, diff; one message naming every CIK; verify.
 - [ ] T5 Dispositions, golden entries (fixture check first), browser, mutations, PR.
 - [ ] T6 Production, step by step, after merge.
 
@@ -138,7 +138,15 @@ Beneish FY2010 none → -2.612151; NKE Beneish FY2010 none → -3.004633; NKE Pi
 FY2009 0 → 3, FY2010 5 → 7. The Piotroski rises are missing inputs that previously
 counted as unmet signals.
 
-Live check: pending (`.mockups/ops33_live_verify.py`, six CIKs named above).
+**Live check** (`data.sec.gov` company facts for AAPL 0000320193, NKE 0000320187, CP
+0000016875, KO 0000021344, BCE 0000718940, MSFT 0000789019, named before fetching; run
+by Lawrence after auto mode refused the fetch): 43 figures match accession, concept,
+period end and value, 0 mismatch. For each, the live list of annual reports showing
+that year contains no filing made within 200 days of the period end, so no original
+exists and D-33-2 applies. The live candidates are exactly the dev candidates, values
+included. 2 derived figures checked by arithmetic: MSFT FY2009 SG&A 3,700M + 12,879M =
+16,579M; NKE FY2009 total liabilities 13,249.6M - 8,693.1M = 4,556.5M. Recorded as
+`engineering-findings.yaml#comparatives_without_an_original_had_no_rule`.
 
 ## Review focus
 
