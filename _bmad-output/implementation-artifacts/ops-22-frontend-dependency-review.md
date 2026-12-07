@@ -1,4 +1,4 @@
-# Ops 22: The deployed site has no known-vulnerable dependencies
+# Ops 22: No moderate-or-higher production dependency advisories
 
 Status: review
 Date: 2026-12-07
@@ -6,17 +6,20 @@ Issue: closes #191 (M3: v1.0 released, due 2027-01-15).
 
 ## Intent
 
-`npm audit` on `frontend/` (2026-12-07) reports 23 advisories. 7 are in the production tree,
+The original `npm audit` on `frontend/` (2026-12-07) listed 23 vulnerable-package entries.
+Seven were in the production tree,
 which is what the deployed site runs: `next` 16.2.10 (critical, 25 advisories, fixed in
 16.5.0), with `postcss`, `sharp` and `source-map-js` shipping inside it, and `mermaid` 11.16.0
 (moderate, fixed in 11.16.1) with `dompurify` and `katex` inside it. The other 16 are dev-only
-(vitest, eslint, vite). Clear every production advisory. Clear dev-only advisories only where
-the fix is non-breaking.
+(vitest, eslint, vite). Clear production advisories above low, retaining Lawrence's approved
+KaTeX exception below. Clear dev-only advisories only where the fix is non-breaking.
 
 ## Boundaries
 
 - No product behaviour change. Pages must render the same before and after.
-- No semver-major upgrade. `vitest` 3 → 5 (the fix npm proposes for 4 dev-only advisories) goes
+- No semver-major upgrade of a direct dependency. Parent-range-compatible transitive updates
+  are allowed; the two dev-only major transitions are listed below. `vitest` 3 → 5
+  (the fix npm proposes for four underlying dev-only advisories) goes
   to the backlog: it never ships to the site, and a test-runner migration is not on the v1.0 list.
 - Never `npm audit fix --force`.
 - Frontend only. No backend, data or deploy-configuration change.
@@ -46,28 +49,38 @@ the fix is non-breaking.
 
 ## Verification
 
-**Audit, production tree** (`npm audit --omit=dev`): 7 → **1 low**. Cleared: `next` (25
+**Audit, production tree** (`npm audit --omit=dev`): **2 low vulnerable-package entries**
+(`katex`, and its parent `mermaid`) for **one underlying advisory**; zero moderate/high/critical.
+Cleared: `next` (25
 advisories, 6 critical), `postcss`, `sharp`, `source-map-js`, `mermaid` (5), `dompurify`.
 Left: `katex` 0.16.47 inside `mermaid` 11.17.2 (low, GHSA-238p-pmpm-9mq7, fixed in katex
-0.18.2). mermaid 11 pins katex `^0.16`; only mermaid 12 takes `^0.18`. Unreachable in
+0.18.2; [advisory and prerequisites](https://github.com/advisories/GHSA-238p-pmpm-9mq7)).
+mermaid 11 pins katex `^0.16`; only mermaid 12 takes `^0.18`. Unreachable in
 practice: katex runs only for diagram math, the `/architecture` diagrams are repo-authored
 with none, and the advisory needs an existing prototype-pollution bug. (npm also counts
 `mermaid` itself, for katex.)
 
-**Audit, full tree**: 23 → **5**. The other 4 are dev-only and need `vitest` 5 (a major):
-`vitest`, `tinypool`, `@vitest/mocker`. Both majors are backlog issue **#215**.
+**Audit, full tree**: **5 vulnerable-package entries**: the two low production entries,
+`@vitest/mocker` (moderate), and `tinypool` / `vitest` (critical). The three dev-only entries
+represent four underlying advisories (two in mocker, two in tinypool; vitest also repeats
+one mocker advisory). Their fix needs vitest 5. Both direct major upgrades remain backlog
+issue **#215**. Plain audit exits 1 for the accepted low entries; production audit with
+`--audit-level=moderate` exits 0.
 
 **Versions**: `next` 16.2.10 → 16.5.0 and `eslint-config-next` 16.2.10 → 16.5.0 (both exact
 pins, as before); `mermaid` ^11.16.0 → ^11.17.2. The lockfile changes 94 packages. Two
 transitive packages cross a major version, both dev-only (absent from `npm ls --omit=dev`)
 and within the range their parent declares: `vite` 6.4.3 → 7.3.8 (vitest 3.2.7 accepts
 `^5 || ^6 || ^7`) and `minimatch` 10.2.5 → 11.0.10 under typescript-estree 8.74.0
-(requires `^11.0.1`). npm blocks install scripts for `esbuild`, `fsevents` and
-`unrs-resolver`, all dev tools, the same as before this change.
+(requires `^11.0.1`). Install-script blocking is not a repository or CI policy: CI uses
+plain `npm ci`. The independent review used `npm ci --ignore-scripts` on Node 22.12.0 /
+npm 11.1.0; its default `npm config get ignore-scripts` is false. Its existing
+eslint-visitor-keys engine warning is present before this change as well.
 
 **Checks after the last edit**: `make web-test` **381 passed** (36 files); `make web-types`
 and `make web-lint` clean. `next build` (Next.js 16.5.0, Turbopack) compiles and generates
-19 pages when pointed at the dev API. `make web-build` alone fails at page-data collection
+19 pages using `make web-build NEXT_PUBLIC_API_BASE_URL=http://localhost:8036`
+with `make api API_PORT=8036`. `make web-build` without a configured API fails at page-data collection
 because it defaults the API to `:8000`, before and after this change; CI and Vercel set
 `NEXT_PUBLIC_API_BASE_URL`.
 
@@ -88,4 +101,5 @@ and the rendered pages above.
   `revalidate` semantics that `frontend/app/lib/api.ts` relies on (stale-while-revalidate,
   thrown fetches never cached).
 - Mermaid 11.16 → 11.17: the diagrams on `/architecture` render from `docs/diagrams/`.
-- The lockfile diff is large; check that no package moved a major version.
+- The lockfile diff is large; check that no direct or production package moved a major version;
+  the two disclosed parent-range-compatible dev transitions are intentional.
