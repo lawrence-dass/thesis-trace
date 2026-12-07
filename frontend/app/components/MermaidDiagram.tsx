@@ -89,6 +89,12 @@ export function MermaidDiagram({ id, chart }: Props) {
 
         mermaid.initialize({
           startOnLoad: false,
+          // Mermaid 12 re-lays out and recolours flowcharts by default. The diagrams
+          // in docs/diagrams/ were laid out around dagre's behaviour (subgraph order,
+          // single-line titles), so keep the layout and look they were drawn for
+          // (Ops 31, D-31-1). A new look would need its own design pass.
+          layout: "dagre",
+          look: "classic",
           theme: theme === "dark" ? "dark" : "default",
           // The diagrams carry their own classDef palette; dark mode receives
           // the equivalent palette through chartForTheme below.
@@ -100,7 +106,10 @@ export function MermaidDiagram({ id, chart }: Props) {
           // Always render at native size; the "fit" view scales the finished SVG
           // with CSS instead. Doing it that way means toggling between fit and
           // actual size costs nothing — no re-render, no second layout pass.
-          flowchart: { useMaxWidth: false, htmlLabels: true },
+          // wrappingWidth and minNodeWidth: mermaid 11's values. 12 lowered the wrap to
+          // 120 px and added a 120 px minimum node width, which re-wraps every label
+          // and re-lays out both flowcharts even with dagre and classic (Ops 31).
+          flowchart: { useMaxWidth: false, htmlLabels: true, wrappingWidth: 200, minNodeWidth: 0 },
           sequence: { useMaxWidth: false },
         });
 
