@@ -51,6 +51,15 @@ def pages():
         "display_value": shown, "formula_version": f"{model}_v1", "signals": []} for model, value, shown in [
             ("piotroski", 6, "6"), ("altman", 1.440319, "1.44"), ("beneish", None, None), ("sloan", -0.025434, "-0.03")])
     result["QSR"]["reverse_dcf"] = {"fiscal_year": 2025, "implied_growth": 0.1702800542}
+    # Ops 37: every pinned Piotroski year lacks Rising Gross Margin, so piotroski_v2
+    # serves no score, the range passed..passed+1, and a band only when both share it.
+    ranges = {("CPB", 2025): (7, 8, None), ("CPB", 2022): (5, 6, "Middle"), ("CPB", 2023): (7, 8, None),
+              ("CPB", 2024): (4, 5, "Middle"), ("QSR", 2023): (6, 7, "Middle"),
+              ("QSR", 2025): (6, 7, "Middle"), ("ZTS", 2025): (5, 6, "Middle")}
+    for (ticker, year), (low, high, band) in ranges.items():
+        s, = [s for s in result[ticker]["scores"] if (s["model"], s["fiscal_year"]) == ("piotroski", year)]
+        s.update(aggregate_value=None, display_value=None, formula_version="piotroski_v2", band_label=band,
+                 score_range={"low": low, "high": high})
     return result
 
 
@@ -69,6 +78,19 @@ def test_a_missing_insufficient_model_is_not_a_verified_absence(golden_check, pa
     install_pages(monkeypatch, golden_check, pages)
     assert golden_check.main("unused") == 1
     assert "FAIL QSR FY2023 beneish" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("served", [
+    {"aggregate_value": 5, "display_value": "5", "score_range": None},  # the v1 lower bound
+    {"score_range": {"low": 5, "high": 7}},                              # a wrong range
+    {"band_label": None},                                                # a certain band withheld
+])
+def test_an_incomplete_piotroski_year_must_be_served_as_its_range(golden_check, pages, monkeypatch, capsys, served):
+    s, = [s for s in pages["ZTS"]["scores"] if s["model"] == "piotroski"]
+    s.update(served)
+    install_pages(monkeypatch, golden_check, pages)
+    assert golden_check.main("unused") == 1
+    assert "FAIL ZTS FY2025 piotroski" in capsys.readouterr().out
 
 
 def test_a_wrong_served_display_cannot_pass(golden_check, pages, monkeypatch, capsys):

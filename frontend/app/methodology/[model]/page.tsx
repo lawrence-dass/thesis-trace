@@ -10,6 +10,7 @@ import { SourceSelection } from "./SourceSelection";
 
 import { apiGet } from "../../lib/api";
 import { modelLabel } from "../../lib/modelLabels";
+import { scoreText, unavailableText, type ScoreRange } from "../../components/ui/scoreFormat";
 
 // No generateStaticParams here, deliberately: it would mark the route static,
 // and the root layout reads the theme cookie, so every request would then fail
@@ -28,6 +29,9 @@ type OverviewScore = {
   model: string;
   fiscal_year: number;
   aggregate_value: number | null;
+  display_value?: string | null;
+  score_range?: ScoreRange | null;
+  band_label?: string | null;
   applicability: string;
   caveat_reason: string | null;
   signals: OverviewSignal[];
@@ -59,11 +63,7 @@ async function getWorkedExample(model: string): Promise<WorkedExample | null> {
     const fiscalYear = overview.verdict.find((v) => v.model === model)?.fiscal_year;
     if (fiscalYear === undefined) return unavailable;
     const run = overview.scores.find((s) => s.model === model && s.fiscal_year === fiscalYear);
-    // A null (or, from an unvalidated payload, undefined) aggregate would
-    // render the closing summary line with the score silently missing
-    // (AD-16: never present a figure that isn't there) — treated the same
-    // as no matching run at all. Loose comparison deliberately catches both.
-    if (!run || run.aggregate_value == null) return unavailable;
+    if (!run || (run.aggregate_value == null && !run.score_range)) return unavailable;
     return { status: "ok", name: overview.name ?? ticker, ticker, run };
   } catch {
     return unavailable;
@@ -251,7 +251,7 @@ export default async function MethodologyPage({ params }: { params: Promise<{ mo
                 {renderWorkedExampleRows(model, m.signals, workedExample.run)}
               </ul>
               <p className="border-t border-[var(--color-border)] pt-3 text-sm font-semibold text-[var(--color-ink)]">
-                = {workedExample.run.aggregate_value} — {modelLabel(m.model ?? model)}, as shown on{" "}
+                = {workedExample.run.score_range ? scoreText(workedExample.run) : workedExample.run.aggregate_value} — {modelLabel(m.model ?? model)}, as shown on{" "}
                 {workedExample.ticker}&rsquo;s report for this year.
               </p>
             </Card>
@@ -303,7 +303,10 @@ function renderWorkedExampleRows(model: string, methodologySignals: Signal[] | u
           );
         })}
         <li className="pt-1 text-[var(--color-ink)]">
-          {passCount} of {signals.length} signals passed → F_SCORE = {run.aggregate_value}.
+          {run.score_range ? (
+            <>{run.score_range.passed} of {signals.length} signals passed · {unavailableText(run.score_range)}.
+              {" "}Possible F-Score: {scoreText(run)}{run.band_label ? ` (${run.band_label})` : ""}.</>
+          ) : <>{passCount} of {signals.length} signals passed → F_SCORE = {run.aggregate_value}.</>}
         </li>
       </>
     );

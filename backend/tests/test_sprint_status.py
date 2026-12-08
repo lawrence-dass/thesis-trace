@@ -146,6 +146,7 @@ CURATED_SECTIONS = (
     "primary_filing_picker_keyed_on_edgar_label",
     "make_user_values_ran_as_shell_code",
     "comparatives_without_an_original_had_no_rule",
+    "piotroski_total_counted_unknown_tests_as_failures",
     "story_13_5a_cpb_segment_concepts_mapped",
     "story_13_5b_segment_payloads_materialized",
     "story_13_5c_segment_kinds_recorded",

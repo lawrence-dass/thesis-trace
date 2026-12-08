@@ -4,13 +4,15 @@ import { Badge, applicabilityLabel, applicabilityVariant, bandTone } from "./ui/
 import { Card } from "./ui/Card";
 import { DISPLAY_DOMAIN, TONE_BG, TONE_SOLID, type BandClass } from "./ui/Gauge";
 import { TrajectoryChip } from "./ui/TrajectoryChip";
-import { exactScore, scoreText } from "./ui/scoreFormat";
+import { exactScore, hasResult, rangeText, scoreText, unavailableText, type ScoreRange } from "./ui/scoreFormat";
 import { ChevronIcon } from "./ui/icons";
 
 export type HistoryYear = {
   fiscal_year: number;
   aggregate_value: number | null;
   display_value: string | null;
+  /** An incomplete Piotroski year's possible scores (Ops 37); null otherwise. */
+  score_range?: ScoreRange | null;
   band_label: string | null;
   formula_version: string | null;
   applicability: string | null;
@@ -32,13 +34,19 @@ export type ModelHistory = {
 
 function ScoreState({ year }: { year: HistoryYear }) {
   return <>
-    {year.aggregate_value !== null && year.band_label ? (
+    {hasResult(year) && year.band_label ? (
       <Badge variant={bandTone(year.band_label)} icon={false}>{year.band_label}</Badge>
     ) : null}
     {year.applicability && year.applicability !== "computed" && year.applicability !== "insufficient_data" ? (
       <Badge variant={applicabilityVariant(year.applicability)}>{applicabilityLabel(year.applicability)}</Badge>
     ) : null}
-    {year.aggregate_value === null ? <span className="text-xs text-[var(--color-ink-faint)]">{year.missing_reason}</span> : null}
+    {year.score_range ? (
+      <span className="text-xs text-[var(--color-ink-faint)]">
+        {unavailableText(year.score_range)}: {year.score_range.unavailable_signals.join(", ")}
+      </span>
+    ) : year.aggregate_value === null ? (
+      <span className="text-xs text-[var(--color-ink-faint)]">{year.missing_reason}</span>
+    ) : null}
   </>;
 }
 
@@ -46,7 +54,9 @@ function ScoreState({ year }: { year: HistoryYear }) {
  * counts and reading come from Python; no score is formatted or classified. */
 export function HistoryChart({ history, label }: { history: ModelHistory; label: string }) {
   const years = [...history.years].reverse();
-  const values = years.flatMap((y) => y.aggregate_value === null ? [] : [y.aggregate_value]);
+  // A range year contributes both bounds to the scale; it is drawn as a bar, never a point.
+  const values = years.flatMap((y) =>
+    y.aggregate_value !== null ? [y.aggregate_value] : y.score_range ? [y.score_range.low, y.score_range.high] : []);
   if (values.length === 0) return null;
   const edges = history.bands.flatMap((b) => [b.min, b.max, b.above, b.below].filter((n): n is number => n != null));
   const domain = DISPLAY_DOMAIN[history.model] ?? [Math.min(...values), Math.max(...values)];
@@ -91,7 +101,16 @@ export function HistoryChart({ history, label }: { history: ModelHistory; label:
         <line key={edge} x1="24" x2="696" y1={y(edge)} y2={y(edge)} stroke="var(--color-border)" strokeDasharray="3 4" />
       ))}
       {segments.map((s, i) => <polyline key={i} data-history-segment points={s.join(" ")} fill="none" stroke="var(--color-ink-muted)" strokeWidth="2" />)}
-      {years.map((year, i) => year.aggregate_value === null ? (
+      {years.map((year, i) => year.aggregate_value === null && year.score_range ? (
+        // Ops 37: an incomplete year spans its possible scores. A point at either end
+        // would draw a bound as the score.
+        <line key={year.fiscal_year} data-history-range={year.fiscal_year} tabIndex={0}
+          x1={x(i)} x2={x(i)} y1={y(year.score_range.high)} y2={y(year.score_range.low)}
+          stroke={TONE_SOLID[bandTone(year.band_label)]} strokeWidth="4" strokeLinecap="round"
+          aria-label={`FY${year.fiscal_year}: ${rangeText(year.score_range)}, ${unavailableText(year.score_range)}; ${year.band_label ?? "band depends on the missing result"}`}>
+          <title>{`FY${year.fiscal_year}: ${rangeText(year.score_range)}, ${unavailableText(year.score_range)}; ${year.band_label ?? "band depends on the missing result"}`}</title>
+        </line>
+      ) : year.aggregate_value === null ? (
         <text key={year.fiscal_year} x={x(i)} y="150" textAnchor="middle" fill="var(--color-ink-faint)" fontSize="12" aria-label={`FY${year.fiscal_year}: ${year.missing_reason}`}>×</text>
       ) : (
         <circle key={year.fiscal_year} cx={x(i)} cy={y(year.aggregate_value)} r="4" tabIndex={0}
@@ -112,7 +131,13 @@ export function HistoryChart({ history, label }: { history: ModelHistory; label:
       ))}</p> : null}
       {history.bands_citation ? <p>Published bands: {history.bands_citation}.</p> : null}
       {history.bands_unavailable_reason ? <p>{history.bands_unavailable_reason}</p> : null}
-      <p>Gaps mark years without a score. Open the year table for exact values and sources.</p>
+      <p>
+        Gaps mark years without a score.
+        {years.some((y) => y.aggregate_value === null && y.score_range)
+          ? " Bars mark years with a test unavailable: they span every score the year could have."
+          : ""}{" "}
+        Open the year table for exact values and sources.
+      </p>
     </figcaption>
   </figure>;
 }
@@ -157,7 +182,8 @@ export function ModelTrendCard({ history, label, lenses, renderYear }: {
           const trajectory = lens?.trajectory;
           const rowName = [
             `FY${year.fiscal_year} ${label} breakdown`, scoreText(year) ?? "No score",
-            year.aggregate_value !== null ? year.band_label : null,
+            hasResult(year) ? year.band_label : null,
+            year.score_range ? unavailableText(year.score_range) : null,
             year.applicability && year.applicability !== "computed" && year.applicability !== "insufficient_data" ? applicabilityLabel(year.applicability) : null,
             year.missing_reason, trajectory?.label,
             trajectory && trajectory.direction !== "insufficient_history" ? `${trajectory.from_fiscal_year !== null ? `FY${trajectory.from_fiscal_year} → ` : ""}FY${trajectory.to_fiscal_year}` : null,

@@ -26,6 +26,7 @@ import type { ReactNode } from "react";
 import conceptLabels from "../lib/conceptLabels.json";
 import signalLabels from "../lib/signalLabels.json";
 import { Badge, signalVariant } from "./ui/Badge";
+import { unavailableText, type ScoreRange, type SignalCoverage } from "./ui/scoreFormat";
 import { CitationChip } from "./ui/CitationChip";
 import { MarketSourceChip, type MarketSourceData } from "./ui/MarketSourceChip";
 import { Term } from "./ui/Term";
@@ -54,6 +55,9 @@ export type BreakdownLens = {
   model: string;
   aggregate_value: number | null;
   display_value?: string | null;
+  /** An incomplete Piotroski year's possible scores (Ops 37); null otherwise. */
+  score_range?: ScoreRange | null;
+  signal_coverage?: SignalCoverage | null;
   signals: BreakdownSignal[];
   /** Absent only while an API older than Ops 13 is deployed: read as "component",
    *  the neutral layout, so nothing is ever claimed to be met by default. */
@@ -140,7 +144,12 @@ function SourcesCell({ signal, cik }: { signal: BreakdownSignal; cik?: string })
 }
 
 function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
-  const met = lens.signals.filter((s) => s.status === "pass").length;
+  const coverage = lens.signal_coverage ?? lens.score_range;
+  const met = coverage?.passed ?? lens.signals.filter((s) => s.status === "pass").length;
+  // Earlier cached API responses include the rows even when they lack coverage counts.
+  const allUnavailable = coverage
+    ? coverage.unavailable === lens.signals.length
+    : lens.signals.every((signal) => signal.status === "insufficient_data");
   return (
     <Fit>
     <table className={TABLE} data-breakdown="condition">
@@ -175,7 +184,9 @@ function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
         <tfoot className="block @3xl:table-footer-group">
           <tr className={FOOT}>
             <td className={`${TD} font-medium text-[var(--color-ink)]`} colSpan={3} data-footer>
-              {met} of {lens.signals.length} met
+              {allUnavailable
+                ? `Insufficient data · ${unavailableText({ unavailable: lens.signals.length })}`
+                : `${met} of ${lens.signals.length} met${coverage?.unavailable ? `, ${unavailableText(coverage)}` : ""}`}
             </td>
           </tr>
         </tfoot>

@@ -37,7 +37,14 @@ import { DataQualityWarnings } from "../../components/DataQualityWarnings";
 import { apiGet, apiGetAtBuild, type ApiSnapshot } from "../../lib/api";
 import { CitationProvider } from "../../components/ui/CitationContext";
 import type { CitationMap } from "../../components/ui/citations";
-import { exactScore, scoreText } from "../../components/ui/scoreFormat";
+import {
+  exactScore,
+  hasResult,
+  scoreText,
+  unavailableText,
+  type ScoreRange,
+  type SignalCoverage,
+} from "../../components/ui/scoreFormat";
 import { isBackdated, newestVerdictYear, verdictYearLabel } from "../../components/ui/verdictYear";
 
 // Report sections (Story 10.1, D12). Order is the reading order AND the nav
@@ -94,6 +101,9 @@ export type LensScore = {
   aggregate_value: number | null;
   /** The formatted score (Ops 11). Optional only while an older API is deployed. */
   display_value?: string | null;
+  /** An incomplete Piotroski year's possible scores (Ops 37); null otherwise. */
+  score_range?: ScoreRange | null;
+  signal_coverage?: SignalCoverage | null;
   band_label: string | null;
   applicability: string;
   signals: Signal[];
@@ -200,6 +210,12 @@ function FreshnessNote({ fiscalYear, periodEnd }: { fiscalYear: number | null; p
   );
 }
 
+function showsBand(score: VerdictItem | LensScore): boolean {
+  if (!score.band_label || !hasResult(score)) return false;
+  return score.applicability === "computed" || (score.applicability === "computed_with_caveat" &&
+    (score.score_range != null || score.signal_coverage?.unavailable === 0));
+}
+
 export function CompactVerdictCard({
   verdict,
   bands,
@@ -229,18 +245,24 @@ export function CompactVerdictCard({
       >
         {scoreText(verdict) ?? "—"}
       </div>
-      {verdict.aggregate_value === null ? (
+      {!hasResult(verdict) ? (
         <Badge variant="pending">Insufficient data</Badge>
       ) : verdict.applicability !== "computed" ? (
         <Badge variant={applicabilityVariant(verdict.applicability)}>{applicabilityLabel(verdict.applicability)}</Badge>
-      ) : verdict.band_label ? (
+      ) : null}
+      {showsBand(verdict) ? (
         <Badge variant={bandTone(verdict.band_label)} icon={false}>
           {verdict.band_label}
         </Badge>
       ) : null}
       {verdict.aggregate_value === null && verdict.missing_signals.length > 0 ? (
         <p className="text-xs leading-snug text-[var(--color-ink-faint)]">
-          Missing: {verdict.missing_signals.map((k) => SIGNAL_LABEL[k] ?? k).join(", ")}
+          {/* Ops 37: a range names its unavailable tests and whether the band holds. */}
+          {verdict.score_range
+            ? `${unavailableText(verdict.score_range)}: ${verdict.missing_signals.map((k) => SIGNAL_LABEL[k] ?? k).join(", ")}. ${
+                verdict.band_label ? `${verdict.band_label} either way.` : "Its band depends on the missing result."
+              }`
+            : `Missing: ${verdict.missing_signals.map((k) => SIGNAL_LABEL[k] ?? k).join(", ")}`}
         </p>
       ) : null}
       {showsCaveatReason(verdict) ? (
@@ -334,21 +356,28 @@ export function LensCard({ lens, explanation, cik }: { lens: LensScore; explanat
           <span className="flex flex-wrap items-center gap-2.5">
             <span className="font-medium text-[var(--color-ink)]">{MODEL_LABEL[lens.model] ?? lens.model}</span>
             <span className="text-xs text-[var(--color-ink-faint)]">FY{lens.fiscal_year}</span>
-            {lens.aggregate_value !== null ? (
+            {hasResult(lens) ? (
               <span
                 className="font-mono text-sm tabular-nums text-[var(--color-ink-muted)]"
-                title={exactScore(lens.aggregate_value)}
+                title={
+                  lens.aggregate_value !== null
+                    ? exactScore(lens.aggregate_value)
+                    : lens.score_range
+                      ? unavailableText(lens.score_range)
+                      : undefined
+                }
               >
-                {scoreText(lens)}
+                {scoreText(lens)}{lens.score_range ? ` · ${unavailableText(lens.score_range)}` : ""}
               </span>
             ) : null}
-            {lens.aggregate_value === null ? (
+            {!hasResult(lens) ? (
               <Badge variant="pending">Insufficient data</Badge>
             ) : lens.applicability !== "computed" ? (
               <Badge variant={applicabilityVariant(lens.applicability)}>
                 {applicabilityLabel(lens.applicability)}
               </Badge>
-            ) : lens.band_label ? (
+            ) : null}
+            {showsBand(lens) ? (
               <Badge variant={bandTone(lens.band_label)} icon={false}>
                 {lens.band_label}
               </Badge>

@@ -46,15 +46,18 @@ def histories_for_scores(
                 fiscal_year=year,
                 aggregate_value=score.aggregate_value if score else None,
                 display_value=score.display_value if score else None,
+                score_range=score.score_range if score else None,
+                signal_coverage=score.signal_coverage if score else None,
                 band_label=score.band_label if score else None,
                 formula_version=score.formula_version if score else None,
                 applicability=score.applicability if score else None,
                 missing_reason=(
-                    None if score and score.aggregate_value is not None else
+                    None if score and score.has_result else
                     _missing_reason(score) if score else "No stored run for this fiscal year."
                 ),
             ))
-        scored = [y for y in years if y.aggregate_value is not None]
+        # An incomplete Piotroski year with a range is a result, not a gap (Ops 37).
+        scored = [y for y in years if y.has_result]
         definitions = []
         for version in dict.fromkeys(s.formula_version for s in by_year.values()):
             raw = spec_raw(version)
@@ -77,8 +80,11 @@ def histories_for_scores(
             latest = scored[0]
             streak = 0
             if reason is None and latest.band_label is not None:
+                # A year continues the streak only with the same KNOWN band: an
+                # incomplete year whose unknowns could change its band has none, so
+                # it ends the streak rather than being assumed to share it (Ops 37).
                 for year in years:
-                    if year.aggregate_value is None or year.band_label != latest.band_label:
+                    if not year.has_result or year.band_label != latest.band_label:
                         break
                     streak += 1
             reading = (

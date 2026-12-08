@@ -20,7 +20,7 @@
 
 import { applicabilityLabel, applicabilityVariant, bandTone, type BadgeVariant } from "./ui/Badge";
 import { TONE_SOLID, domainPct } from "./ui/Gauge";
-import { exactScore, scoreText } from "./ui/scoreFormat";
+import { exactScore, rangeText, scoreText, unavailableText, type ScoreRange, type SignalCoverage } from "./ui/scoreFormat";
 
 export type VerdictItem = {
   model: string;
@@ -29,6 +29,9 @@ export type VerdictItem = {
   aggregate_value: number | null;
   /** The formatted score (Ops 11). Optional only while an older API is deployed. */
   display_value?: string | null;
+  /** An incomplete Piotroski year's possible scores (Ops 37); null otherwise. */
+  score_range?: ScoreRange | null;
+  signal_coverage?: SignalCoverage | null;
   band_label: string | null;
   applicability: string;
   missing_signals: string[];
@@ -64,6 +67,20 @@ export function axisState(v: VerdictItem): AxisState {
       fiscalYear: v.fiscal_year,
     };
   }
+  if (v.aggregate_value === null && v.score_range) {
+    // Ops 37: an incomplete year has bounds, not a point. Plotting either end would
+    // draw a lower (or upper) bound as the score, so it keeps the dashed nominal
+    // spoke and says what IS known: its band when every possible score shares one,
+    // else the range itself.
+    return {
+      model: v.model,
+      label: [rangeText(v.score_range), v.band_label, unavailableText(v.score_range)].filter(Boolean).join(" · "),
+      tone: v.band_label ? bandTone(v.band_label) : "pending",
+      pct: NOMINAL_PCT,
+      dashed: true,
+      fiscalYear: v.fiscal_year,
+    };
+  }
   if (v.aggregate_value === null || !Number.isFinite(v.aggregate_value)) {
     // No value to plot takes precedence over a caveat attached to the run.
     return absenceState(v);
@@ -74,6 +91,12 @@ export function axisState(v: VerdictItem): AxisState {
     return absenceState(v, "Unavailable");
   }
   const pct = domainPct(v.model, v.aggregate_value);
+  const label = v.signal_coverage?.unavailable === 0 ? scoreText(v) : null;
+  if (label !== null && v.band_label) {
+    const parts = [label, v.band_label];
+    if (v.applicability === "computed_with_caveat") parts.push(applicabilityLabel(v.applicability));
+    return { model: v.model, label: parts.join(" · "), tone: bandTone(v.band_label), pct, dashed: false, fiscalYear: v.fiscal_year };
+  }
   if (v.applicability === "computed_with_caveat") {
     // Real position, real tone (from the actual band) — only the label
     // differs, matching the existing Verdict grid card's own choice to show

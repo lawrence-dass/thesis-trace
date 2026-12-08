@@ -26,7 +26,7 @@ from raw_store.market_prices import resolve_fye_price
 from scoring.altman import compute_altman
 from scoring.beneish import compute_beneish
 from scoring.facts import load_facts
-from scoring.piotroski import compute_piotroski, piotroski_band, piotroski_score
+from scoring.piotroski import compute_piotroski, piotroski_band, piotroski_tally
 from scoring.sloan import compute_sloan, sloan_band
 
 
@@ -114,11 +114,20 @@ def _as_run_fields(pair) -> dict:
     return {"applicability": applicability, "caveat_reason": caveat_reason}
 
 
+#: The Piotroski spec new runs use; `make rescore` brings older current runs onto it.
+PIOTROSKI_SPEC = "piotroski_v2"
+
+
 async def score_piotroski(session: AsyncSession, issuer_cik: str, fiscal_year: int) -> ScoreRun:
-    spec = load_spec("piotroski_v1")
+    spec = load_spec(PIOTROSKI_SPEC)
     facts = await load_facts(session, issuer_cik, mapping_version=MAPPING_VERSION)
     outcomes = compute_piotroski(facts, fiscal_year, spec)
-    score = piotroski_score(outcomes)
+    # piotroski_v2 `aggregation` (Ops 37): an exact score only when all nine signals
+    # are known, and a band only when every possible score shares it. The counts stay
+    # derivable from the nine stored results.
+    tally = piotroski_tally(outcomes)
+    score = tally.exact
+    band = piotroski_band(tally, spec)
     applicability, caveat_reason = _applicability(spec, facts, fiscal_year, Applicability.computed)
 
     run = ScoreRun(
@@ -143,7 +152,7 @@ async def score_piotroski(session: AsyncSession, issuer_cik: str, fiscal_year: i
                 signal_key=o.key,
                 value=o.value,
                 status=o.status,
-                band_label=piotroski_band(score, spec) if o.key == "roa_positive" else None,
+                band_label=band if o.key == "roa_positive" else None,
                 threshold_ref=spec.formula_version,
             )
         )

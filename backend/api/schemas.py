@@ -8,6 +8,25 @@ from typing import Literal
 from pydantic import BaseModel, model_validator
 
 
+class SignalCoverageOut(BaseModel):
+    passed: int
+    failed: int
+    unavailable: int
+    unavailable_signals: list[str]
+
+
+class ScoreRangeOut(SignalCoverageOut):
+    """An incomplete Piotroski year: what is known, and the scores it could be (Ops 37).
+
+    Set only when some signals are known and some are not. `low` assumes every
+    unavailable signal fails, `high` that every one passes (piotroski_v2
+    `aggregation`). Counted from the stored results, never by the frontend.
+    """
+
+    low: int
+    high: int
+
+
 class _ScoreDisplay(BaseModel):
     """A score with its exact value and its one display string (Ops 11).
 
@@ -15,10 +34,15 @@ class _ScoreDisplay(BaseModel):
     without the string every headline prints, and a string never ships without a
     value. It does NOT fill a missing string in, because the only value available
     here is a float, and formatting from a float is the defect Ops 11 removed.
+
+    `score_range` (Ops 37) is the third state: no exact value, but a bounded result.
+    It never ships alongside an exact value.
     """
 
     aggregate_value: float | None
     display_value: str | None = None
+    signal_coverage: SignalCoverageOut | None = None
+    score_range: ScoreRangeOut | None = None
 
     @model_validator(mode="after")
     def _display_matches_value(self):
@@ -27,7 +51,19 @@ class _ScoreDisplay(BaseModel):
                 "display_value must be set exactly when aggregate_value is: build it with "
                 "explanation.score_format.format_score from the stored Decimal"
             )
+        if self.score_range is not None and self.aggregate_value is not None:
+            raise ValueError("score_range is only for a year with no exact score")
         return self
+
+    @property
+    def has_result(self) -> bool:
+        """An exact score or a bounded range: either way, something to report.
+
+        The single test for "this year resolved" (verdict selection, history,
+        streaks). Checking `aggregate_value` alone would treat an incomplete
+        Piotroski year as missing and promote an older complete year instead.
+        """
+        return self.aggregate_value is not None or self.score_range is not None
 
 
 class MemberCitation(BaseModel):
@@ -713,6 +749,12 @@ class RunChangeOut(BaseModel):
     #: and its own spec version's bands. The exact values above stay for inspection.
     prior_display: str | None = None
     current_display: str | None = None
+    #: An incomplete Piotroski side's range (Ops 37), set only when that side has no
+    #: exact score: so a change prints "6 -> 6-7", never "6 -> nothing".
+    prior_coverage: SignalCoverageOut | None = None
+    current_coverage: SignalCoverageOut | None = None
+    prior_range: ScoreRangeOut | None = None
+    current_range: ScoreRangeOut | None = None
     prior_band_label: str | None
     current_band_label: str | None
     prior_applicability: str | None

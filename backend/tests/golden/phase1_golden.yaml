@@ -158,7 +158,11 @@ companies:
       # (accession 0001618756-24-000020) and its FY2022 comparative
       # (accession 0001618756-23-000013). See qsr_company_facts.json.
       piotroski:
-        f_score: 6
+        # Ops 37: one signal unavailable, so no exact score; 6-7.
+        f_score: null
+        passed: 6
+        unavailable: 1
+        band: Middle
       sloan:
         accruals_ratio: 0.017123
         band: "Low accruals (higher quality)"
@@ -238,7 +242,11 @@ companies:
       # (accession 0000016875-24-000009) and its FY2022 comparative
       # (accession 0000016875-23-000008). See cp_company_facts.json.
       piotroski:
-        f_score: 6
+        # Ops 37: one signal unavailable, so no exact score; 6-7.
+        f_score: null
+        passed: 6
+        unavailable: 1
+        band: Middle
       sloan:
         accruals_ratio: -0.002738
         band: "Low accruals (higher quality)"
@@ -558,7 +566,11 @@ companies:
       # by-nature variant tags that are not like-for-like with a by-function
       # filer's, so its Piotroski and Sloan runs are computed_with_caveat.
       piotroski:
-        f_score: 6
+        # Ops 37: one signal unavailable, so no exact score; 6-7.
+        f_score: null
+        passed: 6
+        unavailable: 1
+        band: Middle
       sloan:
         accruals_ratio: -0.111528
         band: "Low accruals (higher quality)"
@@ -620,7 +632,11 @@ companies:
         # fails (long_term_debt/total_assets rose FY2024->FY2025: 0.378142 ->
         # 0.409170, driven by CPB's FY2018 Snyder's-Lance-scale debt load
         # still working through the balance sheet).
-        f_score: 7
+        # Ops 37: one signal unavailable, so no exact score; 7-8.
+        f_score: null
+        passed: 7
+        unavailable: 1
+        band: null
       sloan:
         accruals_ratio: -0.035113
         band: "Low accruals (higher quality)"
@@ -700,7 +716,11 @@ companies:
         # $9,042M, a real financing event, not a mapping artifact: total_debt
         # rose by the same ~$2.5B via the total_debt_current_plus_noncurrent
         # derivation).
-        f_score: 5
+        # Ops 37: one signal unavailable, so no exact score; 5-6.
+        f_score: null
+        passed: 5
+        unavailable: 1
+        band: Middle
       sloan:
         accruals_ratio: -0.015553
         band: "Low accruals (higher quality)"
@@ -1117,7 +1137,7 @@ render_checks:
     source_accessions: ["0000016732-21-000103", "0000016732-22-000093"]
     market: {source: tiingo, date: "2022-07-29", close: 49.35, currency: USD}
     expected:
-      piotroski: {f_score: 5}
+      piotroski: {f_score: null, passed: 5, unavailable: 1, band: Middle}
       altman: {z_score: 2.466500}
       beneish: {m_score: -2.700457}
       sloan: {accruals_ratio: -0.035893}
@@ -1127,7 +1147,7 @@ render_checks:
     source_accessions: ["0000016732-22-000093", "0000016732-23-000109"]
     market: {source: tiingo, date: "2023-07-28", close: 46.25, currency: USD}
     expected:
-      piotroski: {f_score: 7}
+      piotroski: {f_score: null, passed: 7, unavailable: 1, band: null}
       altman: {z_score: 2.624182}
       beneish: {m_score: -2.589791}
       sloan: {accruals_ratio: -0.023800}
@@ -1137,7 +1157,7 @@ render_checks:
     source_accessions: ["0000016732-23-000109", "0000016732-24-000130"]
     market: {source: tiingo, date: "2024-07-26", close: 46.75, currency: USD}
     expected:
-      piotroski: {f_score: 4}
+      piotroski: {f_score: null, passed: 4, unavailable: 1, band: Middle}
       altman: {z_score: 1.890526}
       beneish: {m_score: -2.498133}
       sloan: {accruals_ratio: -0.045286}
@@ -1147,7 +1167,7 @@ render_checks:
     source_accessions: ["0001618756-25-000087", "0001618756-26-000017"]
     market: {source: tiingo, date: "2025-12-31", close: 68.23, currency: USD}
     expected:
-      piotroski: {f_score: 6}
+      piotroski: {f_score: null, passed: 6, unavailable: 1, band: Middle}
       altman: {z_score: 1.440319}
       beneish: {m_score: null}
       sloan: {accruals_ratio: -0.025434}

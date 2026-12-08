@@ -144,6 +144,11 @@ class RunDiff:
     signal_changes: list[SignalChange] = field(default_factory=list)
     fact_changes: list[FactChange] = field(default_factory=list)
     version_caveat: str | None = None
+    #: Each side's stored ScoreResult rows, exactly as loaded (Ops 37). The read path
+    #: counts them into an incomplete Piotroski year's range, so "6 -> nothing" can
+    #: print as "6 -> 6-7". Nothing here interprets them.
+    prior_results: list = field(default_factory=list, repr=False)
+    current_results: list = field(default_factory=list, repr=False)
 
     @property
     def has_changes(self) -> bool:
@@ -471,6 +476,7 @@ async def diff_company_since(
                     current_band_label=_run_band_label(cur_results),
                     current_applicability=cur_run.applicability.value,
                     kinds=[ChangeKind.scored_year_added],
+                    current_results=cur_results,
                 )
             )
             continue
@@ -505,6 +511,8 @@ async def diff_company_since(
             version_caveat=_version_caveat(
                 prior_run, cur_run, _mapping_versions(prior_facts), _mapping_versions(cur_facts)
             ),
+            prior_results=prior_results,
+            current_results=cur_results,
         )
 
         # Band first, and kept separate from the aggregate: crossing Grey ->

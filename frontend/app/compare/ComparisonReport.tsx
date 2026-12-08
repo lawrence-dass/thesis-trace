@@ -12,7 +12,7 @@ import { isBackdated, newestVerdictYear, verdictYearLabel } from "../components/
 import { apiGet } from "../lib/api";
 import signalLabels from "../lib/signalLabels.json";
 import { MODEL_LABEL } from "../lib/modelLabels";
-import { exactScore, scoreText } from "../components/ui/scoreFormat";
+import { exactScore, hasResult, rangeText, scoreText, unavailableText } from "../components/ui/scoreFormat";
 
 type Overview = { state: string; ticker?: string; name?: string; verdict?: VerdictItem[] };
 
@@ -36,7 +36,9 @@ async function getOverview(ticker: string): Promise<Overview> {
 
 export function cellKey(v: VerdictItem | undefined): string {
   if (!v) return "—";
-  const classification = v.band_label ?? (v.aggregate_value === null ? "—" : String(v.aggregate_value));
+  const classification =
+    v.band_label ??
+    (v.aggregate_value !== null ? String(v.aggregate_value) : v.score_range ? rangeText(v.score_range) : "—");
   const missing = v.aggregate_value === null ? v.missing_signals.slice().sort().join(",") : "";
   return [v.applicability, classification, missing].join("|");
 }
@@ -47,10 +49,16 @@ function VerdictValue({ verdict }: { verdict: VerdictItem }): ReactNode {
   if (verdict.applicability !== "computed" && verdict.applicability !== "computed_with_caveat") {
     return <Badge variant={applicabilityVariant(verdict.applicability)}>{applicabilityLabel(verdict.applicability)}</Badge>;
   }
-  if (verdict.aggregate_value === null) return <Badge variant="pending">Insufficient data</Badge>;
-  if (verdict.band_label) return <Badge variant={bandTone(verdict.band_label)} icon={false}>{verdict.band_label}</Badge>;
+  if (!hasResult(verdict)) return <Badge variant="pending">Insufficient data</Badge>;
+  if (verdict.band_label) return <>
+    {verdict.signal_coverage?.unavailable === 0 ? <span className="font-mono tabular-nums">{scoreText(verdict)}</span> : null}
+    <Badge variant={bandTone(verdict.band_label)} icon={false}>{verdict.band_label}</Badge>
+  </>;
   return (
-    <span className="font-mono tabular-nums text-[var(--color-ink-muted)]" title={exactScore(verdict.aggregate_value)}>
+    <span
+      className="font-mono tabular-nums text-[var(--color-ink-muted)]"
+      title={verdict.aggregate_value !== null ? exactScore(verdict.aggregate_value) : undefined}
+    >
       {scoreText(verdict)}
     </span>
   );
@@ -69,7 +77,13 @@ export function VerdictCell({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <VerdictValue verdict={verdict} />
+        {verdict.score_range ? (
+          <>
+            <span className="font-mono tabular-nums">{rangeText(verdict.score_range)}</span>
+            {verdict.band_label ? <Badge variant={bandTone(verdict.band_label)} icon={false}>{verdict.band_label}</Badge> : null}
+            <span className="text-xs">{unavailableText(verdict.score_range)}</span>
+          </>
+        ) : <VerdictValue verdict={verdict} />}
         {caveated ? <Badge variant="caveat">Caveat</Badge> : null}
       </div>
       <p
