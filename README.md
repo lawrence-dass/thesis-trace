@@ -105,7 +105,7 @@ The deployment is designed around Vercel, Render, Supabase and GitHub Actions fr
 On this project a passing test suite has repeatedly *not* meant correct numbers, so correctness is checked in layers:
 
 - **Golden dataset.** Nine companies have hand-verified entries for listed fixture years; the four demonstration filers remain `pending_fixture`. The golden file records filed inputs and independent calculations, and the regression harness compares the pipeline with those fixed expectations. Additional independent checks, such as `scripts/verify_sga_golden.py`, import neither scoring nor formula code. This covers the listed years and metrics, not every figure on the live pages.
-- **1,344 backend tests and 405 frontend tests** at v1.0 run in CI, the backend against a real Postgres 17.
+- **1,344 backend tests and 405 frontend tests** (as of December 2026) run in CI, the backend against a real Postgres 17.
 - **Live-data definition of done.** Any change to ingestion, mappings or formulas must be checked against live EDGAR coverage per year (not just "the tag exists") and **rendered in a browser** across filers chosen to exercise different code paths. Several real bugs were caught only at this step after the tests had passed.
 - **Engineering findings log.** Data quirks (a filer switching XBRL tags mid-history, an amendment restating only part of a statement) are recorded with the decision taken, so a deliberate gap isn't later "fixed" into a wrong number.
 
@@ -122,7 +122,7 @@ On this project a passing test suite has repeatedly *not* meant correct numbers,
 
 ## How it was built
 
-ThesisTrace was built **spec-first**: a PRD, then 21 recorded architecture decisions, then epics broken into stories with acceptance criteria. From July 2026 to v1.0 that work spans **10 completed epics, over 110 stories and over 200 merged pull requests**. Every change goes through a branch and a PR, and live-data stories have the stricter definition of done above.
+ThesisTrace was built **spec-first**: a PRD, then 21 recorded architecture decisions, then epics broken into stories with acceptance criteria. From July 2026 to December 2026 that work spans **10 completed epics, over 110 stories and over 200 merged pull requests**. Every change goes through a branch and a PR, and live-data stories have the stricter definition of done above.
 
 **After v1.0:** the rest of the Value lens and the Growth lens, built one real decision at a time, and filing-grounded Q&A. No dates are promised.
 
