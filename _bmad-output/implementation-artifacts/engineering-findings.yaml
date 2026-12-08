@@ -7831,3 +7831,36 @@ comparatives_without_an_original_had_no_rule:
     Ops 34 (rounding pairs) was closed as not needed on dev and production: every rounding pair had no
     original and D-33-2 picked the finer, earlier value. Member facts keep their own
     selection; no ambiguous_member_selection row has ever been raised.
+
+piotroski_total_counted_unknown_tests_as_failures:
+  status: resolved on dev  # Ops 37, #241; production pending (T9)
+  found: 2026-12-08
+  found_by: >
+    v1.0 accuracy audit (docs/v1-release-accuracy-audit.md, finding 1), reproduced on dev.
+  finding: >
+    piotroski_v1 summed passing tests and treated an unavailable test as a fail, so an
+    incomplete year published its lower bound as an exact score and band. Dev, 229
+    current runs: 85 complete, 77 partial with a certain band, 41 partial whose band the
+    unknowns could change, 7 with all nine unknown shown as "0, Weak" (BCE FY2015,
+    CCJ FY2015, CP FY2007, OTEX FY2006, QSR FY2011, SHOP FY2014, SU FY2015).
+  fix: >
+    piotroski_v2 (Lawrence, 2026-12-08: "range + band if certain"): exact score only
+    with all nine known; otherwise the range passed..passed+unavailable, a band only when
+    both ends share it, and insufficient data when nothing is known. The range is
+    derived from stored results (no migration). make rescore also re-scores current runs
+    on an older spec that the scoreable-year loop no longer reaches: the seven "0, Weak"
+    years were first years without a prior year, still on 2026-08-21 v1 runs. A range
+    year, and the year after it, carry no trend arrow.
+  verification: >
+    Dev 2026-12-08: make rescore, then all 229 current Piotroski runs on piotroski_v2;
+    the seven store no score and no band. scripts/check_page_against_golden.py against
+    :8001: 188 scores read, 0 failed (CPB FY2022 5-6 Middle, FY2023 7-8 no band,
+    FY2024 4-5 Middle, FY2025 7-8 no band; QSR FY2023 and FY2025 6-7 Middle; ZTS FY2025
+    5-6 Middle). Browser, :3001: ZTS headline "5-6 Middle, 1 test unavailable: Rising
+    Gross Margin. Middle either way.", 15 range bars; CPB "7-8 ... Its band depends on
+    the missing result."; BCE FY2015 "Insufficient data: missing ..." with no 0/Weak.
+    What-changed on dev: one filer (OTEX) lists v1 to v2 rows, each under the rule-change
+    caveat. No EDGAR fetch was needed: the change reads stored results only.
+  open: >
+    Rewards/risks still skips a year with no exact score (a certain band would need a
+    rewards_risks spec change); no latest year needs it today. Backlog.

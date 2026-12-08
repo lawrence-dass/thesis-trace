@@ -1,6 +1,6 @@
 # Ops 37: an incomplete Piotroski score never shows a definite number
 
-Status: in-progress
+Status: review
 Date: 2026-12-08
 Issue: closes #241 (M3: v1.0 released, due 2027-01-15). Release blocker for #194.
 
@@ -68,23 +68,34 @@ insufficient data.
 - [x] T1 Spec v2 + aggregation functions in `scoring/piotroski.py`, unit tests with literal
       expectations (complete, partial-certain, partial-uncertain, nothing known, 9 fails).
 - [x] T2 Runner stores per AC 2; methodology/version references move to v2.
-- [ ] T2b Golden `render_checks` and `scripts/check_page_against_golden.py` accept a
+- [x] T2b Golden `render_checks` and `scripts/check_page_against_golden.py` accept a
       range: all six required years (CPB FY2022-25, QSR FY2025, ZTS FY2025) lack the
       gross-margin test, so their pinned `f_score` values are lower bounds.
-- [ ] T3 API: counts and range on every Piotroski-carrying schema (AC 3).
-- [ ] T4 Downstream: history streaks, trajectory, what-changed, rewards/risks,
+- [x] T3 API: counts and range on every Piotroski-carrying schema (AC 3).
+- [x] T4 Downstream: history streaks, trajectory, what-changed, rewards/risks,
       explanation template (AC 5).
-- [ ] T5 Frontend surfaces (AC 4) with tests.
-- [ ] T6 README row (AC 6); commit the two audit docs on this branch.
-- [ ] T7 Dev rescore and browser check of the AC 7 years; record the finding.
-- [ ] T8 Checks after the last edit, mutations, PR closing #241, Codex one-liner.
+- [x] T5 Frontend surfaces (AC 4) with tests.
+- [x] T6 README row (AC 6); commit the two audit docs on this branch.
+- [x] T7 Dev rescore and browser check of the AC 7 years; record the finding.
+- [x] T8 Checks after the last edit, mutations, PR closing #241, Codex one-liner.
 - [ ] T9 After merge, with a yes for each step: production deploy and rescore, then
       verify the seven years on the production API.
 
 ## Verification
 
-(filled in as tasks complete)
+Recorded in `engineering-findings.yaml` (`piotroski_total_counted_unknown_tests_as_failures`).
+Two things the browser check found, both fixed on this branch: the seven "0, Weak" years
+were stale v1 runs `make rescore` never reached (it now re-scores current runs on an older
+spec), and a range year showed "No prior year" beside it (a range year and the next year
+now carry no trend arrow). Suite counts and mutations are in the PR body.
 
 ## Review focus
 
-(filled in at T8)
+- `scoring/rescore.py::_restore_stale_piotroski` runs on production at T9: it re-scores
+  only current Piotroski runs whose formula_version differs from v2, and skips (with a
+  printed line) a year with no canonical fact left.
+- `has_result` replaced `aggregate_value is not None` in verdict selection, history and
+  streaks; a missed caller would headline an older complete year over a newer range.
+- The history chart's range bar and the verdict glyph's dashed spoke are visual: checked
+  on ZTS and CPB in a browser only, not by a screenshot test.
+- Not verified: production (T9), and what-changed volume there (dev: OTEX only).
