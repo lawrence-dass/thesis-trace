@@ -50,7 +50,10 @@ function VerdictValue({ verdict }: { verdict: VerdictItem }): ReactNode {
     return <Badge variant={applicabilityVariant(verdict.applicability)}>{applicabilityLabel(verdict.applicability)}</Badge>;
   }
   if (!hasResult(verdict)) return <Badge variant="pending">Insufficient data</Badge>;
-  if (verdict.band_label) return <Badge variant={bandTone(verdict.band_label)} icon={false}>{verdict.band_label}</Badge>;
+  if (verdict.band_label) return <>
+    {verdict.signal_coverage?.unavailable === 0 ? <span className="font-mono tabular-nums">{scoreText(verdict)}</span> : null}
+    <Badge variant={bandTone(verdict.band_label)} icon={false}>{verdict.band_label}</Badge>
+  </>;
   return (
     <span
       className="font-mono tabular-nums text-[var(--color-ink-muted)]"

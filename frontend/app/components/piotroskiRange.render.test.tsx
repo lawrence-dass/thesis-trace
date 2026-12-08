@@ -115,6 +115,14 @@ describe("verdict glyph", () => {
 });
 
 describe("comparison", () => {
+  it("keeps zero visible on the comparison and glyph when all nine tests failed", () => {
+    const complete = verdict({ aggregate_value: 0, display_value: "0", band_label: "Weak", score_range: null,
+      signal_coverage: { passed: 0, failed: 9, unavailable: 0, unavailable_signals: [] }, missing_signals: [] });
+    expect(axisState(complete)).toMatchObject({ label: "0 · Weak", dashed: false });
+    const { container } = render(<VerdictCell verdict={complete} />);
+    expect(container.textContent).toContain("0Weak");
+  });
+
   it("shows the range and missing-test count alongside a certain comparison band", () => {
     const { container } = render(<VerdictCell verdict={verdict({})} />);
     expect(container.textContent).toContain("5–6");

@@ -20,7 +20,7 @@
 
 import { applicabilityLabel, applicabilityVariant, bandTone, type BadgeVariant } from "./ui/Badge";
 import { TONE_SOLID, domainPct } from "./ui/Gauge";
-import { exactScore, rangeText, scoreText, unavailableText, type ScoreRange } from "./ui/scoreFormat";
+import { exactScore, rangeText, scoreText, unavailableText, type ScoreRange, type SignalCoverage } from "./ui/scoreFormat";
 
 export type VerdictItem = {
   model: string;
@@ -31,6 +31,7 @@ export type VerdictItem = {
   display_value?: string | null;
   /** An incomplete Piotroski year's possible scores (Ops 37); null otherwise. */
   score_range?: ScoreRange | null;
+  signal_coverage?: SignalCoverage | null;
   band_label: string | null;
   applicability: string;
   missing_signals: string[];
@@ -105,7 +106,8 @@ export function axisState(v: VerdictItem): AxisState {
     };
   }
   if (v.band_label) {
-    return { model: v.model, label: v.band_label, tone: bandTone(v.band_label), pct, dashed: false, fiscalYear: v.fiscal_year };
+    const label = v.signal_coverage?.unavailable === 0 ? `${scoreText(v)} · ${v.band_label}` : v.band_label;
+    return { model: v.model, label, tone: bandTone(v.band_label), pct, dashed: false, fiscalYear: v.fiscal_year };
   }
   return {
     model: v.model,
