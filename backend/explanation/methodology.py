@@ -13,7 +13,7 @@ from canonicalization.mappings import DERIVATION_RULES
 from formulas.engine import load_spec
 
 MODEL_TO_SPEC = {
-    "piotroski": "piotroski_v1",
+    "piotroski": "piotroski_v2",
     "altman": "altman_v1",
     "beneish": "beneish_v1",
     "sloan": "sloan_v1",

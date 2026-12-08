@@ -61,9 +61,12 @@ insufficient data.
 
 ## Tasks
 
-- [ ] T1 Spec v2 + aggregation functions in `scoring/piotroski.py`, unit tests with literal
+- [x] T1 Spec v2 + aggregation functions in `scoring/piotroski.py`, unit tests with literal
       expectations (complete, partial-certain, partial-uncertain, nothing known, 9 fails).
-- [ ] T2 Runner stores per AC 2; methodology/version references move to v2.
+- [x] T2 Runner stores per AC 2; methodology/version references move to v2.
+- [ ] T2b Golden `render_checks` and `scripts/check_page_against_golden.py` accept a
+      range: all six required years (CPB FY2022-25, QSR FY2025, ZTS FY2025) lack the
+      gross-margin test, so their pinned `f_score` values are lower bounds.
 - [ ] T3 API: counts and range on every Piotroski-carrying schema (AC 3).
 - [ ] T4 Downstream: history streaks, trajectory, what-changed, rewards/risks,
       explanation template (AC 5).

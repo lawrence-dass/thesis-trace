@@ -112,13 +112,60 @@ def compute_piotroski(facts: FactLookup, fiscal_year: int, spec: FormulaSpec) ->
     return outcomes
 
 
-def piotroski_score(outcomes: list[SignalOutcome]) -> int:
-    """F-Score = count of passing signals (insufficient_data does not count)."""
-    return sum(1 for o in outcomes if o.status == SignalStatus.pass_)
+@dataclass(frozen=True)
+class PiotroskiTally:
+    """The nine outcomes counted three ways (piotroski_v2 `aggregation`, Ops 37).
+
+    v1 summed passes alone, so an unavailable signal acted as a failure. Keeping the
+    three counts apart is what lets an incomplete year say what it does and does not
+    know instead of printing its lower bound as the score.
+    """
+
+    passed: int
+    failed: int
+    unavailable: int
+
+    @property
+    def complete(self) -> bool:
+        return self.unavailable == 0
+
+    @property
+    def low(self) -> int:
+        """Lowest possible score: every unavailable signal would fail."""
+        return self.passed
+
+    @property
+    def high(self) -> int:
+        """Highest possible score: every unavailable signal would pass."""
+        return self.passed + self.unavailable
+
+    @property
+    def exact(self) -> int | None:
+        """The F-Score, only when all nine signals are known."""
+        return self.passed if self.complete else None
 
 
-def piotroski_band(score: int, spec: FormulaSpec) -> str | None:
+def piotroski_tally(outcomes: list[SignalOutcome]) -> PiotroskiTally:
+    return PiotroskiTally(
+        passed=sum(1 for o in outcomes if o.status == SignalStatus.pass_),
+        failed=sum(1 for o in outcomes if o.status == SignalStatus.fail),
+        unavailable=sum(1 for o in outcomes if o.status == SignalStatus.insufficient_data),
+    )
+
+
+def _band_of(score: int, spec: FormulaSpec) -> str | None:
     for cls in spec.raw.get("bands", {}).get("classes", []):
         if cls.get("min", 0) <= score <= cls.get("max", 9):
             return cls["label"]
     return None
+
+
+def piotroski_band(tally: PiotroskiTally, spec: FormulaSpec) -> str | None:
+    """The band every possible score shares, else None.
+
+    A complete year's range is one score, so this is its ordinary band. An incomplete
+    year gets a band only when the unknowns cannot move it; all nine unavailable spans
+    0-9 and gets none.
+    """
+    low_band = _band_of(tally.low, spec)
+    return low_band if low_band == _band_of(tally.high, spec) else None

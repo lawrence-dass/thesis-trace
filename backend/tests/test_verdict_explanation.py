@@ -107,7 +107,7 @@ async def test_methodology_reads_versioned_spec(seeded_app) -> None:
     async with AsyncClient(transport=ASGITransport(app=seeded_app), base_url="http://test") as client:
         body = (await client.get("/api/methodology/piotroski")).json()
     assert body["state"] == "ok"
-    assert body["formula_version"] == "piotroski_v1"
+    assert body["formula_version"] == "piotroski_v2"
     assert "net_income" in body["inputs"]
     assert "Piotroski" in body["source"]
 

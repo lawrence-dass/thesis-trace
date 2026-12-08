@@ -1,0 +1,91 @@
+# Piotroski F-Score — versioned formula spec (AD-5).
+# Source: Piotroski, J. (2000) "Value Investing: The Use of Historical Financial
+# Statement Information to Separate Winners from Losers", Journal of Accounting Research.
+#
+# v2 (Ops 37, 2026-12-08): the nine signals, their inputs and the bands are unchanged
+# from v1. Only the aggregation changed. v1 counted passing signals whatever the
+# coverage, so an unavailable signal acted as a failure: a partial year showed a lower
+# bound as if it were exact, and a year with all nine unavailable showed "0, Weak"
+# (v1 accuracy audit, finding 1). See `aggregation` below.
+model: piotroski
+formula_version: piotroski_v2
+# Each signal is a condition the company meets or does not (Ops 12).
+signal_kind: condition
+description: >
+  Nine binary financial-strength signals across profitability, leverage/liquidity,
+  and operating efficiency, summed to a 0-9 F-Score. Each signal is stored
+  individually (FR-3); a missing input yields status insufficient_data, never a
+  defaulted 0 (AD-16). The score is exact only when all nine signals are known.
+
+rounding:
+  mode: ROUND_HALF_EVEN   # shared decimal engine, never per-module (AD-15/AD-5)
+  ratio_places: 6
+
+missing_data_policy: insufficient_data   # a signal lacking an input is insufficient_data
+divide_by_zero_policy: insufficient_data # a zero denominator yields insufficient_data
+
+# How the nine outcomes become a score and a band (Lawrence, 2026-12-08).
+#   complete (no insufficient_data): the exact score = passes, and its band.
+#   incomplete: no exact score. The possible scores run from `passes` (every unknown
+#     fails) to `passes + unavailable` (every unknown passes). A band is published
+#     only when both ends fall in the same class, so it holds whatever the unknowns
+#     turn out to be. All nine unavailable spans 0-9, so it has no band.
+aggregation:
+  exact_score_requires: all_signals_known
+  incomplete_range: [passes, passes_plus_unavailable]
+  incomplete_band: only_when_range_within_one_class
+
+# Canonical concepts consumed (see canonicalization/mappings/specs/).
+#
+# This list must match what scoring/piotroski.py actually reads — it is not just
+# documentation. scoring/runner.py checks it to decide whether a run consumed an input
+# that is not comparable across filers, and the methodology page publishes it as the
+# model's inputs. gross_profit, long_term_debt and revenue were missing until
+# 2026-08-02: the leverage, margin and asset-turnover signals read them, so the
+# comparability check could not have fired on any of the three.
+inputs:
+  - net_income
+  - total_assets
+  - cash_from_operations
+  - current_assets
+  - current_liabilities
+  - shares_outstanding
+  - gross_profit
+  - long_term_debt
+  - revenue
+
+# The 9 signal_keys (stable vocabulary, AD-18).
+signals:
+  - key: roa_positive
+    description: Return on assets (net_income / total_assets) is positive.
+  - key: cfo_positive
+    description: Cash from operations is positive.
+  - key: roa_increasing
+    description: ROA increased year over year.
+  - key: accruals
+    description: Cash from operations / total_assets exceeds ROA (earnings quality).
+  - key: leverage_decreasing
+    description: Long-term debt ratio decreased year over year.
+  - key: current_ratio_increasing
+    description: Current ratio increased year over year.
+  - key: shares_not_diluted
+    description: Shares outstanding did not increase year over year.
+  - key: gross_margin_increasing
+    description: Gross margin increased year over year.
+  - key: asset_turnover_increasing
+    description: Asset turnover increased year over year.
+
+# Cited verdict bands, per the model's own published classification (AD-12).
+# Faithful to Piotroski (2000): Strong 8-9, Weak 0-1; 2-7 shown as Middle/mixed.
+bands:
+  citation: "Piotroski (2000), Journal of Accounting Research"
+  classes:
+    - label: Strong
+      min: 8
+      max: 9
+    - label: Middle
+      min: 2
+      max: 7
+    - label: Weak
+      min: 0
+      max: 1
