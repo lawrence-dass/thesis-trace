@@ -410,9 +410,11 @@ January would mean exactly the "wide but shallow research dashboard" D9 exists t
 - The fundamentals breakdown re-presents canonical facts and is not part of the golden set.
 
 **Deliberately left out of v1.0** (all backlog, none on a milestone, as decided 2026-12-07).
-*Update 2026-12-08 (Ops 36): all four were fixed and closed before release, so v1.0 ships
-with none of them: #213 by #224, #215 by #229, #219 by #228, #222 by #226. The katex
-advisory below went with mermaid 12 (#229). The original entries are kept as decided:*
+*Update 2026-12-08 (Ops 36): all four issue records are closed. #213 was fixed by #224,
+#219 by #228, and #222 by #226. #229 shipped the Mermaid part of #215 and removed the
+katex advisory below; it did not upgrade Vitest. Vitest remains on 3.2.7, with its
+test-only advisories and major upgrade still unimplemented. Issue closure does not
+mean that upgrade shipped. The original entries are kept as decided:*
 - #213 Production DB pool can hold all 15 Supabase session slots. Caused one failed deploy
   start (retried live, nothing user-visible). Promote if a 500 or failed deploy recurs.
 - #215 vitest 3 → 5 and mermaid 11 → 12. Includes the one accepted production advisory:

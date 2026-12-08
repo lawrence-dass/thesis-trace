@@ -99,15 +99,17 @@ quite true), **gap** (true but a shipped feature is missing from the README).
 | 31 | Screenshots (10, 37) | `docs/images/*.png` last changed 2026-11-24, before the fundamentals (Ops 19-20) and score-trend (Ops 21) redesigns | **stale** |
 
 **Found beyond the README.** D13's "Deliberately left out of v1.0" list names #213, #215,
-#219 and #222 as backlog. All four were fixed and closed on 2026-12-07 (PRs #224, #229,
-#228, #226), and #233 merged as #239 on 2026-12-08. No backlog issue is open: #194 is
+#219 and #222 as backlog. All four issue records closed on 2026-12-07, but #229 only
+shipped the Mermaid part of #215; Vitest remains 3.2.7. The other fixes shipped in
+#224, #228 and #226, and #233 merged as #239 on 2026-12-08. At the audit time #194 was
 the only open issue in the repository. AC 2 asks the README to agree with D13, so D13's
 list must be corrected before the README can quote it.
 
 ### T2 Rewrite
 
 - **D13:** the left-out list keeps its four entries as decided, under a dated note that
-  each was fixed before release (#213 by #224, #215 by #229, #219 by #228, #222 by #226).
+  the issue records closed before release (#213 by #224, #219 by #228, #222 by #226;
+  #229 shipped only #215's Mermaid part, with Vitest still 3.2.7).
   The katex line was checked, not assumed: `package-lock.json` resolves mermaid 12.4.1 and
   katex 0.18.10, outside the advisory's 0.11.0–0.18.1 (Ops 31 T2).
 - **README**, each audit finding:
@@ -183,7 +185,7 @@ added.
   `test_inline_xbrl.py` preserves Company Facts on a source conflict, while
   `test_competing_same_year_amendments_remain_ambiguous` keeps an earlier selection
   when a new conflict appears. Neither case guarantees a blank figure.
-- [ ] **Blocking, AC 2 — incomplete dependency upgrade (`foundational-decisions.md:413`).**
+- [x] **Blocking, AC 2 — incomplete dependency upgrade (`foundational-decisions.md:413`).**
   #215 is closed, but #229's body and Ops 31 explicitly shipped only Mermaid; Vitest
   remains `^3.2.7`. Record closure separately from implementation, without upgrading
   dependencies or reopening the issue.
