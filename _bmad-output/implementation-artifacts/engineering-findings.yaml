@@ -7839,8 +7839,8 @@ piotroski_total_counted_unknown_tests_as_failures:
     v1.0 accuracy audit (docs/v1-release-accuracy-audit.md, finding 1), reproduced on dev.
   finding: >
     piotroski_v1 summed passing tests and treated an unavailable test as a fail, so an
-    incomplete year published its lower bound as an exact score and band. Dev, 229
-    current runs: 85 complete, 77 partial with a certain band, 41 partial whose band the
+    incomplete year published its lower bound as an exact score and band. The 13 release
+    filers accounted for 210 development runs: 85 complete, 77 partial with a certain band, 41 partial whose band the
     unknowns could change, 7 with all nine unknown shown as "0, Weak" (BCE FY2015,
     CCJ FY2015, CP FY2007, OTEX FY2006, QSR FY2011, SHOP FY2014, SU FY2015).
   fix: >
