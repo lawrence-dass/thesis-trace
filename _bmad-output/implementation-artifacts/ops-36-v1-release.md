@@ -189,10 +189,12 @@ added.
   #215 is closed, but #229's body and Ops 31 explicitly shipped only Mermaid; Vitest
   remains `^3.2.7`. Record closure separately from implementation, without upgrading
   dependencies or reopening the issue.
-- [ ] **Blocking, AC 1 — missing-data aggregate claim (`README.md:28`).**
+- [x] **Blocking, AC 1 — missing-data aggregate claim (`README.md:28`).**
   `scoring/piotroski.py:piotroski_score` counts passing signals even when others are
   unavailable, so a signal's `insufficient_data` does not always propagate to a missing
-  aggregate score. Document that limitation rather than change the scorer here.
+  aggregate score. A read-only reproduction with an empty `FactLookup` returned
+  9 `insufficient_data` signals and aggregate 0. Documented that limitation rather
+  than changing the scorer here; release accuracy triage remains on hold separately.
 - [ ] **Blocking, AC 1 — incomplete claims audit (`T1`, rows 1-31).** Add checked
   evidence for read/write separation, cache misses/failures, free-tier design and
   keep-alive policy, golden verification scope, development-DB refusal and local ports.
