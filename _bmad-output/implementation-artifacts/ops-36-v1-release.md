@@ -15,8 +15,11 @@ then tag and publish v1.0.
 ## Boundaries
 
 - Documentation and screenshots only. No code, data, spec, migration or deploy change.
-- No new work is promised. Anything v1.0 leaves out points at an existing backlog issue
-  (D13's #213, #215, #219, #222; #233 is backlog too). Nothing joins a milestone.
+- No new work is promised, and nothing joins a milestone. What v1.0 does not build is
+  named as D13 names it (the rest of Value, Growth, filing Q&A), with no dates.
+- D13's "deliberately left out" list (#213, #215, #219, #222) was fixed on 2026-12-07.
+  Correcting that list is in scope (Lawrence, 2026-12-08), because AC 2 needs the README
+  to agree with D13. The original decision text stays readable.
 - Every claim is checked against the code, the live production API or GitHub. None is
   written from memory, including the counts.
 - Tagging, publishing the release and closing milestones are outward-facing: each needs
@@ -31,8 +34,9 @@ then tag and publish v1.0.
    providers, the test counts, the project counts, and the "how it was built" status.
 2. **v1.0 scope stated.** The README says what v1.0 ships per D13 (Quality/Health and
    Integrity & Evidence in full; Value: reverse DCF only; Growth: none yet), which filers
-   are hand-verified (9) and which are not (4, `pending_fixture`), and links the known
-   limits to their backlog issues. The wording agrees with D13; it does not restate it.
+   are hand-verified (9) and which are not (4, `pending_fixture`), and what is not built
+   yet. The wording agrees with D13, and D13's left-out list records that its four issues
+   were fixed before release, each with its PR.
 3. **Screenshots are current.** `docs/images/compare.png` and `company-report.png` are
    re-taken from production at one stated width and theme, and their alt text describes
    what they show.
@@ -40,14 +44,14 @@ then tag and publish v1.0.
    in-page anchors, repository files), checked rather than assumed.
 5. **Checks pass after the last edit** (`make test`, `make lint`, `make web-test`), and
    the PR carries the session handover (Git rule 6).
-6. **After merge, with a yes for each:** an annotated tag `v1.0` on the merge commit on
+6. **After merge, with a yes for each:** an annotated tag `v1.0.0` (Lawrence, 2026-12-08) on the merge commit on
    `main`; a GitHub release from it whose notes summarise what ships, how it is verified,
    and what is left out (with issue links); then milestones M1, M2 and M3 closed.
 
 ## Tasks
 
-- [ ] T1 Claims audit: table of every README claim against code, production API, GitHub.
-- [ ] T2 Rewrite the stale lines; add the v1.0 scope and limits (AC 2).
+- [x] T1 Claims audit: table of every README claim against code, production API, GitHub.
+- [x] T2 Correct D13's left-out list; rewrite the stale lines; add the v1.0 scope (AC 2).
 - [ ] T3 Re-take both screenshots from production; update alt text.
 - [ ] T4 Check every link; run the checks; commit; PR closing #194 with the handover.
 - [ ] T5 After merge: tag, release notes, release, milestones; one yes per step.
@@ -99,6 +103,26 @@ quite true), **gap** (true but a shipped feature is missing from the README).
 #228, #226), and #233 merged as #239 on 2026-12-08. No backlog issue is open: #194 is
 the only open issue in the repository. AC 2 asks the README to agree with D13, so D13's
 list must be corrected before the README can quote it.
+
+### T2 Rewrite
+
+- **D13:** the left-out list keeps its four entries as decided, under a dated note that
+  each was fixed before release (#213 by #224, #215 by #229, #219 by #228, #222 by #226).
+  The katex line was checked, not assumed: `package-lock.json` resolves mermaid 12.4.1 and
+  katex 0.18.10, outside the advisory's 0.11.0–0.18.1 (Ops 31 T2).
+- **README**, each audit finding:
+  - #5 rounding: now "a mode named in its spec (`ROUND_HALF_EVEN` for the four models)".
+  - #15 gap: added fundamentals, acquired brands (carrying value and write-downs, as
+    `AcquiredBrands.tsx` shows them), data-quality warnings, and source selection.
+    "Trajectory" became "trend" to match `ModelTrendCard`.
+  - #18 gap: Bank of Canada FX added to the diagram and the write-path sentence.
+  - #21 tests: 1,344 / 405, to be re-measured in T4 after the last edit.
+  - #24, #25: "10 completed epics, over 110 stories, over 200 merged pull requests";
+    "In progress" replaced by an "After v1.0" line with no dates. The rounded-down
+    counts stay true as this story and any fix PR add to them.
+  - #29 gap: `pipeline/`, `data_quality/`, `segments/`, `fundamentals/` added.
+- **New "What v1.0 covers" section** (AC 2): D13's lens table, condensed, linked to D13,
+  plus which filers are hand-verified. It names what is not built, without dates.
 
 ## Review focus
 
