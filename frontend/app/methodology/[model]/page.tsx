@@ -6,6 +6,7 @@ import { Term } from "../../components/ui/Term";
 import { TERM_DEFINITIONS, type TermId } from "../../components/ui/termDefinitions";
 import { BENEISH_COEFFICIENTS, BENEISH_CONSTANT, WHY_IT_WORKS, WORKED_EXAMPLE_TICKER } from "./narratives";
 import { ReverseDcfMethodology, type ReverseDcfMethodologyPayload } from "./ReverseDcfMethodology";
+import { SourceSelection } from "./SourceSelection";
 
 import { apiGet } from "../../lib/api";
 import { modelLabel } from "../../lib/modelLabels";
@@ -223,6 +224,8 @@ export default async function MethodologyPage({ params }: { params: Promise<{ mo
           </div>
         </section>
       ) : null}
+
+      <SourceSelection />
 
       {workedExample ? (
         <section className="space-y-3">

@@ -75,17 +75,18 @@ def test_a_precision_pair_is_one_figure_within_half_a_coarse_unit(values: tuple,
     assert mod.is_precision_pair(values) is pair
 
 
-def test_the_shipped_spec_holds_15_reader_facing_dispositions() -> None:
-    # 34 at 13.8b; Ops 32 removed SHOP's 19, which canonicalization now resolves itself.
+def test_the_shipped_spec_holds_1_reader_facing_disposition() -> None:
+    # 34 at 13.8b; Ops 32 removed SHOP's 19 and Ops 33 BCE's 2, CP's 9 and KO's 3, which
+    # canonicalization now resolves itself.
     entries = mod.load_entries(SPEC)
-    assert len(entries) == 15
-    assert len({e.key for e in entries}) == 15
+    assert len(entries) == 1
+    assert len({e.key for e in entries}) == 1
     by_ticker = {}
     for e in entries:
         by_ticker[e.ticker] = by_ticker.get(e.ticker, 0) + 1
-    assert by_ticker == {"OTEX": 1, "BCE": 2, "CP": 9, "KO": 3}
+    assert by_ticker == {"OTEX": 1}
     verdicts = sorted(e.verdict for e in entries)
-    assert verdicts.count("resolved") == 1 and verdicts.count("accepted") == 14
+    assert verdicts == ["resolved"]
     for e in entries:
         assert e.cause and e.evidence
         # The cause is rendered on the page: no story numbers or finding keys.

@@ -7,14 +7,24 @@ ordered rules:
      `_filing_period_years`) over a restated comparative carried in a later filing;
   1a. within that tier, a same-year amendment (10-K/A or 40-F/A) over the original
      it amends; competing amendments remain ambiguous;
+  1b. in every tier, an amendment replaces the filing it amends for every year that
+     filing carries, not only its own (D-33-1, Ops 33): that filing's candidates are
+     dropped only for the same source concept, unit and exact period shown in the
+     amendment. A fallback measurement does not restate a preferred concept.
+     "The filing it amends" is the
+     one original of the same form family and reporting period filed before it
+     (`_amended_originals`); an amendment showing no figure (Part III) drops nothing;
   2. concept priority (when several source XBRL concepts map to one canonical
      concept — e.g. shares_outstanding's CommonStockSharesOutstanding-first,
      WeightedAverageNumberOfSharesOutstandingBasic-fallback chain — the lower
      priority number wins outright rather than being compared for ambiguity
      against a fundamentally different measurement);
+  2a. with no original (every candidate a comparative), the earliest annual report
+     showing the figure, by filing date (D-33-2, Ops 33). An amendment takes the date
+     of the filing it amends. Never applies within the originally-filed tier;
   3. higher `decimals` precision;
   4. earliest `fetched_at` as a stable final tiebreak.
-Ambiguity (distinct values tied through rule 2 — including a Company-Facts-vs-
+Ambiguity (distinct values tied through rule 2a — including a Company-Facts-vs-
 Inline-XBRL conflict on the *same* source concept, AD-4) writes a
 `data_quality_issues` row with status needs_review — never a defaulted guess
 (AD-3). Canonical facts are derived, never mutated in place; a mapping-version
@@ -57,7 +67,12 @@ from canonicalization.mappings import (
     SOURCE_TO_CANONICAL,
     is_excluded,
 )
-from canonicalization.taxonomies import FINANCIAL_TAXONOMIES, ORIGINAL_ANNUAL_FORM_TYPES, is_amendment
+from canonicalization.taxonomies import (
+    AMENDMENT_TO_ORIGINAL,
+    FINANCIAL_TAXONOMIES,
+    ORIGINAL_ANNUAL_FORM_TYPES,
+    is_amendment,
+)
 
 # A 10-K's own accession routinely tags BOTH the true annual duration figure
 # AND quarterly sub-periods under the exact same (fy, fp="FY") label — e.g. a
@@ -134,10 +149,10 @@ def _issuer_fye_dates(filings: dict[str, Filing]) -> frozenset[date]:
     )
 
 
-def _filing_period_years(
+def _filing_period_ends(
     filings: dict[str, Filing], raw_facts: list[RawFact]
-) -> dict[str, int | None]:
-    """The year each filing actually reports, from its own facts (Ops 32).
+) -> dict[str, date | None]:
+    """The period each filing actually reports, from its own facts (Ops 32).
 
     AD-3's "as originally filed" compares a figure's year (`period_end.year`) with its
     filing's year, so both must be measured the same way. `Filing.fiscal_year` is
@@ -176,11 +191,48 @@ def _filing_period_years(
             continue  # a comparative year, or guidance ending after the year end
         if rf.period_end > statement_ends.get(rf.accession_number, date.min):
             statement_ends[rf.accession_number] = rf.period_end
-    years: dict[str, int | None] = {}
+    return {
+        accession: statement_ends.get(accession) or filing.fiscal_year_end
+        for accession, filing in filings.items()
+    }
+
+
+def _filing_period_years(
+    filings: dict[str, Filing], raw_facts: list[RawFact]
+) -> dict[str, int | None]:
+    """Calendar-year buckets for AD-3, derived from the actual statement periods."""
+    return {
+        accession: end.year if end is not None else None
+        for accession, end in _filing_period_ends(filings, raw_facts).items()
+    }
+
+
+def _amended_originals(
+    filings: dict[str, Filing], period_ends: dict[str, date | None]
+) -> dict[str, str]:
+    """Each amendment's accession -> the one original filing it amends (D-33-1).
+
+    An amendment (10-K/A, 40-F/A) amends the same filer's original form (10-K, 40-F)
+    for the same reporting period (Ops 32's derived period), filed before it. The match
+    must be exactly one filing: with none, or with two originals for one period, the
+    amendment is left unmatched and replaces nothing.
+    """
+    matched: dict[str, str] = {}
     for accession, filing in filings.items():
-        end = statement_ends.get(accession) or filing.fiscal_year_end
-        years[accession] = end.year if end is not None else None
-    return years
+        original_form = AMENDMENT_TO_ORIGINAL.get(filing.form_type)
+        end = period_ends.get(accession)
+        if original_form is None or end is None:
+            continue
+        originals = [
+            other.accession_number
+            for other in filings.values()
+            if other.form_type == original_form
+            and period_ends.get(other.accession_number) == end
+            and other.filing_date < filing.filing_date
+        ]
+        if len(originals) == 1:
+            matched[accession] = originals[0]
+    return matched
 
 
 def _plain_amount(value: Decimal) -> str:
@@ -304,7 +356,12 @@ async def canonicalize_issuer(
         await session.execute(select(RawFact).where(RawFact.accession_number.in_(accns)))
     ).scalars().all()
     raw_by_id = {fact.id: fact for fact in raw_facts}
-    period_years = _filing_period_years(filings, raw_facts)
+    period_ends = _filing_period_ends(filings, raw_facts)
+    period_years = {
+        accession: end.year if end is not None else None
+        for accession, end in period_ends.items()
+    }
+    amended_original = _amended_originals(filings, period_ends)
 
     # (concept, fiscal_year) ambiguities THIS module has already recorded for the
     # issuer. Without this the insert below has no idempotency key, which is the
@@ -430,6 +487,28 @@ async def canonicalize_issuer(
 
     for (canonical, fiscal_year), candidates in grouped.items():
         current = existing.get((issuer_cik, canonical, fiscal_year))
+        # D-33-1: an amendment replaces the filing it amends, for every year that
+        # filing carries. Only an amendment that itself shows this figure displaces
+        # anything, so a Part III amendment (no financial facts) leaves the original's
+        # figure in place, and the amendment is never left without a candidate.
+        def measurement(rf: RawFact) -> tuple:
+            return (rf.taxonomy, rf.concept, rf.unit, rf.period_start, rf.period_end)
+
+        replaced = {
+            (amended_original[c.accession_number], measurement(c))
+            for c in candidates
+            if c.accession_number in amended_original
+        }
+        candidates = [
+            c for c in candidates if (c.accession_number, measurement(c)) not in replaced
+        ]
+
+        def report_date(rf: RawFact) -> date:
+            # D-33-2's "earliest report". An amendment stands in the place of the
+            # filing it amends, so two amendments of one filing tie on date and a
+            # disagreement between them stays flagged.
+            accession = amended_original.get(rf.accession_number, rf.accession_number)
+            return filings[accession].filing_date
 
         def rank(rf: RawFact) -> tuple:
             filing = filings[rf.accession_number]
@@ -449,6 +528,10 @@ async def canonicalize_issuer(
                 0 if originally_filed else 1,  # originally filed first
                 0 if amends_this_year else 1,  # ...and its amendment over the original
                 concept_priority,  # lower-priority source concept wins outright
+                # D-33-2: with no original, the earliest annual report showing the
+                # figure. Constant in the originally-filed tier, so it never decides
+                # between originals and never lifts a comparative above one.
+                date.min if originally_filed else report_date(rf),
                 -(rf.decimals if rf.decimals is not None else -9),  # higher decimals first
                 rf.fetched_at,  # stable
             )
@@ -456,7 +539,9 @@ async def canonicalize_issuer(
         candidates.sort(key=rank)
         best = candidates[0]
         best_value = _effective_value(canonical, best.value)
-        # Tie tier = (originally_filed, amends_this_year, concept_priority) — a
+        # Tie tier = (originally_filed, amends_this_year, concept_priority, report
+        # date) — D-33-2's date is part of the tie, so only reports filed the SAME
+        # day still contend for "ambiguous" when no original exists. A
         # lower-priority concept never contends for "ambiguous" against a
         # higher-priority one (they measure different things); decimals/fetched_at
         # remain pure tiebreaks within a genuinely tied tier, so two same-priority
@@ -465,7 +550,7 @@ async def canonicalize_issuer(
         # `_effective_value` so a non_negative concept's sign convention never turns
         # two identical filed magnitudes into a spurious conflict (or, for a lone
         # candidate below, a silently wrong-signed selection).
-        top_tier = [c for c in candidates if rank(c)[:3] == rank(best)[:3]]
+        top_tier = [c for c in candidates if rank(c)[:4] == rank(best)[:4]]
         distinct_values = {_effective_value(canonical, c.value) for c in top_tier}
 
         if len(distinct_values) > 1:
