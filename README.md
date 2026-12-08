@@ -7,7 +7,7 @@
 [![CI](https://github.com/lawrence-dass/thesis-trace/actions/workflows/ci.yml/badge.svg)](https://github.com/lawrence-dass/thesis-trace/actions/workflows/ci.yml)
 [![Nightly pipeline](https://github.com/lawrence-dass/thesis-trace/actions/workflows/pipeline.yml/badge.svg)](https://github.com/lawrence-dass/thesis-trace/actions/workflows/pipeline.yml)
 
-![Side-by-side comparison of Restaurant Brands, Campbell's and Zoetis across four forensic models](docs/images/compare.png)
+![Comparison of Restaurant Brands, Campbell's and Zoetis: each of the four models' verdicts with its fiscal year, the rows where the three diverge (Altman, Beneish) highlighted](docs/images/compare.png)
 
 ThesisTrace reads a company's annual filings from SEC EDGAR and runs four well-known forensic models over them: **Piotroski F-Score** (financial strength), **Altman Z-Score** (bankruptcy risk), **Beneish M-Score** (earnings manipulation) and **Sloan accruals** (earnings quality). It adds a **reverse DCF** that asks what growth today's share price implies.
 
@@ -34,11 +34,11 @@ These are recorded as 21 architecture decisions in the [architecture spine](./_b
 
 ## What's in a report
 
-![Shopify report: fundamentals waterfall and the four models' verdicts](docs/images/company-report.png)
+![Shopify report overview: where each dollar of FY2025 revenue went, with a citation on every figure; the four models' verdicts side by side; and each model's score card, with its caveat where one applies](docs/images/company-report.png)
 
 - **Verdict overview**: each model's own published classification, shown side by side and deliberately not blended into one composite score.
 - **Expandable breakdowns** of every sub-signal (all 9 Piotroski tests, all 8 Beneish indices, all 5 Altman components), each cited to its filing.
-- **What changed** since the previous filing, and a multi-year **trend** for each model.
+- **What changed** when a new annual filing arrives (shown once a company has filed one since it was added), and a multi-year **trend** for each model.
 - **Fundamentals**: where each dollar of revenue goes ("out of every $1"), with the full year-by-year breakdown behind it.
 - **Reverse DCF**: the revenue growth the current price implies, with a sensitivity range over discount rate and terminal growth.
 - **Debt maturity profile** and near-term refinancing exposure, where the filer discloses it.

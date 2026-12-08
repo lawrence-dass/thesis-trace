@@ -52,7 +52,7 @@ then tag and publish v1.0.
 
 - [x] T1 Claims audit: table of every README claim against code, production API, GitHub.
 - [x] T2 Correct D13's left-out list; rewrite the stale lines; add the v1.0 scope (AC 2).
-- [ ] T3 Re-take both screenshots from production; update alt text.
+- [x] T3 Re-take both screenshots from production; update alt text.
 - [ ] T4 Check every link; run the checks; commit; PR closing #194 with the handover.
 - [ ] T5 After merge: tag, release notes, release, milestones; one yes per step.
 
@@ -123,6 +123,30 @@ list must be corrected before the README can quote it.
   - #29 gap: `pipeline/`, `data_quality/`, `segments/`, `fundamentals/` added.
 - **New "What v1.0 covers" section** (AC 2): D13's lens table, condensed, linked to D13,
   plus which filers are hand-verified. It names what is not built, without dates.
+
+### T3 Screenshots (2026-12-08, production)
+
+Local headless Chrome (`--headless=new --force-dark-mode --hide-scrollbars`), **1440 px
+wide, dark theme**, the same width and theme as the 2026-11-24 images. Each frame is taken
+at its final size from the top of the page, not cropped.
+
+| Image | Page | Size | What it shows |
+|---|---|---|---|
+| `compare.png` | `/compare?tickers=QSR,CPB,ZTS` | 1440 × 900 | Four verdicts per company, now with fiscal years; Altman and Beneish rows highlighted; QSR Beneish "FY2020 · later years insufficient" |
+| `company-report.png` | `/company/SHOP` | 1440 × 1880 | Header and section tabs, "out of every $1" fundamentals with citation chips, verdict overview, Rewards / "Risks: None currently", the four score cards |
+
+The old report image showed "18 open data-quality issues: ambiguous_selection"; Ops 32/33
+closed those, and the new image shows "None currently". Alt text describes each image's
+content, and was checked against it (e.g. caveats appear on two of the four cards, so the
+alt text says "where one applies").
+
+**Found while checking:** 11 of 13 production pages show "No earlier record to compare
+against yet" under What changed (rendered DOM, one fetch per filer; OTEX and CPB show
+changes). This is designed, not a fault: `diff/engine.py` pins the comparison to just
+before the latest filing was ingested (`latest_filing_pivot`), and for 11 filers that
+filing came with the first load. The README line "What changed since the previous filing"
+overstated it, and now says changes appear once a company has filed again since it was
+added.
 
 ## Review focus
 
