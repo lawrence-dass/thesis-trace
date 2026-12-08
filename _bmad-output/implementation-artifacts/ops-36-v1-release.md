@@ -174,7 +174,7 @@ added.
   identifies "today's price" as an earlier wording defect. `api/schemas.py` separates
   market sources (provider/date) from filing provenance. Corrected both price references
   and the claim that every input comes from a filed XBRL line.
-- [ ] **Blocking, AC 1 — rounding scope (`README.md:29`).** Fundamentals intentionally
+- [x] **Blocking, AC 1 — rounding scope (`README.md:29`).** Fundamentals intentionally
   has no versioned presentation spec (`fundamentals/engine.py:10-12`); its largest-remainder
   cents and half-up percentages (`269-300`, `438-458`) contradict "every rounding step"
   being named in a spec. The parser also uses `float` (`ingestion/company_facts.py:295`),
