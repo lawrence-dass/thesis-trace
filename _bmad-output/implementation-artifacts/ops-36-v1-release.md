@@ -53,7 +53,7 @@ then tag and publish v1.0.
 - [x] T1 Claims audit: table of every README claim against code, production API, GitHub.
 - [x] T2 Correct D13's left-out list; rewrite the stale lines; add the v1.0 scope (AC 2).
 - [x] T3 Re-take both screenshots from production; update alt text.
-- [ ] T4 Check every link; run the checks; commit; PR closing #194 with the handover.
+- [x] T4 Check every link; run the checks; commit; PR closing #194 with the handover.
 - [ ] T5 After merge: tag, release notes, release, milestones; one yes per step.
 
 ## Verification
@@ -157,6 +157,13 @@ added.
   file (`git diff --name-only origin/main...HEAD`: README, two docs, two images).
 - The README's "1,344 backend tests and 405 frontend tests" matches both.
 - Mutations: not applicable, documentation only.
+- **Links (AC 4)**, on GitHub's own rendering of the pushed branch (`gh api … contents`
+  with `Accept: application/vnd.github.html`): the D13 link's fragment equals the rendered
+  heading id `user-content-d13--what-v10-ships-re-times-d5-keeps-its-end-state-2026-12-07`;
+  `#architecture` and `#verification` exist; the spine, SPEC, CLAUDE.md and both images
+  exist on the branch. External links (live site, methodology, both badges) returned
+  HTTP 200 in T1.
+- The session handover joins this PR at `/session-end` (Git rule 6).
 
 ## Review focus
 
