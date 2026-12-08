@@ -114,8 +114,12 @@ def _as_run_fields(pair) -> dict:
     return {"applicability": applicability, "caveat_reason": caveat_reason}
 
 
+#: The Piotroski spec new runs use; `make rescore` brings older current runs onto it.
+PIOTROSKI_SPEC = "piotroski_v2"
+
+
 async def score_piotroski(session: AsyncSession, issuer_cik: str, fiscal_year: int) -> ScoreRun:
-    spec = load_spec("piotroski_v2")
+    spec = load_spec(PIOTROSKI_SPEC)
     facts = await load_facts(session, issuer_cik, mapping_version=MAPPING_VERSION)
     outcomes = compute_piotroski(facts, fiscal_year, spec)
     # piotroski_v2 `aggregation` (Ops 37): an exact score only when all nine signals

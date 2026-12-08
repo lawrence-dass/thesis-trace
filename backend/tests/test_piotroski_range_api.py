@@ -11,8 +11,13 @@ from decimal import Decimal
 from api.repository import _spec_raw, get_company_changes, get_company_overview, score_range_for
 from api.schemas import LensScoreOut, ScoreRangeOut
 from api.score_history import histories_for_scores
-from app.models import Applicability, Filing, Issuer, Model, ScoreResult, ScoreRun, SignalStatus
+from app.models import (
+    Applicability, CanonicalFact, Filing, Issuer, Model, ScoreResult, ScoreRun, SignalStatus,
+)
+from canonicalization.mappings import MAPPING_VERSION
 from explanation.template import _lens_sentences
+from scoring.rescore import _restore_stale_piotroski
+from sqlalchemy import select
 from tests.conftest import requires_db
 from trajectory.engine import trajectories_for_scores
 
@@ -150,6 +155,39 @@ async def test_changes_print_a_range_not_a_drop_to_nothing(db_session):
         "difference here may reflect a change in how ThesisTrace computes this score rather "
         "than a change in the company's filings."
     )
+
+
+@requires_db
+async def test_rescore_brings_a_stale_v1_run_onto_v2(db_session):
+    """The seven '0, Weak' years were v1 runs the scoreable-year loop no longer reached."""
+    cik, accession = "9999903703", "9999903703-15-000001"
+    db_session.add(Issuer(cik=cik, ticker="STAL", name="Stale run example"))
+    db_session.add(Filing(accession_number=accession, issuer_cik=cik, form_type="40-F",
+                          filing_date=date(2016, 3, 1), fiscal_year=2015, fiscal_year_end=date(2015, 12, 31)))
+    await db_session.flush()
+    old = ScoreRun(issuer_cik=cik, model=Model.piotroski, fiscal_year=2015,
+                   formula_version="piotroski_v1", accession_number=accession,
+                   aggregate_value=Decimal("0"), applicability=Applicability.computed)
+    db_session.add(old)
+    await db_session.flush()
+    for r in _results(U, U, U, U, U, U, U, U, U, band="Weak"):
+        r.score_run_id = old.id
+        db_session.add(r)
+    # One current-year fact and no prior year: the shape of the seven first years.
+    db_session.add(CanonicalFact(issuer_cik=cik, accession_number=accession, canonical_concept="net_income",
+                                 fiscal_year=2015, period_end=date(2015, 12, 31), value=Decimal("100"),
+                                 unit="USD", mapping_version=MAPPING_VERSION))
+    await db_session.commit()
+
+    assert await _restore_stale_piotroski(db_session, cik, scored_years=[]) == [2015]
+    await db_session.commit()
+    await db_session.refresh(old)
+    current = (await db_session.execute(select(ScoreRun).where(
+        ScoreRun.issuer_cik == cik, ScoreRun.superseded.is_(False)))).scalar_one()
+    assert old.superseded is True
+    assert (current.formula_version, current.aggregate_value) == ("piotroski_v2", None)
+    # A second pass finds nothing stale: the step is idempotent.
+    assert await _restore_stale_piotroski(db_session, cik, scored_years=[]) == []
 
 
 @requires_db

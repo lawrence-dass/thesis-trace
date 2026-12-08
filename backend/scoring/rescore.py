@@ -21,8 +21,44 @@ import sys
 from sqlalchemy import select
 
 from app.db import get_sessionmaker
-from app.models import Issuer
+from app.models import Issuer, Model, ScoreRun
+from formulas.engine import load_spec
 from pipeline.run import score_issuer
+from scoring.runner import PIOTROSKI_SPEC, _accession_for, score_piotroski
+
+
+async def _restore_stale_piotroski(session, issuer_cik: str, scored_years: list[int]) -> list[int]:
+    """Re-score current Piotroski runs the loop above did not reach (Ops 37).
+
+    `score_issuer` scores only years with a prior year present. A run stored for a
+    year that has since stopped qualifying stays current and keeps being served:
+    seven first years (BCE FY2015, CCJ FY2015, CP FY2007, OTEX FY2006, QSR FY2011,
+    SHOP FY2014, SU FY2015) still carried a 2026-08-21 piotroski_v1 "0, Weak" with
+    all nine signals unavailable. Bringing such a run onto the current spec makes
+    it say what is known (here, nothing) instead of an outdated rule's verdict.
+    """
+    current = load_spec(PIOTROSKI_SPEC).formula_version
+    stale = (
+        await session.execute(
+            select(ScoreRun.fiscal_year).where(
+                ScoreRun.issuer_cik == issuer_cik,
+                ScoreRun.model == Model.piotroski,
+                ScoreRun.superseded.is_(False),
+                ScoreRun.formula_version != current,
+            )
+        )
+    ).scalars().all()
+    years = []
+    for year in sorted(y for y in stale if y not in scored_years):
+        # A run must cite the filing behind its year's facts. With none left, it
+        # cannot be re-scored here: name it for the operator rather than abort the
+        # whole rescore (the post-deploy check then finds it still on the old spec).
+        if not await _accession_for(session, issuer_cik, year):
+            print(f"  cannot re-score stale piotroski FY{year} for {issuer_cik}: no canonical fact for that year")
+            continue
+        await score_piotroski(session, issuer_cik, year)
+        years.append(year)
+    return years
 
 
 async def rescore(ciks: list[str]) -> int:
@@ -36,10 +72,12 @@ async def rescore(ciks: list[str]) -> int:
             if ciks and issuer.cik not in ciks:
                 continue
             _, scored = await score_issuer(session, issuer.cik)
+            stale = await _restore_stale_piotroski(session, issuer.cik, scored["piotroski"])
             await session.commit()
-            runs = sum(len(v) for v in scored.values())
+            runs = sum(len(v) for v in scored.values()) + len(stale)
             total += runs
-            print(f"{issuer.ticker:6} {runs:4} runs  " + "  ".join(f"{m}={len(y)}" for m, y in scored.items()))
+            print(f"{issuer.ticker:6} {runs:4} runs  " + "  ".join(f"{m}={len(y)}" for m, y in scored.items())
+                  + (f"  stale piotroski re-scored: {stale}" if stale else ""))
     print(f"rescored {total} runs")
     return total
 
