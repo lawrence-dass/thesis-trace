@@ -92,12 +92,8 @@ describe("a methodology page names its model (Ops 30)", () => {
     const rules = [...(h2?.parentElement?.querySelectorAll("li") ?? [])].map((li) => li.textContent ?? "");
     expect(rules).toHaveLength(4);
     expect(rules[0]).toBe("The year’s own annual report wins over any later report that repeats it.");
-    expect(rules[1]).toMatch(/^An amended report replaces the matching figures in the report it amends, including earlier years/);
-    expect(rules[1]).toContain("same SEC concept, unit and exact period");
-    expect(rules[1]).toContain("a matched amendment takes its original’s date");
-    expect(rules[1]).toContain("Two amendments of one report that disagree remain a conflict.");
-    expect(rules[2]).toContain("preferred SEC concept for that figure is considered first");
-    expect(rules[2]).toMatch(/the earliest later report that shows it wins\./);
+    expect(rules[1]).toBe("An amendment must match exactly one original report for the same reporting period. It replaces only the same line items for the same dates, measured the same way, including earlier years. No figures means nothing is replaced. Two amendments of one report that disagree remain a conflict.");
+    expect(rules[2]).toBe("Without an original figure, the preferred line item comes first, then the earliest later report showing it. An amendment linked to one original report counts as filed when that original was filed; otherwise, use its own filing date.");
     expect(rules[3]).toContain("An unselected figure is left blank.");
     expect(rules[3]).toContain("that earlier selection is kept alongside the warning.");
     expect(h2?.parentElement?.textContent).toContain("company-wide annual figures");

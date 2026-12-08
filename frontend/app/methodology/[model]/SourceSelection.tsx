@@ -12,29 +12,21 @@ export function SourceSelection() {
       </h2>
       <Card className="space-y-3 text-sm leading-relaxed text-[var(--color-ink-muted)]">
         <p>
-          A company reports each year&rsquo;s figures in that year&rsquo;s annual report, then
-          repeats them beside the next years&rsquo; figures in later reports, sometimes changed.
-          When those reports disagree about company-wide annual figures, ThesisTrace applies
-          these report-selection rules:
+          For company-wide annual figures, ThesisTrace chooses between conflicting reports
+          using these rules:
         </p>
         <ol className="list-decimal space-y-2 pl-5">
           <li>The year&rsquo;s own annual report wins over any later report that repeats it.</li>
           <li>
-            An amended report replaces the matching figures in the report it amends, including
-            earlier years. It must match one original report for the same reporting period.
-            Only figures with the same SEC concept, unit and exact period are replaced.
-            An amendment that shows no figures, such as one that only adds governance information,
-            replaces nothing. When comparing report dates, a matched amendment takes its
-            original&rsquo;s date; otherwise it keeps its own. Two amendments of one report that
-            disagree remain a conflict.
+            An amendment must match exactly one original report for the same reporting period.
+            It replaces only the same line items for the same dates, measured the same way,
+            including earlier years. No figures means nothing is replaced. Two amendments
+            of one report that disagree remain a conflict.
           </li>
           <li>
-            When the year&rsquo;s own report has no figure, because it predates the SEC&rsquo;s
-            machine-readable data or labels the figure in a way ThesisTrace does not read, the
-            preferred SEC concept for that figure is considered first. Among reports using that
-            concept, the earliest later report that shows it wins. That is the closest to the figure as first
-            reported, and it is the one printed beside the following year&rsquo;s figures under the
-            same accounting, so a year-over-year change compares like with like.
+            Without an original figure, the preferred line item comes first, then the earliest
+            later report showing it. An amendment linked to one original report counts as filed
+            when that original was filed; otherwise, use its own filing date.
           </li>
           <li>
             If the rules still cannot choose, for example two reports filed on the same day disagree,
