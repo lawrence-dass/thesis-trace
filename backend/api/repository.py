@@ -54,6 +54,7 @@ from api.schemas import (
     RewardRiskItemOut,
     TrajectoryOut,
     RunChangeOut,
+    ScoreRangeOut,
     SignalChangeOut,
     SignalOut,
     VerdictItem,
@@ -81,10 +82,36 @@ from valuation.store import load_reverse_dcf
 from api.acquired_brands import acquired_brands_for_issuer
 from diff.engine import diff_company_since, latest_filing_pivot
 from explanation.score_format import band_edges, format_component, format_published_constant, format_score
+from explanation.signal_labels import SIGNAL_LABEL
 from formulas.engine import load_spec
 from trajectory.engine import trajectories_for_scores
 from api.score_history import histories_for_scores
 from rewards_risks.engine import rewards_risks_for_overview
+
+def score_range_for(model: str, aggregate_value, results: list[ScoreResult]) -> ScoreRangeOut | None:
+    """An incomplete Piotroski year's range, counted from its stored results (Ops 37).
+
+    None for every other model, for a year with an exact score, and for a year with
+    nothing known: that year has no range to report, only insufficient data. A v1 run
+    stored a lower bound as its aggregate, so it is reported as it was stored until
+    it is re-scored under piotroski_v2.
+    """
+    if model != "piotroski" or aggregate_value is not None:
+        return None
+    passed = sum(1 for r in results if r.status == SignalStatus.pass_)
+    failed = sum(1 for r in results if r.status == SignalStatus.fail)
+    missing = [r.signal_key for r in results if r.status == SignalStatus.insufficient_data]
+    if not missing or passed + failed == 0:
+        return None
+    return ScoreRangeOut(
+        low=passed,
+        high=passed + len(missing),
+        passed=passed,
+        failed=failed,
+        unavailable=len(missing),
+        unavailable_signals=[SIGNAL_LABEL.get(k, k) for k in missing],
+    )
+
 
 #: cik -> the readable name the universe declares for it (Ops 9's price sentence).
 _DISPLAY_NAMES: dict[str, str] = {e.cik: e.name for e in PHASE1_UNIVERSE if e.cik}
@@ -430,6 +457,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                 # From the stored Decimal, never the float above: a float loses digits
                 # past ~1e10, which is half of what score_display_has_two_formatters found.
                 display_value=score_display(run.model.value, run.aggregate_value, run.formula_version),
+                score_range=score_range_for(run.model.value, run.aggregate_value, results),
                 band_label=next((s.band_label for s in signals if s.band_label), None),
                 applicability=run.applicability.value,
                 signals=signals,
@@ -833,7 +861,10 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
         cur_any = latest_any_by_model.get(s.model)
         if cur_any is None or s.fiscal_year > cur_any.fiscal_year:
             latest_any_by_model[s.model] = s
-        if s.aggregate_value is not None:
+        # has_result, not aggregate_value: an incomplete Piotroski year has a range,
+        # and testing the aggregate alone would promote an older complete year over
+        # it (Ops 37).
+        if s.has_result:
             cur_valid = latest_valid_by_model.get(s.model)
             if cur_valid is None or s.fiscal_year > cur_valid.fiscal_year:
                 latest_valid_by_model[s.model] = s
@@ -848,6 +879,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
             fiscal_year=s.fiscal_year,
             aggregate_value=s.aggregate_value,
             display_value=s.display_value,
+            score_range=s.score_range,
             band_label=s.band_label,
             applicability=s.applicability,
             # Only meaningful when the aggregate never resolved for any year

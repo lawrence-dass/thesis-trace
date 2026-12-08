@@ -8,6 +8,23 @@ from typing import Literal
 from pydantic import BaseModel, model_validator
 
 
+class ScoreRangeOut(BaseModel):
+    """An incomplete Piotroski year: what is known, and the scores it could be (Ops 37).
+
+    Set only when some signals are known and some are not. `low` assumes every
+    unavailable signal fails, `high` that every one passes (piotroski_v2
+    `aggregation`). Counted from the stored results, never by the frontend.
+    """
+
+    low: int
+    high: int
+    passed: int
+    failed: int
+    unavailable: int
+    #: Display labels of the unavailable signals, so a year row can say which.
+    unavailable_signals: list[str]
+
+
 class _ScoreDisplay(BaseModel):
     """A score with its exact value and its one display string (Ops 11).
 
@@ -15,10 +32,14 @@ class _ScoreDisplay(BaseModel):
     without the string every headline prints, and a string never ships without a
     value. It does NOT fill a missing string in, because the only value available
     here is a float, and formatting from a float is the defect Ops 11 removed.
+
+    `score_range` (Ops 37) is the third state: no exact value, but a bounded result.
+    It never ships alongside an exact value.
     """
 
     aggregate_value: float | None
     display_value: str | None = None
+    score_range: ScoreRangeOut | None = None
 
     @model_validator(mode="after")
     def _display_matches_value(self):
@@ -27,7 +48,19 @@ class _ScoreDisplay(BaseModel):
                 "display_value must be set exactly when aggregate_value is: build it with "
                 "explanation.score_format.format_score from the stored Decimal"
             )
+        if self.score_range is not None and self.aggregate_value is not None:
+            raise ValueError("score_range is only for a year with no exact score")
         return self
+
+    @property
+    def has_result(self) -> bool:
+        """An exact score or a bounded range: either way, something to report.
+
+        The single test for "this year resolved" (verdict selection, history,
+        streaks). Checking `aggregate_value` alone would treat an incomplete
+        Piotroski year as missing and promote an older complete year instead.
+        """
+        return self.aggregate_value is not None or self.score_range is not None
 
 
 class MemberCitation(BaseModel):
