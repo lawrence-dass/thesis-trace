@@ -195,9 +195,38 @@ added.
   aggregate score. A read-only reproduction with an empty `FactLookup` returned
   9 `insufficient_data` signals and aggregate 0. Documented that limitation rather
   than changing the scorer here; release accuracy triage remains on hold separately.
-- [ ] **Blocking, AC 1 — incomplete claims audit (`T1`, rows 1-31).** Add checked
+- [x] **Blocking, AC 1 — incomplete claims audit (`T1`, rows 1-31).** Add checked
   evidence for read/write separation, cache misses/failures, free-tier design and
   keep-alive policy, golden verification scope, development-DB refusal and local ports.
+
+### Completed claims audit — review supplement
+
+The earlier T1 table records the author's original checks. Its broad conclusions in
+rows 1/3/4/5/11/19/20 are superseded by the source-specific checks and corrected README
+wording below. Each remaining operational claim now has a checked source rather than
+being inferred from a target name or a declaration of intent.
+
+| # | Final README claim | Checked source / reproduction | Result |
+|---|---|---|---|
+| 32 | Reverse DCF uses the fiscal-year-end price; financial inputs include market prices and FX | `reverse_dcf_v2.yaml:25-37,63-65`; `api/schemas.py:MarketSource` and `Provenance` | True after correcting both price-date references and separating market from filing provenance |
+| 33 | Missing signals are explicit; Piotroski can still have a partial numeric total | `compute_piotroski` with an empty `FactLookup`: 9 unavailable signals, total 0; `piotroski_score` counts passes | True after narrowing the original aggregate guarantee; no scoring code changed |
+| 34 | Model Decimal arithmetic and presentation rounding have distinct policies | Four model specs and `formulas/engine.py`; `fundamentals/engine.py:cents_summing_to_a_dollar,_percent_one_decimal`; parser `company_facts.py:295` uses float | True after limiting the promise to calculations and describing presentation policies separately |
+| 35 | A warning need not remove a selected figure | `raw_store/repository.py:persist_inline_facts`; `test_inline_xbrl.py`; `test_competing_same_year_amendments_remain_ambiguous` | True after documenting retained selections |
+| 36 | Provider access belongs to write-side ingestion; visitor requests do not score or fetch providers | `api/routes.py` only queries stored results; `.github/workflows/pipeline.yml`; explicit fetch tools in `scripts/filing_documents.py` and `ingestion/` | True after including explicit ingestion tools, not only the scheduled job |
+| 37 | Free-tier deployment is a design goal, not a checked bill | `render.yaml:plan: free`; `.github/workflows/pipeline.yml` explains why the batch uses Actions instead of Render cron; `.claude/context/project-context.md` records Vercel/Render/Supabase | True as a design statement; current account billing was not independently checked and is no longer asserted |
+| 38 | Cached responses refresh after 3600 seconds; cache misses can block or fail | `frontend/app/lib/api.ts:REVALIDATE_SECONDS,apiGet,apiGetAtBuild`; thrown failed fetches are not returned as empty data | True after qualifying the former "never waits" and "data only changes nightly" absolutes |
+| 39 | Inactive free Supabase projects may pause; daily activity helps | [Current Supabase pausing policy](https://supabase.com/docs/guides/platform/free-project-pausing), checked 2026-12-08: too little database activity over a week, not specifically absence of writes; `.github/workflows/pipeline.yml:18-23` schedules daily runs | True after removing the guaranteed keep-alive claim |
+| 40 | Failed API reads do not become empty cached responses; any failed company makes the pipeline exit nonzero | `api.ts:apiGet,apiGetAtBuild` (empty fallback only under explicit offline-build flag); `pipeline/run.py:478,525,562-563` | True; runtime visitor requests throw, and the pipeline raises on failed issuers |
+| 41 | Golden checks cover listed fixture years and metrics, not every live year | `tests/golden/phase1_golden.yaml` has 9 active and 4 pending entries, with dated input/calculation records; `test_golden_dataset.py:test_active_companies_match_golden`; `scripts/verify_sga_golden.py` imports neither scoring nor formulas | True after naming the scope rather than suggesting all displayed figures are hand-verified |
+| 42 | Live-data changes require coverage/browser checks, and findings are recorded | `CLAUDE.md` live-data DoD; `engineering-findings.yaml` records tag changes, amendment selection and browser-discovered defects | True as the documented workflow and incident record; no new SEC requests were made in this review |
+| 43 | Tests refuse the dev database; local servers use API :8001 and frontend :3001 | `Makefile:test,api,web` and defaults; `tests/conftest.py:_resolve_test_db_url` compares database identity before drop/create | True; verified by the full test suite, including the safety guards |
+| 44 | D13 names all shipped lens pieces and the 9/4 verification split; dependency closure is not proof of a Vitest upgrade | D13 lens table, golden company statuses, `package.json` and #229's explicit part-1 scope; #215 is closed | True after correcting the D13 annotation; no dependency work was added |
+| 45 | Current screenshots and link labels describe the shipped surfaces | Both PNGs inspected: 1440×900 and 1440×1880, dark, QSR/CPB/ZTS comparison and SHOP overview; alt text matches the pictured content | Images and descriptions match; original capture is the author's production record |
+
+The handover added during review is included in the branch and keeps the separate
+accuracy-audit hold explicit. That untracked audit's nine live-figure findings have not
+been verified or dismissed by this documentation review. T5 remains unstarted and still
+requires Lawrence's explicit approval for each outward-facing action.
 
 The handover omission at `5572409` was fixed by the author's `cbb233d` while this
 review was running; `0eb81bf` is the reviewed base. It is not an outstanding finding.

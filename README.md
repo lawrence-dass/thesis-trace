@@ -60,7 +60,7 @@ ThesisTrace's end state is four research lenses. v1.0 ships two in full and one 
 | Value | Reverse DCF | DCF, Graham Number, yields, multiples |
 | Growth | — | Growth-trajectory metrics |
 
-The nine original companies are hand-verified (see [Verification](#verification)). Apple, Microsoft, NVIDIA and Coca-Cola are scored nightly by the same code but have no hand-verified golden entry yet.
+The nine original companies have hand-verified golden fixtures for specific years (see [Verification](#verification)). Apple, Microsoft, NVIDIA and Coca-Cola are scored nightly by the same code but have no hand-verified golden entry yet.
 
 ## Architecture
 
@@ -89,22 +89,22 @@ flowchart LR
 
 The system is split into a **write path** and a **read path** that meet only at the database (a CQRS-style split):
 
-- **Write path**: a scheduled pipeline is the only thing that talks to SEC EDGAR, market prices or exchange rates. It ingests filings into an append-only raw store, maps XBRL concepts to canonical ones, validates accounting identities, scores every model, and writes the results to Postgres.
+- **Write path**: the scheduled pipeline and explicit ingestion tools fetch SEC filings, market prices and exchange rates. The pipeline ingests filings, maps XBRL concepts to canonical ones, validates accounting identities, scores the models, and writes the results to Postgres.
 - **Read path**: the API only reads rows the pipeline already wrote. A request never computes a score or calls an external provider.
 
-### Running in production for $0/month
+### Designed for free-tier hosting
 
-Everything runs on free tiers: Vercel, Render, Supabase and GitHub Actions. Free tiers sleep, so the design leans on the CQRS split:
+The deployment is designed around Vercel, Render, Supabase and GitHub Actions free tiers. This describes the deployment design, not a guarantee about an account's bill. The design accounts for sleeping services:
 
-- **Cached pages.** Data only changes once a night, so the frontend serves every API response from Next.js's data cache and refreshes it in the background each hour. A visitor never waits on Render's ~45s cold start. If the API is down, the site keeps serving the last good data. This was verified by stopping the API against a production build.
-- **The nightly pipeline is also a keep-alive.** Supabase pauses free projects after a week without writes; the nightly write prevents that.
+- **Cached pages.** Stored results normally update in the nightly batch, or during an explicit data operation. Next.js caches successful API responses for an hour, then serves stale data while refreshing in the background. Where a cached response exists, it can hide the API's cold start or temporary failure; a cache miss can still wait for the API or fail.
+- **The nightly pipeline also supplies database activity.** Supabase [may pause inactive free projects](https://supabase.com/docs/guides/platform/free-project-pausing) after a week of low activity. Daily pipeline requests help keep the project active; this is not an unconditional availability guarantee.
 - **Failures stay visible.** An unreachable API is never cached as an empty page, and a pipeline run with any failed company exits non-zero.
 
 ## Verification
 
 On this project a passing test suite has repeatedly *not* meant correct numbers, so correctness is checked in layers:
 
-- **Golden dataset.** The original 9 companies' scores were verified outside the pipeline. The four demonstration filers are scored nightly but are not hand-verified yet; the golden file lists them as `pending_fixture`, so the gap is declared rather than hidden. Every input was cross-checked against the raw EDGAR JSON, then every model was recomputed independently, by hand or by a **script that imports nothing from the scoring code**, so agreement is corroboration rather than the same code run twice. A regression harness pins those outputs.
+- **Golden dataset.** Nine companies have hand-verified entries for listed fixture years; the four demonstration filers remain `pending_fixture`. The golden file records filed inputs and independent calculations, and the regression harness compares the pipeline with those fixed expectations. Additional independent checks, such as `scripts/verify_sga_golden.py`, import neither scoring nor formula code. This covers the listed years and metrics, not every figure on the live pages.
 - **1,344 backend tests and 405 frontend tests** at v1.0 run in CI, the backend against a real Postgres 17.
 - **Live-data definition of done.** Any change to ingestion, mappings or formulas must be checked against live EDGAR coverage per year (not just "the tag exists") and **rendered in a browser** across filers chosen to exercise different code paths. Several real bugs were caught only at this step after the tests had passed.
 - **Engineering findings log.** Data quirks (a filer switching XBRL tags mid-history, an amendment restating only part of a statement) are recorded with the decision taken, so a deliberate gap isn't later "fixed" into a wrong number.
