@@ -228,6 +228,19 @@ accuracy-audit hold explicit. That untracked audit's nine live-figure findings h
 been verified or dismissed by this documentation review. T5 remains unstarted and still
 requires Lawrence's explicit approval for each outward-facing action.
 
+Review corrections are separate commits: market inputs `a2cd34a`, precision scope
+`9aba1ba`, warning outcomes `75a20a0`, Vitest record `c14d595`, partial Piotroski
+totals `84e08d0`, and audit coverage `f3ccaa8`. All six findings are fixed as
+documentation corrections; no engine, mapping, data or dependency change was made.
+
+Read-only review checks independently confirmed 9 external README URLs return 200,
+all 8 internal targets exist, the D13 fragment matches GitHub's heading ID, 13 companies
+are returned by production, 10 epics are done, 79 completed epic stories plus 37 Ops
+files support "over 110", and GitHub reports 208 merged PRs. Both PNGs were inspected
+at their stated dimensions. No mutation audit is named or applicable to this
+documentation-only story. Final suite and lint results after the last edit are
+recorded in the review reply. The sprint ledger has no OPS-36 key; it is unchanged.
+
 The handover omission at `5572409` was fixed by the author's `cbb233d` while this
 review was running; `0eb81bf` is the reviewed base. It is not an outstanding finding.
 The updated handover separately holds the release for an untracked accuracy audit;
