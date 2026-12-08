@@ -1,6 +1,6 @@
 # Ops 36: the README matches what is live, and v1.0 is tagged
 
-Status: in-progress
+Status: review
 Date: 2026-12-08
 Issue: closes #194 (M3: v1.0 released, due 2027-01-15). The last open v1.0 item.
 
@@ -166,6 +166,46 @@ added.
 - The session handover joins this PR at `/session-end` (Git rule 6).
 
 ## Review focus
+
+### Review findings (2026-12-08)
+
+- [x] **Blocking, AC 1 — market-input attribution (`README.md:12,14,27,43`).**
+  `reverse_dcf_v2.yaml:25-37,63-65` explicitly uses the fiscal-year-end close and
+  identifies "today's price" as an earlier wording defect. `api/schemas.py` separates
+  market sources (provider/date) from filing provenance. Corrected both price references
+  and the claim that every input comes from a filed XBRL line.
+- [ ] **Blocking, AC 1 — rounding scope (`README.md:29`).** Fundamentals intentionally
+  has no versioned presentation spec (`fundamentals/engine.py:10-12`); its largest-remainder
+  cents and half-up percentages (`269-300`, `438-458`) contradict "every rounding step"
+  being named in a spec. The parser also uses `float` (`ingestion/company_facts.py:295`),
+  so the README must limit its Decimal promise to the calculations actually checked.
+- [ ] **Blocking, AC 1 — warning outcomes (`README.md:46`).**
+  `test_inline_xbrl.py` preserves Company Facts on a source conflict, while
+  `test_competing_same_year_amendments_remain_ambiguous` keeps an earlier selection
+  when a new conflict appears. Neither case guarantees a blank figure.
+- [ ] **Blocking, AC 2 — incomplete dependency upgrade (`foundational-decisions.md:413`).**
+  #215 is closed, but #229's body and Ops 31 explicitly shipped only Mermaid; Vitest
+  remains `^3.2.7`. Record closure separately from implementation, without upgrading
+  dependencies or reopening the issue.
+- [ ] **Blocking, AC 1 — missing-data aggregate claim (`README.md:28`).**
+  `scoring/piotroski.py:piotroski_score` counts passing signals even when others are
+  unavailable, so a signal's `insufficient_data` does not always propagate to a missing
+  aggregate score. Document that limitation rather than change the scorer here.
+- [ ] **Blocking, AC 1 — incomplete claims audit (`T1`, rows 1-31).** Add checked
+  evidence for read/write separation, cache misses/failures, free-tier design and
+  keep-alive policy, golden verification scope, development-DB refusal and local ports.
+
+The handover omission at `5572409` was fixed by the author's `cbb233d` while this
+review was running; `0eb81bf` is the reviewed base. It is not an outstanding finding.
+The updated handover separately holds the release for an untracked accuracy audit;
+this README review does not verify those figure findings or authorize T5.
+
+The blind and edge-case reviewers independently confirmed the rounding and warning
+findings; these are duplicates of the entries above, not additional defects.
+The verification-gap pass found no test gap in this documentation-only change.
+The acceptance pass confirmed the missing audit rows and the now-resolved handover.
+
+### Author's review focus
 
 - Is any README claim false against the code or production today? Counts drift fastest.
 - Does the v1.0 scope wording agree with D13, without promising Value/Growth dates?
