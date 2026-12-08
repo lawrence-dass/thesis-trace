@@ -7793,7 +7793,7 @@ make_user_values_ran_as_shell_code:
     prod-check, the prod YES gate, test-one).
 
 comparatives_without_an_original_had_no_rule:
-  status: resolved  # Ops 33, #231; dev verified, production pending (story T6)
+  status: resolved  # Ops 33, #231; dev and production verified
   found: 2026-12-07
   found_by: >
     Same research as edgar_fy_label_breaks_originally_filed: the restatement (23) and
@@ -7826,7 +7826,8 @@ comparatives_without_an_original_had_no_rule:
     concept, period end and value, 0 mismatch; for none of the 43 years does a filing
     made within 200 days of the period end carry the figure (no live original), so
     D-33-2's premise holds (.mockups/ops33_live_verify.py).
+    Production 2026-12-08 (70fc05c): 33 figures filled, 0 superseded, 32 warnings resolved (all 9 CP pairs); 794 score runs, all 11 target scores and 3 citations match, all 5 browser pages and the methodology verified; dry run 1 matched/0 change, Ops 34 closed as not needed.
   open: >
-    Ops 34 (rounding pairs) is no longer needed on dev: every rounding pair had no
+    Ops 34 (rounding pairs) was closed as not needed on dev and production: every rounding pair had no
     original and D-33-2 picked the finer, earlier value. Member facts keep their own
     selection; no ambiguous_member_selection row has ever been raised.
