@@ -431,3 +431,19 @@
   `min-width: auto` keeps it at least as wide as its longest word. MSFT's
   `dei:EntityListingParValuePerShare` overflowed 26 px at 320 px although its row already
   had `break-words`; the span needed `min-w-0` too. [Source: PR #226, #225]
+
+## Learnings — 2026-12-08 (Ops 33, Ops 36)
+
+- **An absolute claim ("never", "every", "no float") holds only as far as the narrowest
+  layer checked.** Ops 36's README audit confirmed "no floating point for money" in the
+  scoring code; the v1.0 accuracy audit (finding 17) reports raw facts pass through
+  `float` in the parser before storage. Check an absolute at every layer the value crosses
+  (parse → store → compute → display), or narrow the wording to where it was checked.
+- **A README audit checks claims, not figures.** 31 claims matched the code and the live
+  site while the same pages showed figures the filings contradict (audit findings 1-9).
+  Before tagging a release, pair the text audit with a figure-vs-filing check.
+- **Synthetic tests built from one fictional filer miss real filer variation.** Both of
+  Codex's blocking Ops 33 findings (amendment matched by calendar year, not period end;
+  replacement across different measurements) were invisible to tests with one year end and
+  one tag. Before writing tests, list how real filings differ (period, tag, unit, form) and
+  cover each. [Source: PRs #237, #240]
