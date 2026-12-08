@@ -181,5 +181,5 @@ web-test:  ## vitest run
 web-types:  ## tsc --noEmit
 	@cd frontend && npx tsc --noEmit
 
-web-build:  ## next build (matches CI)
-	@cd frontend && npm run build
+web-build:  ## Production build against API_PORT (default :8001)
+	@cd frontend && NEXT_PUBLIC_API_BASE_URL="http://localhost:$$API_PORT" npm run build
