@@ -10,7 +10,7 @@ The BMAD release decision covers four forensic models, near-term debt and maturi
 
 **Where and impact.** The scorer counts passing tests and the runner assigns the resulting band even when some of the nine inputs are unavailable. In production, 126 of 211 company-years had incomplete tests, and 48 could cross a band boundary depending on the missing results. Seven showed **0, Weak** with all nine tests unavailable: BCE FY2015, CCJ FY2015, CP FY2007, OTEX FY2006, QSR FY2011, SHOP FY2014 and SU FY2015. The number also enters score histories. [Piotroski scorer](../backend/scoring/piotroski.py) · [Score persistence](../backend/scoring/runner.py)
 
-**Proposed fix.** Persist pass, fail and unavailable counts separately. For any incomplete year, withhold the exact score and definitive band. Show the known counts. If a range is displayed, its endpoints are passes and passes plus unknowns.
+**Proposed fix.** Derive pass, fail and unavailable counts from the nine stored test outcomes. A partially known year shows the range from passes to passes plus unavailable, with a band only when every possible score shares it. A year with all nine tests unavailable shows insufficient data. This is the aggregation rule adopted for Ops 37.
 
 - [ ] Verify all seven empty years show insufficient data on the API and report. For a partial year, trace the same status through history, comparisons, explanations and streaks. A complete year with nine actual failures must still show 0, Weak.
 
