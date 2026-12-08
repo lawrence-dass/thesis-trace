@@ -10,14 +10,14 @@
  */
 
 /** An incomplete Piotroski year (Ops 37): the API counts it; nothing here does. */
-export type ScoreRange = {
-  low: number;
-  high: number;
+export type SignalCoverage = {
   passed: number;
   failed: number;
   unavailable: number;
   unavailable_signals: string[];
 };
+
+export type ScoreRange = SignalCoverage & { low: number; high: number };
 
 type ScoreLike = {
   aggregate_value: number | null;
@@ -46,7 +46,7 @@ export function rangeText(range: ScoreRange): string {
 }
 
 /** "1 test unavailable" / "2 tests unavailable". */
-export function unavailableText(range: ScoreRange): string {
+export function unavailableText(range: Pick<SignalCoverage, "unavailable">): string {
   return `${range.unavailable} ${range.unavailable === 1 ? "test" : "tests"} unavailable`;
 }
 

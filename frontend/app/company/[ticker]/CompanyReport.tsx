@@ -43,6 +43,7 @@ import {
   scoreText,
   unavailableText,
   type ScoreRange,
+  type SignalCoverage,
 } from "../../components/ui/scoreFormat";
 import { isBackdated, newestVerdictYear, verdictYearLabel } from "../../components/ui/verdictYear";
 
@@ -102,6 +103,7 @@ export type LensScore = {
   display_value?: string | null;
   /** An incomplete Piotroski year's possible scores (Ops 37); null otherwise. */
   score_range?: ScoreRange | null;
+  signal_coverage?: SignalCoverage | null;
   band_label: string | null;
   applicability: string;
   signals: Signal[];
@@ -358,7 +360,7 @@ export function LensCard({ lens, explanation, cik }: { lens: LensScore; explanat
                       : undefined
                 }
               >
-                {scoreText(lens)}
+                {scoreText(lens)}{lens.score_range ? ` · ${unavailableText(lens.score_range)}` : ""}
               </span>
             ) : null}
             {!hasResult(lens) ? (
@@ -367,7 +369,8 @@ export function LensCard({ lens, explanation, cik }: { lens: LensScore; explanat
               <Badge variant={applicabilityVariant(lens.applicability)}>
                 {applicabilityLabel(lens.applicability)}
               </Badge>
-            ) : lens.band_label ? (
+            ) : null}
+            {hasResult(lens) && lens.band_label && (lens.applicability === "computed" || lens.score_range) ? (
               <Badge variant={bandTone(lens.band_label)} icon={false}>
                 {lens.band_label}
               </Badge>

@@ -78,9 +78,19 @@ describe("verdict card and lens row", () => {
   it("lens row prints the range and band, not Insufficient data", () => {
     const { container } = render(<LensCard lens={lens({})} />);
     const summary = container.querySelector("summary")?.textContent ?? "";
-    expect(summary).toContain("5–6");
+    expect(summary).toContain("5–6 · 1 test unavailable");
     expect(summary).toContain("Middle");
     expect(summary).not.toContain("Insufficient data");
+  });
+
+  it("reports nine unavailable tests explicitly in the empty year's footer", () => {
+    const signals = Array.from({ length: 9 }, (_, i) => ({
+      signal_key: String(i), status: "insufficient_data", value: null, provenance: [], market_sources: [],
+    }));
+    const { container } = render(<SignalBreakdown lens={lens({
+      signals, score_range: null, signal_coverage: { passed: 0, failed: 0, unavailable: 9, unavailable_signals: [] },
+    })} />);
+    expect(container.querySelector("[data-footer]")?.textContent).toBe("Insufficient data · 9 tests unavailable");
   });
 
   it("breakdown footer counts the unavailable test instead of implying it failed", () => {
@@ -96,14 +106,21 @@ describe("verdict card and lens row", () => {
 
 describe("verdict glyph", () => {
   it("a range keeps the dashed spoke: no point is plotted at either bound", () => {
-    expect(axisState(verdict({}))).toMatchObject({ label: "Middle", dashed: true, pct: 22 });
+    expect(axisState(verdict({}))).toMatchObject({ label: "5–6 · Middle · 1 test unavailable", dashed: true, pct: 22 });
     expect(axisState(verdict({ score_range: RANGE_7_8, band_label: null }))).toMatchObject({
-      label: "7–8", tone: "pending", dashed: true,
+      label: "7–8 · 1 test unavailable", tone: "pending", dashed: true,
     });
   });
 });
 
 describe("comparison", () => {
+  it("shows the range and missing-test count alongside a certain comparison band", () => {
+    const { container } = render(<VerdictCell verdict={verdict({})} />);
+    expect(container.textContent).toContain("5–6");
+    expect(container.textContent).toContain("Middle");
+    expect(container.textContent).toContain("1 test unavailable");
+  });
+
   it("a certain band compares as that band; an uncertain range by its range", () => {
     expect(cellKey(verdict({}))).toBe("computed|Middle|gross_margin_increasing");
     expect(cellKey(verdict({ score_range: RANGE_7_8, band_label: null }))).toBe(

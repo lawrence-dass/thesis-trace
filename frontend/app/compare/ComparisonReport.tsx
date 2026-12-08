@@ -54,13 +54,7 @@ function VerdictValue({ verdict }: { verdict: VerdictItem }): ReactNode {
   return (
     <span
       className="font-mono tabular-nums text-[var(--color-ink-muted)]"
-      title={
-        verdict.aggregate_value !== null
-          ? exactScore(verdict.aggregate_value)
-          : verdict.score_range
-            ? unavailableText(verdict.score_range)
-            : undefined
-      }
+      title={verdict.aggregate_value !== null ? exactScore(verdict.aggregate_value) : undefined}
     >
       {scoreText(verdict)}
     </span>
@@ -80,7 +74,13 @@ export function VerdictCell({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <VerdictValue verdict={verdict} />
+        {verdict.score_range ? (
+          <>
+            <span className="font-mono tabular-nums">{rangeText(verdict.score_range)}</span>
+            {verdict.band_label ? <Badge variant={bandTone(verdict.band_label)} icon={false}>{verdict.band_label}</Badge> : null}
+            <span className="text-xs">{unavailableText(verdict.score_range)}</span>
+          </>
+        ) : <VerdictValue verdict={verdict} />}
         {caveated ? <Badge variant="caveat">Caveat</Badge> : null}
       </div>
       <p

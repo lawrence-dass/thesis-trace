@@ -20,7 +20,7 @@
 
 import { applicabilityLabel, applicabilityVariant, bandTone, type BadgeVariant } from "./ui/Badge";
 import { TONE_SOLID, domainPct } from "./ui/Gauge";
-import { exactScore, rangeText, scoreText, type ScoreRange } from "./ui/scoreFormat";
+import { exactScore, rangeText, scoreText, unavailableText, type ScoreRange } from "./ui/scoreFormat";
 
 export type VerdictItem = {
   model: string;
@@ -73,7 +73,7 @@ export function axisState(v: VerdictItem): AxisState {
     // else the range itself.
     return {
       model: v.model,
-      label: v.band_label ?? rangeText(v.score_range),
+      label: [rangeText(v.score_range), v.band_label, unavailableText(v.score_range)].filter(Boolean).join(" · "),
       tone: v.band_label ? bandTone(v.band_label) : "pending",
       pct: NOMINAL_PCT,
       dashed: true,
