@@ -61,6 +61,22 @@ describe("a methodology page names its model (Ops 30)", () => {
     expect(container.textContent).not.toContain(`${model} score`);
   });
 
+  it("shows QSR's filed-year example when its Piotroski result is a range", async () => {
+    const model = "piotroski";
+    const example = overview(model);
+    const score = {
+      ...example.scores[0], aggregate_value: null, band_label: "Middle",
+      score_range: { low: 6, high: 7, passed: 6, failed: 2, unavailable: 1, unavailable_signals: ["Rising Gross Margin"] },
+    };
+    apiGet.mockImplementation(async (path: string) => path.startsWith("/api/methodology")
+      ? academic(model) : { ...example, scores: [score] });
+    const { container } = await renderPage(model);
+    expect(container.textContent).toContain("Possible F-Score: 6–7 (Middle)");
+    expect(container.textContent).toContain("1 test unavailable");
+    expect(container.textContent).toContain("= 6–7 — Piotroski F-Score");
+    expect(container.textContent).not.toContain("not available right now");
+  });
+
   it("reverse_dcf: Reverse DCF", async () => {
     apiGet.mockImplementation(async (path: string) => {
       if (path === "/api/methodology/reverse_dcf") return fixture;
