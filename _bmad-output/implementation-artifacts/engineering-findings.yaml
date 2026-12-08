@@ -7861,6 +7861,17 @@ piotroski_total_counted_unknown_tests_as_failures:
     the missing result."; BCE FY2015 "Insufficient data: missing ..." with no 0/Weak.
     What-changed on dev: one filer (OTEX) lists v1 to v2 rows, each under the rule-change
     caveat. No EDGAR fetch was needed: the change reads stored results only.
+  independent_review: >
+    The review read the already-rescored dev snapshot. Across the 13 release filers,
+    all 210 stored Piotroski years agreed with an independent count of their nine signal
+    statuses in the score and history responses; all 13 verdicts agreed. There were
+    85 exact scores, 77 ranges with a certain band, 41 ranges crossing bands, and seven
+    years with all tests unavailable. In Chrome the FY2015 BCE, CCJ and SU rows,
+    FY2007 CP, FY2006 OTEX, FY2011 QSR and FY2014 SHOP each listed nine unavailable
+    tests. ZTS FY2025 rendered 5–6 Middle and CPB FY2025 rendered 7–8 without a band.
+    Their comparison and QSR’s FY2025 methodology example also displayed the ranges.
+    One QSR response cached before the coverage field was added exposed a footer bug;
+    the corrected footer also works with that older response. Production is pending T9.
   open: >
     Rewards/risks still skips a year with no exact score (a certain band would need a
     rewards_risks spec change); no latest year needs it today. Backlog.
