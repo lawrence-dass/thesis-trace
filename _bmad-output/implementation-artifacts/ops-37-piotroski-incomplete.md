@@ -85,15 +85,15 @@ insufficient data.
 
 Recorded in `engineering-findings.yaml` (`piotroski_total_counted_unknown_tests_as_failures`).
 Two things the browser check found, both fixed on this branch: the seven "0, Weak" years
-were stale v1 runs `make rescore` never reached (it now re-scores current runs on an older
-spec), and a range year showed "No prior year" beside it (a range year and the next year
+were stale v1 runs `make rescore` never reached (its historical repair now selects current
+v1 runs missed by the normal scoring loop), and a range year showed "No prior year" beside it (a range year and the next year
 now carry no trend arrow). Suite counts and mutations are in the PR body.
 
 ## Review focus
 
 - `scoring/rescore.py::_restore_stale_piotroski` runs on production at T9: it re-scores
-  only current Piotroski runs whose formula_version differs from v2, and skips (with a
-  printed line) a year with no canonical fact left.
+  only current `piotroski_v1` runs missed by the normal scoring loop, and prints a skip
+  message for a year with no canonical fact left.
 - `has_result` replaced `aggregate_value is not None` in verdict selection, history and
   streaks; a missed caller would headline an older complete year over a newer range.
 - The history chart's range bar and the verdict glyph's dashed spoke are visual: checked

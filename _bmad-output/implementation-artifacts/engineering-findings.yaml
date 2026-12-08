@@ -7847,8 +7847,8 @@ piotroski_total_counted_unknown_tests_as_failures:
     piotroski_v2 (Lawrence, 2026-12-08: "range + band if certain"): exact score only
     with all nine known; otherwise the range passed..passed+unavailable, a band only when
     both ends share it, and insufficient data when nothing is known. The range is
-    derived from stored results (no migration). make rescore also re-scores current runs
-    on an older spec that the scoreable-year loop no longer reaches: the seven "0, Weak"
+    derived from stored results (no migration). The historical repair in make rescore
+    selects current piotroski_v1 runs that the scoreable-year loop misses. The seven "0, Weak"
     years were first years without a prior year, still on 2026-08-21 v1 runs. A range
     year, and the year after it, carry no trend arrow.
   verification: >
