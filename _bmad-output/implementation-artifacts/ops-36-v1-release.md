@@ -179,7 +179,7 @@ added.
   cents and half-up percentages (`269-300`, `438-458`) contradict "every rounding step"
   being named in a spec. The parser also uses `float` (`ingestion/company_facts.py:295`),
   so the README must limit its Decimal promise to the calculations actually checked.
-- [ ] **Blocking, AC 1 — warning outcomes (`README.md:46`).**
+- [x] **Blocking, AC 1 — warning outcomes (`README.md:46`).**
   `test_inline_xbrl.py` preserves Company Facts on a source conflict, while
   `test_competing_same_year_amendments_remain_ambiguous` keeps an earlier selection
   when a new conflict appears. Neither case guarantees a blank figure.

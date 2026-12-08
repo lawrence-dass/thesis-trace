@@ -43,7 +43,7 @@ These are recorded as 21 architecture decisions in the [architecture spine](./_b
 - **Reverse DCF**: the revenue growth the fiscal-year-end price implies, with a sensitivity range over discount rate and terminal growth.
 - **Debt maturity profile** and near-term refinancing exposure, where the filer discloses it.
 - **Acquired brands**: brand carrying values and impairments, for filers that disclose them.
-- **Data-quality warnings**: where filings disagree, or no rule can choose between two reported figures, the page says so and leaves the figure blank rather than guessing.
+- **Data-quality warnings**: the page flags source disagreements and unresolved selections. Some warnings retain a chosen source or an earlier selection; figures with no selection stay blank.
 - **Methodology pages** with each formula, a worked example, why the model works, and which report a figure comes from.
 - **Compare** up to four companies, with diverging verdicts highlighted.
 
