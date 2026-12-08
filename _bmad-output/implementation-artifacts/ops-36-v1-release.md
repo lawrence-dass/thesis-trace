@@ -148,6 +148,16 @@ filing came with the first load. The README line "What changed since the previou
 overstated it, and now says changes appear once a company has filed again since it was
 added.
 
+### T4 Checks (after the last edit, 2026-12-08)
+
+- `make test` (worktree): **1344 passed**, 1 warning (the existing golden-fixture one).
+- `make lint` (worktree): all checks passed.
+- `make web-test`: **39 files, 405 passed**. Run in the main checkout at `9ffe221`, the
+  branch's base: the worktree has no `node_modules`, and the branch changes no frontend
+  file (`git diff --name-only origin/main...HEAD`: README, two docs, two images).
+- The README's "1,344 backend tests and 405 frontend tests" matches both.
+- Mutations: not applicable, documentation only.
+
 ## Review focus
 
 - Is any README claim false against the code or production today? Counts drift fastest.
