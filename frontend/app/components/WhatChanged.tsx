@@ -22,7 +22,7 @@ import { CitationChip } from "./ui/CitationChip";
 import { AlertIcon } from "./ui/icons";
 import { issueLabel } from "./issueLabels";
 import { CONCEPT_LABEL, SignalName } from "./SignalBreakdown";
-import { exactScore, rangeText, scoreText, type ScoreRange } from "./ui/scoreFormat";
+import { exactScore, scoreText, type ScoreRange } from "./ui/scoreFormat";
 import { MODEL_LABEL } from "../lib/modelLabels";
 
 function exactOrDash(value: number | null): string {
@@ -114,6 +114,7 @@ export type Changes = {
 const KIND_LABEL: Record<string, string> = {
   band_change: "Classification changed",
   aggregate_change: "Score moved",
+  score_coverage_change: "Score coverage changed",
   signal_status_change: "Signal changed",
   signal_value_change: "Signal value moved",
   coverage_gained: "Data now available",
@@ -195,29 +196,35 @@ function Transition({ from, to }: { from: string; to: string }) {
  * (Codex review of #172, round 2, finding 1).
  */
 function ScoreTransition({ run }: { run: RunChange }) {
+  const coverageChange = run.kinds.includes("score_coverage_change");
+  const missing = coverageChange ? "Insufficient data" : "—";
   const prior =
-    scoreText({ aggregate_value: run.prior_aggregate, display_value: run.prior_display, score_range: run.prior_range }) ?? "—";
+    scoreText({ aggregate_value: run.prior_aggregate, display_value: run.prior_display, score_range: run.prior_range }) ?? missing;
   const current =
     scoreText({ aggregate_value: run.current_aggregate, display_value: run.current_display, score_range: run.current_range }) ??
-    "—";
+    missing;
   const roundsAlike =
     run.prior_aggregate !== null &&
     run.current_aggregate !== null &&
     run.prior_aggregate !== run.current_aggregate &&
     prior === current;
   // A range has no exact value to spell out; its own text is already exact (Ops 37).
-  const exactPrior = run.prior_range ? rangeText(run.prior_range) : exactOrDash(run.prior_aggregate);
-  const exactCurrent = run.current_range ? rangeText(run.current_range) : exactOrDash(run.current_aggregate);
+  const exactPrior = run.prior_aggregate === null ? prior : exactOrDash(run.prior_aggregate);
+  const exactCurrent = run.current_aggregate === null ? current : exactOrDash(run.current_aggregate);
   return (
-    <>
+    <p data-score-line className="flex flex-wrap items-center gap-2 text-label text-[var(--color-ink-muted)]"
+      title={`${exactPrior} → ${exactCurrent}`}>
       <span className="sr-only">
-        Score changed from {exactPrior} to {exactCurrent}.
+        {coverageChange ? "Score coverage" : "Score"} changed from {exactPrior} to {exactCurrent}.
       </span>
       <span aria-hidden className="inline-flex flex-wrap items-center gap-2">
-        <span>Score</span>
+        <span>{coverageChange ? "Score coverage" : "Score"}</span>
         <Transition from={roundsAlike ? exactPrior : prior} to={roundsAlike ? exactCurrent : current} />
       </span>
-    </>
+      {!coverageChange && run.prior_band_label && run.prior_band_label === run.current_band_label ? (
+        <span className="text-caption text-[var(--color-ink-faint)]">(within the same classification)</span>
+      ) : null}
+    </p>
   );
 }
 
@@ -300,19 +307,8 @@ export function WhatChanged({ changes, cik }: { changes: Changes; cik: string })
             ) : null}
 
             {/* A value move that did NOT cross a band: quieter, no badges. */}
-            {r.kinds.includes("aggregate_change") ? (
-              <p
-                data-score-line
-                className="flex flex-wrap items-center gap-2 text-label text-[var(--color-ink-muted)]"
-                title={`${exactOrDash(r.prior_aggregate)} → ${exactOrDash(r.current_aggregate)}`}
-              >
-                <ScoreTransition run={r} />
-                {!r.kinds.includes("band_change") ? (
-                  <span className="text-caption text-[var(--color-ink-faint)]">
-                    (within the same classification)
-                  </span>
-                ) : null}
-              </p>
+            {r.kinds.includes("aggregate_change") || r.kinds.includes("score_coverage_change") ? (
+              <ScoreTransition run={r} />
             ) : null}
 
             {/* A signal whose ONLY change is the band is dropped here: the

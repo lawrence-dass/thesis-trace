@@ -160,6 +160,8 @@ async def test_changes_print_a_range_not_a_drop_to_nothing(db_session):
     change, = [c for c in changes.run_changes if c.model == "piotroski"]
     assert (change.prior_display, change.current_display) == ("5", None)
     assert change.prior_coverage.unavailable == change.current_coverage.unavailable == 1
+    assert "score_coverage_change" in change.kinds
+    assert "aggregate_change" not in change.kinds
     assert change.prior_range is None
     assert (change.current_range.low, change.current_range.high) == (5, 6)
     assert change.version_caveat == (

@@ -1111,11 +1111,22 @@ async def get_company_changes(
     for rd in diff.run_diffs:
         prior_coverage, prior_range = score_evidence(rd.model, rd.prior_aggregate, rd.prior_results)
         current_coverage, current_range = score_evidence(rd.model, rd.current_aggregate, rd.current_results)
+        kinds = [k.value for k in rd.kinds]
+        if prior_coverage is not None and current_coverage is not None:
+            coverage_changed = (
+                prior_coverage.unavailable != current_coverage.unavailable
+                or (rd.prior_aggregate is None) != (rd.current_aggregate is None)
+            )
+            if coverage_changed:
+                kinds = [k for k in kinds if k != "aggregate_change"]
+                kinds.append("score_coverage_change")
+            elif prior_range and current_range and prior_range.low != current_range.low:
+                kinds.append("aggregate_change")
         run_changes.append(
             RunChangeOut(
                 model=rd.model,
                 fiscal_year=rd.fiscal_year,
-                kinds=[k.value for k in rd.kinds],
+                kinds=kinds,
                 prior_accession_number=rd.prior_accession_number,
                 current_accession_number=rd.current_accession_number,
                 prior_aggregate=_f(rd.prior_aggregate),

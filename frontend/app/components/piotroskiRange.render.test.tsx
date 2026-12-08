@@ -165,7 +165,7 @@ describe("what changed", () => {
     const changes: Changes = {
       state: "ok", cik: "0000000001", ticker: "TEST", since: "2026-01-01T00:00:00Z", data_quality_changes: [],
       run_changes: [{
-        model: "piotroski", fiscal_year: 2025, kinds: ["aggregate_change"],
+        model: "piotroski", fiscal_year: 2025, kinds: ["score_coverage_change"],
         prior_accession_number: "0000000001-26-000001", current_accession_number: "0000000001-26-000001",
         prior_aggregate: 5, current_aggregate: null, prior_display: "5", current_display: null,
         prior_range: null, current_range: RANGE_5_6,
@@ -174,7 +174,9 @@ describe("what changed", () => {
       }],
     } as Changes;
     const { container } = render(<WhatChanged changes={changes} cik="0000000001" />);
-    expect(container.textContent).toContain("Score changed from 5 to 5–6.");
+    expect(container.textContent).toContain("Score coverage changed from 5 to 5–6.");
+    expect(container.querySelector("[data-score-line]")?.getAttribute("title")).toBe("5 → 5–6");
+    expect(container.textContent).not.toContain("Score moved");
     expect(container.textContent).not.toContain("to —");
   });
 });
