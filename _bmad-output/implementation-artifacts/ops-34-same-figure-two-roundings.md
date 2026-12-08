@@ -1,6 +1,6 @@
 # Ops 34: one figure filed at two roundings
 
-Status: backlog (conditional: decided after Ops 33 merges)
+Status: closed: not needed (Ops 33 resolved every rounding pair)
 Date: 2026-12-07
 Issue: #232 (M3). Third of three data-quality stories.
 
@@ -34,8 +34,23 @@ is left, build it with the ACs below.
 
 ## Tasks
 
-- [ ] T1 Re-measure after Ops 33; decide build or close (tell Lawrence either way).
+- [x] T1 Re-measure after Ops 33; decide build or close (tell Lawrence either way).
 - [ ] T2 (if built) as Ops 33 T2-T6.
+
+## Closure verification — 2026-12-08
+
+Dev: 43 open ambiguous selections became 0 after Ops 33, including the remaining
+20 rounding pairs (NKE 11, CP 9). Ops 32 had already closed NVDA 11 and SHOP 18.
+Production (13 filers, no NKE): 32 open ambiguous selections became 0, including
+all 9 CP rounding pairs. Re-selection filled 33 figures (32 direct, 1 derived),
+superseded 0 canonical facts, and the subsequent 794 score runs reproduce all 11
+target production scores. The API and browser checks show no ambiguity warning for
+AAPL, CP, KO, BCE or MSFT; the disposition dry run matches 1 OTEX row, changes 0.
+
+No rounding pair remains, so T2 does not apply. Issue #232 is closed as not needed;
+the [measurement comment](https://github.com/lawrence-dass/thesis-trace/issues/232#issuecomment-7518579209)
+records both environments. The underlying `ad3_decimals_tiebreak_has_never_had_data`
+finding remains open; no precision-selection code was added.
 
 ## Review focus
 

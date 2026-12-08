@@ -1,6 +1,6 @@
 # Ops 33: restated earlier years follow a published rule
 
-Status: review
+Status: done
 Date: 2026-12-07
 Issue: #231 (M3). Second of three data-quality stories.
 
@@ -66,7 +66,7 @@ Ops 34 is needed only if any rounding pair is left.
 - [x] T3 Spine + docstring + methodology page text.
 - [x] T4 Snapshot, re-canonicalize, re-score, diff; one message naming every CIK; verify.
 - [x] T5 Dispositions, golden entries (fixture check first), browser, mutations, PR.
-- [ ] T6 Production, step by step, after merge.
+- [x] T6 Production, step by step, after merge.
 
 ## Verification
 
@@ -176,6 +176,225 @@ included. 2 derived figures checked by arithmetic: MSFT FY2009 SG&A 3,700M + 12,
   `test_the_shipped_spec_holds_1_reader_facing_disposition` (15 → 1) and the new
   finding added to `CURATED_SECTIONS`. After the last edit: backend 1342 passed, ruff
   clean; vitest 405 passed, eslint clean.
+
+## T6 — Production (2026-12-08 UTC)
+
+Completed after #237 merged as `70fc05c`. Used only the production make targets
+from the isolated worktree `.worktrees/ops-33-production-2026-12-07`, branch
+`claude/ops-33-production-2026-12-07`. `git pull --ff-only origin main` reported
+`Already up to date.`; HEAD was `70fc05c46bdc5e85e70529f1a50e643a725eaa3c` and
+contained the required merge. Lawrence gave a separate explicit yes immediately
+before **each** write below. No production URL was constructed or printed by hand,
+no Render environment values were read, no Render deploy was triggered, and no
+EDGAR, Tiingo or Bank of Canada request was made. No cache was purged.
+
+**1. Schema, read-only — `make prod-check`, exit 0.**
+
+```text
+host=aws-0-us-east-1.pooler.supabase.com
+production revision=e5b9a3c7d214, repo head=e5b9a3c7d214: up to date
+score_results rows=96274
+```
+
+**2. Before-measure, read-only — `make prod-dq-dispositions`.** Expected refusal:
+14 missing entries (BCE 2, CP 9, KO 3), nothing written. Exact output:
+
+```text
+FAIL REFUSED, nothing written:
+no entry for open row ('BCE', 'ambiguous_selection', 'ppe_net', 2016, ('22341000000', '22346000000'))
+no entry for open row ('BCE', 'ambiguous_selection', 'stockholders_equity', 2016, ('17854000000', '18916000000'))
+no entry for open row ('CP', 'ambiguous_selection', 'cash_and_equivalents', 2008, ('117000000', '117500000'))
+no entry for open row ('CP', 'ambiguous_selection', 'stockholders_equity', 2008, ('4275000000', '4275100000'))
+no entry for open row ('CP', 'ambiguous_selection', 'capex', 2009, ('703000000', '703500000'))
+no entry for open row ('CP', 'ambiguous_selection', 'cash_and_equivalents', 2009, ('679000000', '679100000'))
+no entry for open row ('CP', 'ambiguous_selection', 'cash_from_operations', 2009, ('450900000', '451000000'))
+no entry for open row ('CP', 'ambiguous_selection', 'depreciation', 2009, ('483000000', '483200000'))
+no entry for open row ('CP', 'ambiguous_selection', 'ebit', 2009, ('830000000', '830100000'))
+no entry for open row ('CP', 'ambiguous_selection', 'revenue', 2009, ('4402000000', '4402200000'))
+no entry for open row ('CP', 'ambiguous_selection', 'stockholders_equity', 2009, ('4658000000', '4658100000'))
+no entry for open row ('KO', 'ambiguous_selection', 'profit_before_tax', 2010, ('14207000000', '14243000000'))
+no entry for open row ('KO', 'ambiguous_selection', 'cogs', 2017, ('13255000000', '13721000000'))
+no entry for open row ('KO', 'ambiguous_selection', 'revenue', 2017, ('35410000000', '36212000000'))
+exit=1
+make[1]: *** [py] Error 1
+make: *** [prod-dq-dispositions] Error 2
+```
+
+Public `GET /api/companies/<T>/overview`, measured
+`2026-12-08T03:27:47.348180+00:00`: 32 open `ambiguous_selection` issues
+(AAPL 17, CP 9, KO 3, BCE 2, MSFT 1). Every row below had status `needs_review`,
+raised by `canonicalization`; MSFT also had 7 `source_conflict` rows. Each of the
+other four issuers had no other open issue. The old score values are recorded in
+the before/after score table in step 5.
+
+| Issuer | FY | Concept | Exact competing values | Issue accession |
+|---|---:|---|---|---|
+| AAPL | 2007 | `cogs` | 15852000000.000000 / 16426000000.000000 | `0001193125-09-214859` |
+| AAPL | 2007 | `ebit` | 4407000000.000000 / 4409000000.000000 | `0001193125-09-214859` |
+| AAPL | 2007 | `gross_profit` | 8152000000.000000 / 8154000000.000000 | `0001193125-09-214859` |
+| AAPL | 2007 | `net_income` | 3495000000.000000 / 3496000000.000000 | `0001193125-09-214859` |
+| AAPL | 2007 | `revenue` | 24006000000.000000 / 24578000000.000000 | `0001193125-09-214859` |
+| AAPL | 2007 | `stockholders_equity` | 14531000000.000000 / 14532000000.000000 | `0001193125-09-214859` |
+| AAPL | 2008 | `cogs` | 21334000000.000000 / 24294000000.000000 | `0001193125-09-214859` |
+| AAPL | 2008 | `current_assets` | 30006000000.000000 / 32311000000.000000 | `0001193125-09-214859` |
+| AAPL | 2008 | `current_liabilities` | 11361000000.000000 / 14092000000.000000 | `0001193125-09-214859` |
+| AAPL | 2008 | `ebit` | 6275000000.000000 / 8327000000.000000 | `0001193125-09-214859` |
+| AAPL | 2008 | `gross_profit` | 11145000000.000000 / 13197000000.000000 | `0001193125-09-214859` |
+| AAPL | 2008 | `net_income` | 4834000000.000000 / 6119000000.000000 | `0001193125-09-214859` |
+| AAPL | 2008 | `retained_earnings` | 13845000000.000000 / 15129000000.000000 | `0001193125-09-214859` |
+| AAPL | 2008 | `revenue` | 32479000000.000000 / 37491000000.000000 | `0001193125-09-214859` |
+| AAPL | 2008 | `stockholders_equity` | 21030000000.000000 / 22297000000.000000 | `0001193125-09-214859` |
+| AAPL | 2008 | `total_assets` | 36171000000.000000 / 39572000000.000000 | `0001193125-09-214859` |
+| AAPL | 2008 | `total_liabilities` | 13874000000.000000 / 18542000000.000000 | `0001193125-09-214859` |
+| CP | 2008 | `cash_and_equivalents` | 117000000.000000 / 117500000.000000 | `0000950123-11-032464` |
+| CP | 2008 | `stockholders_equity` | 4275000000.000000 / 4275100000.000000 | `0000950123-11-032464` |
+| CP | 2009 | `capex` | 703000000.000000 / 703500000.000000 | `0000950123-11-032464` |
+| CP | 2009 | `cash_and_equivalents` | 679000000.000000 / 679100000.000000 | `0000950123-11-032464` |
+| CP | 2009 | `cash_from_operations` | 450900000.000000 / 451000000.000000 | `0000950123-11-032464` |
+| CP | 2009 | `depreciation` | 483000000.000000 / 483200000.000000 | `0000950123-11-032464` |
+| CP | 2009 | `ebit` | 830000000.000000 / 830100000.000000 | `0000950123-11-032464` |
+| CP | 2009 | `revenue` | 4402000000.000000 / 4402200000.000000 | `0000950123-11-032464` |
+| CP | 2009 | `stockholders_equity` | 4658000000.000000 / 4658100000.000000 | `0000950123-11-032464` |
+| KO | 2010 | `profit_before_tax` | 14207000000.000000 / 14243000000.000000 | `0000021344-12-000007` |
+| KO | 2017 | `cogs` | 13255000000.000000 / 13721000000.000000 | `0000021344-19-000014` |
+| KO | 2017 | `revenue` | 35410000000.000000 / 36212000000.000000 | `0000021344-19-000014` |
+| BCE | 2016 | `ppe_net` | 22341000000.000000 / 22346000000.000000 | `0000718940-18-000012` |
+| BCE | 2016 | `stockholders_equity` | 17854000000.000000 / 18916000000.000000 | `0000718940-18-000012` |
+| MSFT | 2009 | `general_and_administrative` | 3700000000.000000 / 4030000000.000000 | `0001193125-10-171791` |
+
+**3. First approved write — `make prod-recanonicalize YES=1`, exit 0.**
+
+```text
+mapping_version: concepts_v21
+  0000016732: no change
+  0000016875: {'canonical_facts_added': 9, 'ambiguities_resolved': 9}
+  0000021344: {'canonical_facts_added': 3, 'ambiguities_resolved': 3}
+  0000311337: no change
+  0000320193: {'canonical_facts_added': 17, 'ambiguities_resolved': 17}
+  0000718940: {'canonical_facts_added': 2, 'ambiguities_resolved': 2}
+  0000789019: {'canonical_facts_added': 1, 'ambiguities_resolved': 1, 'derived_facts_added': 1}
+  0001002638: no change
+  0001009001: no change
+  0001045810: no change
+  0001555280: no change
+  0001594805: no change
+  0001618756: no change
+
+concepts_v20: 162 current rows
+concepts_v21: 162 current rows
+
+IDENTICAL — same rows, same values, same provenance (value as Decimal, plus accession, period end, unit, member/axis as filed, dimensions). The bump moved no figure.
+exit=0
+```
+
+All counts matched: AAPL 17 added/17 resolved, CP 9/9, KO 3/3, BCE 2/2,
+MSFT 1/1 plus 1 derived SG&A; all eight other issuers reported `no change`.
+Total: **33 figures filled (32 directly filed, 1 derived), 32 warnings resolved,
+0 canonical facts superseded**. No stop condition fired. All 9 CP rounding pairs
+closed. The member-row comparison stayed identical: 162 current rows in each version.
+
+**4. Second, separately approved write — `make prod-rescore YES=1`, exit 0.**
+Completion observed at `2026-12-08T03:47:11Z`; exact per-issuer run counts:
+
+```text
+AAPL     78 runs  piotroski=20  sloan=20  beneish=20  altman=18
+BCE      39 runs  piotroski=10  sloan=10  beneish=10  altman=9
+CCJ      39 runs  piotroski=10  sloan=10  beneish=10  altman=9
+CP       70 runs  piotroski=18  sloan=18  beneish=18  altman=16
+CPB      74 runs  piotroski=19  sloan=19  beneish=19  altman=17
+KO       74 runs  piotroski=19  sloan=19  beneish=19  altman=17
+MSFT     74 runs  piotroski=19  sloan=19  beneish=19  altman=17
+NVDA     74 runs  piotroski=19  sloan=19  beneish=19  altman=17
+OTEX     78 runs  piotroski=20  sloan=20  beneish=20  altman=18
+QSR      54 runs  piotroski=14  sloan=14  beneish=14  altman=12
+SHOP     43 runs  piotroski=11  sloan=11  beneish=11  altman=10
+SU       39 runs  piotroski=10  sloan=10  beneish=10  altman=9
+ZTS      58 runs  piotroski=15  sloan=15  beneish=15  altman=13
+rescored 794 runs
+exit=0
+```
+
+**5. Public API verification, read-only.** Checked immediately after the rescore
+at `2026-12-08T03:47:27.386257+00:00`, and refreshed at
+`2026-12-08T13:30:32.369604+00:00` after the wait crossed the nightly pipeline window.
+Both checks matched: AAPL, CP, KO, BCE and MSFT each have **0 open
+`ambiguous_selection` issues**; MSFT retains its 7 `source_conflict` rows. All 11
+scores equal the literal T4 expectations (no tolerance or reconstruction from dev).
+
+| Issuer | Model | FY | Before API aggregate | After API aggregate | After display |
+|---|---|---:|---:|---:|---:|
+| AAPL | piotroski | 2008 | 1.0 | 4.0 | 4 |
+| AAPL | piotroski | 2009 | 3.0 | 6.0 | 6 |
+| AAPL | sloan | 2009 | none | -0.045989 | -0.05 |
+| CP | piotroski | 2009 | 1.0 | 2.0 | 2 |
+| CP | piotroski | 2010 | 3.0 | 4.0 | 4 |
+| KO | altman | 2017 | none | 3.435117 | 3.44 |
+| KO | beneish | 2017 | none | -2.818448 | -2.82 |
+| KO | beneish | 2018 | none | -2.527021 | -2.53 |
+| KO | piotroski | 2017 | 5.0 | 6.0 | 6 |
+| KO | piotroski | 2018 | 6.0 | 7.0 | 7 |
+| MSFT | beneish | 2010 | none | -2.612151 | -2.61 |
+
+All three revenue facts and their source filings matched, with each citation-map
+generation equal to its overview generation:
+
+| Issuer | FY | Exact revenue | Accession | Form | Filed | Source tag |
+|---|---:|---:|---|---|---|---|
+| AAPL | 2008 | 37491000000.000000 | `0001193125-10-012091` | 10-K/A | 2010-01-25 | `us-gaap:SalesRevenueNet` |
+| CP | 2009 | 4402200000.000000 | `0000950123-11-032464` | 40-F/A | 2011-04-04 | `us-gaap:Revenues` |
+| KO | 2017 | 35410000000.000000 | `0000021344-19-000014` | 10-K | 2019-02-21 | `us-gaap:Revenues` |
+
+Final `make prod-dq-dispositions` (dry run, **no `YES=1`**), exact output:
+
+```text
+unchanged OTEX FY2008 shares_outstanding: resolved (precision pair=False, current=50780000)
+1 rows matched, 0 would change (dry run; APPLY=1 to write)
+exit=0
+```
+
+**6. Production browser verification.** Opened the actual production pages with
+the configured local browser. Expanded each model's year table, checked each
+specified year in its own model table (visible score text and its exact-value title),
+and searched the rendered warnings. All 11 target rows matched. The negative warning
+search is paired with the positive control: MSFT still renders 7 `Conflicting sources`
+rows. Four non-empty history tables were required on every company page, so an empty
+or wrong page could not pass.
+
+| Page | Verified visible scores | Ambiguous source selection | Conflicting sources | Verified UTC |
+|---|---|---:|---:|---|
+| AAPL | Piotroski F-Score FY2008 4; Piotroski F-Score FY2009 6; Sloan Accruals FY2009 -0.05 | 0 | 0 | 2026-12-08T13:32:48.777Z |
+| CP | Piotroski F-Score FY2009 2; Piotroski F-Score FY2010 4 | 0 | 0 | 2026-12-08T13:32:54.074Z |
+| KO | Altman Z-Score FY2017 3.44; Beneish M-Score FY2017 -2.82; Beneish M-Score FY2018 -2.53; Piotroski F-Score FY2017 6; Piotroski F-Score FY2018 7 | 0 | 0 | 2026-12-08T13:32:58.614Z |
+| BCE | No changed score in the target list | 0 | 0 | 2026-12-08T13:33:02.633Z |
+| MSFT | Beneish M-Score FY2010 -2.61 | 0 | 7 | 2026-12-08T13:33:07.006Z |
+
+AAPL initially showed its old 1/3/blank scores and 17 warnings at
+`2026-12-08T04:02:51.658Z` while the API was already correct. The first visits to
+CP, KO, BCE and MSFT at 13:31 UTC likewise returned their old cached pages. Waited
+without purging or bypassing the cache; normal subsequent visits at 13:32–13:33 UTC
+showed the verified values above. An initial browser-sweep argument incorrectly
+combined CP and KO into one ticker; the not-covered page was rejected by the
+browser navigation failure, and the sweep was rerun with separate tickers.
+
+`/methodology/altman`, checked at `2026-12-08T13:43:00.130Z`: the visible
+`Which report a figure comes from` section contains all 4 rules and **165 words**,
+including the heading. The production page carries the plain-language wording,
+including the amendment and earliest-report rules.
+
+**Differences and closure.** No score, source or write count differed from the
+requested expectations. Production has 13 filers: NKE is dev-only, so its 11 warnings,
+12 filled figures and 3 changed scores are absent here. Production therefore filled
+33 figures and closed 32 warnings, versus dev's 45 and 43; the 11 target production
+scores are the dev changes excluding NKE's 3. Production rescored 794 runs, versus
+dev's 864. No shown figure was changed or removed.
+
+Ops 34 (#232) was closed as **not needed** after all 9 CP pairs closed; no rounding
+pair remains on production. Its
+[closure measurement](https://github.com/lawrence-dass/thesis-trace/issues/232#issuecomment-7518579209)
+records dev's 43→0 warnings (including NKE 11 and CP 9 rounding pairs) and production's
+32→0 warnings (including CP 9). The missing-`decimals` finding remains open; no new
+precision mechanism was implemented. The GitHub connector could read the issue but
+returned a 403 on closure; the authorized `gh` CLI posted the comment and closed it.
 
 ## Review focus
 
