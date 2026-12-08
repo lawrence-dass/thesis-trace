@@ -193,11 +193,24 @@ async def test_rescore_brings_a_stale_v1_run_onto_v2(db_session):
                                  unit="USD", mapping_version=MAPPING_VERSION))
     await db_session.commit()
 
+    # An overlapping newer deployment can leave a current run on another version.
+    # It has canonical evidence too, so an overbroad selection would overwrite it.
+    other = ScoreRun(issuer_cik=cik, model=Model.piotroski, fiscal_year=2014,
+                     formula_version="piotroski_newer_test", accession_number=accession,
+                     aggregate_value=Decimal("5"), applicability=Applicability.computed)
+    db_session.add(other)
+    db_session.add(CanonicalFact(issuer_cik=cik, accession_number=accession, canonical_concept="net_income",
+                                 fiscal_year=2014, period_end=date(2014, 12, 31), value=Decimal("90"),
+                                 unit="USD", mapping_version=MAPPING_VERSION))
+    await db_session.commit()
+
     assert await _restore_stale_piotroski(db_session, cik, scored_years=[]) == [2015]
+    await db_session.refresh(other)
+    assert other.superseded is False
     await db_session.commit()
     await db_session.refresh(old)
     current = (await db_session.execute(select(ScoreRun).where(
-        ScoreRun.issuer_cik == cik, ScoreRun.superseded.is_(False)))).scalar_one()
+        ScoreRun.issuer_cik == cik, ScoreRun.fiscal_year == 2015, ScoreRun.superseded.is_(False)))).scalar_one()
     assert old.superseded is True
     assert (current.formula_version, current.aggregate_value) == ("piotroski_v2", None)
     # A second pass finds nothing stale: the step is idempotent.

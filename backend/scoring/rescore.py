@@ -22,9 +22,8 @@ from sqlalchemy import select
 
 from app.db import get_sessionmaker
 from app.models import Issuer, Model, ScoreRun
-from formulas.engine import load_spec
 from pipeline.run import score_issuer
-from scoring.runner import PIOTROSKI_SPEC, _accession_for, score_piotroski
+from scoring.runner import _accession_for, score_piotroski
 
 
 async def _restore_stale_piotroski(session, issuer_cik: str, scored_years: list[int]) -> list[int]:
@@ -37,14 +36,15 @@ async def _restore_stale_piotroski(session, issuer_cik: str, scored_years: list[
     all nine signals unavailable. Bringing such a run onto the current spec makes
     it say what is known (here, nothing) instead of an outdated rule's verdict.
     """
-    current = load_spec(PIOTROSKI_SPEC).formula_version
+    # Only v1 used the lower-bound policy this repair replaces. A different
+    # version may belong to a newer deployment sharing the same database.
     stale = (
         await session.execute(
             select(ScoreRun.fiscal_year).where(
                 ScoreRun.issuer_cik == issuer_cik,
                 ScoreRun.model == Model.piotroski,
                 ScoreRun.superseded.is_(False),
-                ScoreRun.formula_version != current,
+                ScoreRun.formula_version == "piotroski_v1",
             )
         )
     ).scalars().all()
