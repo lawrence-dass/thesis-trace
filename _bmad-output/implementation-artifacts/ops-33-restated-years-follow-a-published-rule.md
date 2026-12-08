@@ -230,11 +230,12 @@ named mutations were repeated, plus the two review regressions: **9/9 caught** a
 restored. Row-unpacking failures in the two original tests enforce their exact-one-row
 expectation when a mutation suppresses the figure; the other mutations fail named
 assertions. The frontend render tests cover the amended wording on both model paths.
+GitHub Actions run `47975883797` subsequently passed the frontend lint, 405 tests and
+production build on `732287a`; the local build failure is an environment restriction.
 
 Not independently verified: live company facts (the review guide forbids those
 requests), the author's original before/after database run and six-company browser
 sweep, or production T6. The stored-candidate comparison was read-only. Browser access
-was unavailable, so the revised methodology text could not be visually rechecked;
-the production frontend build also remains unverified because of the socket restriction.
+was unavailable, so the revised methodology text could not be visually rechecked.
 Status stays `review`; production remains after merge. The sprint ledger has no
 OPS-33 key and was left unchanged.
