@@ -20,7 +20,7 @@
 
 import { applicabilityLabel, applicabilityVariant, bandTone, type BadgeVariant } from "./ui/Badge";
 import { TONE_SOLID, domainPct } from "./ui/Gauge";
-import { exactScore, scoreText } from "./ui/scoreFormat";
+import { exactScore, rangeText, scoreText, type ScoreRange } from "./ui/scoreFormat";
 
 export type VerdictItem = {
   model: string;
@@ -29,6 +29,8 @@ export type VerdictItem = {
   aggregate_value: number | null;
   /** The formatted score (Ops 11). Optional only while an older API is deployed. */
   display_value?: string | null;
+  /** An incomplete Piotroski year's possible scores (Ops 37); null otherwise. */
+  score_range?: ScoreRange | null;
   band_label: string | null;
   applicability: string;
   missing_signals: string[];
@@ -59,6 +61,20 @@ export function axisState(v: VerdictItem): AxisState {
       model: v.model,
       label: applicabilityLabel(v.applicability),
       tone: applicabilityVariant(v.applicability),
+      pct: NOMINAL_PCT,
+      dashed: true,
+      fiscalYear: v.fiscal_year,
+    };
+  }
+  if (v.aggregate_value === null && v.score_range) {
+    // Ops 37: an incomplete year has bounds, not a point. Plotting either end would
+    // draw a lower (or upper) bound as the score, so it keeps the dashed nominal
+    // spoke and says what IS known: its band when every possible score shares one,
+    // else the range itself.
+    return {
+      model: v.model,
+      label: v.band_label ?? rangeText(v.score_range),
+      tone: v.band_label ? bandTone(v.band_label) : "pending",
       pct: NOMINAL_PCT,
       dashed: true,
       fiscalYear: v.fiscal_year,

@@ -22,7 +22,7 @@ import { CitationChip } from "./ui/CitationChip";
 import { AlertIcon } from "./ui/icons";
 import { issueLabel } from "./issueLabels";
 import { CONCEPT_LABEL, SignalName } from "./SignalBreakdown";
-import { exactScore, scoreText } from "./ui/scoreFormat";
+import { exactScore, rangeText, scoreText, type ScoreRange } from "./ui/scoreFormat";
 import { MODEL_LABEL } from "../lib/modelLabels";
 
 function exactOrDash(value: number | null): string {
@@ -82,6 +82,9 @@ export type RunChange = {
   /** Each side's formatted score (Ops 11). Optional only while an older API is deployed. */
   prior_display?: string | null;
   current_display?: string | null;
+  /** An incomplete Piotroski side's possible scores (Ops 37): "6 → 6–7", not "6 → —". */
+  prior_range?: ScoreRange | null;
+  current_range?: ScoreRange | null;
   prior_band_label: string | null;
   current_band_label: string | null;
   signal_changes: SignalChange[];
@@ -192,15 +195,19 @@ function Transition({ from, to }: { from: string; to: string }) {
  * (Codex review of #172, round 2, finding 1).
  */
 function ScoreTransition({ run }: { run: RunChange }) {
-  const prior = scoreText({ aggregate_value: run.prior_aggregate, display_value: run.prior_display }) ?? "—";
-  const current = scoreText({ aggregate_value: run.current_aggregate, display_value: run.current_display }) ?? "—";
+  const prior =
+    scoreText({ aggregate_value: run.prior_aggregate, display_value: run.prior_display, score_range: run.prior_range }) ?? "—";
+  const current =
+    scoreText({ aggregate_value: run.current_aggregate, display_value: run.current_display, score_range: run.current_range }) ??
+    "—";
   const roundsAlike =
     run.prior_aggregate !== null &&
     run.current_aggregate !== null &&
     run.prior_aggregate !== run.current_aggregate &&
     prior === current;
-  const exactPrior = exactOrDash(run.prior_aggregate);
-  const exactCurrent = exactOrDash(run.current_aggregate);
+  // A range has no exact value to spell out; its own text is already exact (Ops 37).
+  const exactPrior = run.prior_range ? rangeText(run.prior_range) : exactOrDash(run.prior_aggregate);
+  const exactCurrent = run.current_range ? rangeText(run.current_range) : exactOrDash(run.current_aggregate);
   return (
     <>
       <span className="sr-only">

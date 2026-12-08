@@ -9,11 +9,45 @@
  *  server from the stored Decimal and the spec's own bands, and every headline prints it.
  */
 
-type ScoreLike = { aggregate_value: number | null; display_value?: string | null };
+/** An incomplete Piotroski year (Ops 37): the API counts it; nothing here does. */
+export type ScoreRange = {
+  low: number;
+  high: number;
+  passed: number;
+  failed: number;
+  unavailable: number;
+  unavailable_signals: string[];
+};
+
+type ScoreLike = {
+  aggregate_value: number | null;
+  display_value?: string | null;
+  score_range?: ScoreRange | null;
+};
 
 /** The full stored value, for a `title` tooltip beside a shortened headline. */
 export function exactScore(value: number): string {
   return String(value);
+}
+
+/**
+ * An exact score or a bounded range: either way something to show (Ops 37).
+ *
+ * The frontend twin of the API's `has_result`. Testing `aggregate_value` alone
+ * shows an incomplete year as "Insufficient data" when its range is known.
+ */
+export function hasResult(score: ScoreLike): boolean {
+  return score.aggregate_value !== null || score.score_range != null;
+}
+
+/** "5–6": the possible scores of an incomplete year, low to high. */
+export function rangeText(range: ScoreRange): string {
+  return `${range.low}–${range.high}`;
+}
+
+/** "1 test unavailable" / "2 tests unavailable". */
+export function unavailableText(range: ScoreRange): string {
+  return `${range.unavailable} ${range.unavailable === 1 ? "test" : "tests"} unavailable`;
 }
 
 /**
@@ -23,8 +57,10 @@ export function exactScore(value: number): string {
  * while a newer frontend is talking to an older API (Vercel deploys on merge; the
  * Render backend is deployed by hand). The fallback is unrounded, never re-rounded:
  * rounding here is exactly the second formatter this file used to be.
+ *
+ * An incomplete Piotroski year prints its range, never its lower bound (Ops 37).
  */
 export function scoreText(score: ScoreLike): string | null {
-  if (score.aggregate_value === null) return null;
+  if (score.aggregate_value === null) return score.score_range ? rangeText(score.score_range) : null;
   return score.display_value ?? exactScore(score.aggregate_value);
 }
