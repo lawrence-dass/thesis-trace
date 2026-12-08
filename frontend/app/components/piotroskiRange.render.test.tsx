@@ -83,12 +83,13 @@ describe("verdict card and lens row", () => {
     expect(summary).not.toContain("Insufficient data");
   });
 
-  it("reports nine unavailable tests explicitly in the empty year's footer", () => {
+  it.each([true, false])("reports nine unavailable tests in the empty year's footer (coverage supplied: %s)", (supplied) => {
     const signals = Array.from({ length: 9 }, (_, i) => ({
       signal_key: String(i), status: "insufficient_data", value: null, provenance: [], market_sources: [],
     }));
     const { container } = render(<SignalBreakdown lens={lens({
-      signals, score_range: null, signal_coverage: { passed: 0, failed: 0, unavailable: 9, unavailable_signals: [] },
+      signals, score_range: null,
+      signal_coverage: supplied ? { passed: 0, failed: 0, unavailable: 9, unavailable_signals: [] } : undefined,
     })} />);
     expect(container.querySelector("[data-footer]")?.textContent).toBe("Insufficient data · 9 tests unavailable");
   });

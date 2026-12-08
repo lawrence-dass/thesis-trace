@@ -146,6 +146,10 @@ function SourcesCell({ signal, cik }: { signal: BreakdownSignal; cik?: string })
 function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
   const coverage = lens.signal_coverage ?? lens.score_range;
   const met = coverage?.passed ?? lens.signals.filter((s) => s.status === "pass").length;
+  // Earlier cached API responses include the rows even when they lack coverage counts.
+  const allUnavailable = coverage
+    ? coverage.unavailable === lens.signals.length
+    : lens.signals.every((signal) => signal.status === "insufficient_data");
   return (
     <Fit>
     <table className={TABLE} data-breakdown="condition">
@@ -180,8 +184,8 @@ function ConditionTable({ lens, cik }: { lens: BreakdownLens; cik?: string }) {
         <tfoot className="block @3xl:table-footer-group">
           <tr className={FOOT}>
             <td className={`${TD} font-medium text-[var(--color-ink)]`} colSpan={3} data-footer>
-              {coverage?.unavailable === lens.signals.length
-                ? `Insufficient data · ${unavailableText(coverage)}`
+              {allUnavailable
+                ? `Insufficient data · ${unavailableText({ unavailable: lens.signals.length })}`
                 : `${met} of ${lens.signals.length} met${coverage?.unavailable ? `, ${unavailableText(coverage)}` : ""}`}
             </td>
           </tr>
