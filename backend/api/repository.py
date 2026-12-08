@@ -84,33 +84,28 @@ from diff.engine import diff_company_since, latest_filing_pivot
 from explanation.score_format import band_edges, format_component, format_published_constant, format_score
 from explanation.signal_labels import SIGNAL_LABEL
 from formulas.engine import load_spec
+from scoring.piotroski import stored_range
 from trajectory.engine import trajectories_for_scores
 from api.score_history import histories_for_scores
 from rewards_risks.engine import rewards_risks_for_overview
 
-def score_range_for(model: str, aggregate_value, results: list[ScoreResult]) -> ScoreRangeOut | None:
-    """An incomplete Piotroski year's range, counted from its stored results (Ops 37).
-
-    None for every other model, for a year with an exact score, and for a year with
-    nothing known: that year has no range to report, only insufficient data. A v1 run
-    stored a lower bound as its aggregate, so it is reported as it was stored until
-    it is re-scored under piotroski_v2.
-    """
-    if model != "piotroski" or aggregate_value is not None:
+def _range_out(stored) -> ScoreRangeOut | None:
+    if stored is None:
         return None
-    passed = sum(1 for r in results if r.status == SignalStatus.pass_)
-    failed = sum(1 for r in results if r.status == SignalStatus.fail)
-    missing = [r.signal_key for r in results if r.status == SignalStatus.insufficient_data]
-    if not missing or passed + failed == 0:
-        return None
+    tally, missing = stored
     return ScoreRangeOut(
-        low=passed,
-        high=passed + len(missing),
-        passed=passed,
-        failed=failed,
-        unavailable=len(missing),
+        low=tally.low,
+        high=tally.high,
+        passed=tally.passed,
+        failed=tally.failed,
+        unavailable=tally.unavailable,
         unavailable_signals=[SIGNAL_LABEL.get(k, k) for k in missing],
     )
+
+
+def score_range_for(model: str, aggregate_value, results: list[ScoreResult]) -> ScoreRangeOut | None:
+    """An incomplete Piotroski year's range for the API (Ops 37); see `stored_range`."""
+    return _range_out(stored_range(model, aggregate_value, results))
 
 
 #: cik -> the readable name the universe declares for it (Ops 9's price sentence).
@@ -1133,6 +1128,8 @@ async def get_company_changes(
                 current_aggregate=_f(rd.current_aggregate),
                 prior_display=score_display(rd.model, rd.prior_aggregate, rd.prior_formula_version),
                 current_display=score_display(rd.model, rd.current_aggregate, rd.current_formula_version),
+                prior_range=score_range_for(rd.model, rd.prior_aggregate, rd.prior_results),
+                current_range=score_range_for(rd.model, rd.current_aggregate, rd.current_results),
                 prior_band_label=rd.prior_band_label,
                 current_band_label=rd.current_band_label,
                 prior_applicability=rd.prior_applicability,

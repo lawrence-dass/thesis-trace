@@ -153,6 +153,27 @@ def piotroski_tally(outcomes: list[SignalOutcome]) -> PiotroskiTally:
     )
 
 
+def stored_range(model: str, aggregate_value, results) -> tuple[PiotroskiTally, list[str]] | None:
+    """An incomplete Piotroski run's tally and unavailable signal keys, from its STORED
+    results (each needs `.status` and `.signal_key`). The read path's one counter:
+    the overview, history and what-changed all report a range through it.
+
+    None for other models, for a run with an exact score, and for a run with nothing
+    known (insufficient data, not a 0-9 "range"). A v1 run stored a lower bound as its
+    aggregate, so it reads as stored until re-scored under piotroski_v2.
+    """
+    if model != "piotroski" or aggregate_value is not None:
+        return None
+    tally = PiotroskiTally(
+        passed=sum(1 for r in results if r.status == SignalStatus.pass_),
+        failed=sum(1 for r in results if r.status == SignalStatus.fail),
+        unavailable=sum(1 for r in results if r.status == SignalStatus.insufficient_data),
+    )
+    if tally.complete or tally.passed + tally.failed == 0:
+        return None
+    return tally, [r.signal_key for r in results if r.status == SignalStatus.insufficient_data]
+
+
 def _band_of(score: int, spec: FormulaSpec) -> str | None:
     for cls in spec.raw.get("bands", {}).get("classes", []):
         if cls.get("min", 0) <= score <= cls.get("max", 9):

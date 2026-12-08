@@ -5,14 +5,16 @@ could have introduced: with no aggregate on the latest year, the old "newest yea
 an aggregate" selection would have promoted an older complete year to the headline.
 """
 
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from api.repository import _spec_raw, get_company_overview, score_range_for
+from api.repository import _spec_raw, get_company_changes, get_company_overview, score_range_for
 from api.schemas import LensScoreOut, ScoreRangeOut
 from api.score_history import histories_for_scores
 from app.models import Applicability, Filing, Issuer, Model, ScoreResult, ScoreRun, SignalStatus
+from explanation.template import _lens_sentences
 from tests.conftest import requires_db
+from trajectory.engine import trajectories_for_scores
 
 P, F, U = SignalStatus.pass_, SignalStatus.fail, SignalStatus.insufficient_data
 KEYS = (
@@ -89,6 +91,65 @@ def test_history_nothing_known_year_is_a_gap_not_zero_weak():
     assert (year.aggregate_value, year.band_label, year.score_range) == (None, None, None)
     assert year.missing_reason == "Insufficient data."
     assert history.scored_count == 0
+
+
+def test_trend_arrow_never_compares_a_range_as_a_number():
+    traj = trajectories_for_scores([
+        _score(2025, band="Middle", score_range=_range(5, 6)),
+        _score(2024, value=6, band="Middle"),
+    ])
+    assert traj[("piotroski", 2025)].direction.value == "insufficient_history"
+
+
+def test_explanation_states_the_bounds_and_whether_the_band_holds():
+    certain, uncertain = (
+        _lens_sentences(_score(2025, band="Middle", score_range=_range(5, 6)))[0],
+        _lens_sentences(_score(2024, score_range=_range(7, 8)))[0],
+    )
+    assert certain.startswith(
+        "Piotroski F-Score for FY2025 is between 5 and 6: 1 signal could not be evaluated, "
+        "classified Middle whichever way the missing signal resolves."
+    )
+    assert uncertain.startswith(
+        "Piotroski F-Score for FY2024 is between 7 and 8: 1 signal could not be evaluated, "
+        "which could fall in more than one band."
+    )
+
+
+@requires_db
+async def test_changes_print_a_range_not_a_drop_to_nothing(db_session):
+    cik, accession = "9999903702", "9999903702-26-000001"
+    db_session.add(Issuer(cik=cik, ticker="RCHG", name="Range change example"))
+    db_session.add(Filing(accession_number=accession, issuer_cik=cik, form_type="10-K",
+                          filing_date=date(2026, 2, 1), fiscal_year=2025, fiscal_year_end=date(2025, 12, 31)))
+    await db_session.flush()
+    since = datetime(2026, 1, 1, tzinfo=timezone.utc)
+    runs = []
+    for version, value, at in [("piotroski_v1", Decimal("5"), since - timedelta(days=1)),
+                               ("piotroski_v2", None, since + timedelta(days=1))]:
+        run = ScoreRun(issuer_cik=cik, model=Model.piotroski, fiscal_year=2025,
+                       formula_version=version, accession_number=accession,
+                       aggregate_value=value, applicability=Applicability.computed,
+                       computed_at=at, superseded=False)
+        db_session.add(run)
+        await db_session.flush()
+        for r in _results(*ZTS_2025, band="Middle"):
+            r.score_run_id = run.id
+            db_session.add(r)
+        runs.append(run)
+    runs[0].superseded, runs[0].superseded_by = True, runs[1].id
+    await db_session.commit()
+
+    changes = await get_company_changes(db_session, "RCHG", since=since)
+    change, = [c for c in changes.run_changes if c.model == "piotroski"]
+    assert (change.prior_display, change.current_display) == ("5", None)
+    assert change.prior_range is None
+    assert (change.current_range.low, change.current_range.high) == (5, 6)
+    assert change.version_caveat == (
+        "Comparison spans a rule change (formula_version piotroski_v1 -> piotroski_v2), so a "
+        "difference here may reflect a change in how ThesisTrace computes this score rather "
+        "than a change in the company's filings."
+    )
 
 
 @requires_db

@@ -49,7 +49,11 @@ insufficient data.
    card, year table and comparison.
 5. **Downstream.** Streaks count a year only when its band is known. Trend arrows never
    compare a range as a number. What-changed reports a coverage change, not a score drop
-   to nothing. Rewards/risks use a certain band. Explanations describe the range.
+   to nothing. Explanations describe the range. Rewards/risks keep skipping a year
+   with no exact score: letting a certain band through needs a rewards_risks spec
+   change (a second spec version, so a split), and no latest year needs it today:
+   every incomplete latest year is Middle or uncertain, and Middle yields no
+   reward or risk. Deferred to the backlog.
 6. **README.** The "Missing signals are explicit" row describes the new behaviour (the
    #241 comment).
 7. **Live verification.** After a dev rescore, the seven nothing-known years (BCE FY2015,

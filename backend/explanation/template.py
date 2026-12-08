@@ -58,6 +58,19 @@ def _lens_sentences(lens: LensScoreOut) -> tuple[str, list[str]]:
         band = f" — classified {lens.band_label}" if lens.band_label else ""
         # The headline's own string (Ops 11), not a second formatting of the float.
         parts.append(f"{title} for FY{lens.fiscal_year} is {lens.display_value}{band}.")
+    elif lens.score_range is not None:
+        # Ops 37: an incomplete year states its bounds, never its lower bound alone.
+        r = lens.score_range
+        tests = "signal" if r.unavailable == 1 else "signals"
+        resolve = "resolves" if r.unavailable == 1 else "resolve"
+        band = (
+            f", classified {lens.band_label} whichever way the missing {tests} {resolve}"
+            if lens.band_label else ", which could fall in more than one band"
+        )
+        parts.append(
+            f"{title} for FY{lens.fiscal_year} is between {r.low} and {r.high}: "
+            f"{r.unavailable} {tests} could not be evaluated{band}."
+        )
     else:
         parts.append(f"{title} for FY{lens.fiscal_year} could not be fully computed (some inputs were insufficient).")
 

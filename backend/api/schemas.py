@@ -746,6 +746,10 @@ class RunChangeOut(BaseModel):
     #: and its own spec version's bands. The exact values above stay for inspection.
     prior_display: str | None = None
     current_display: str | None = None
+    #: An incomplete Piotroski side's range (Ops 37), set only when that side has no
+    #: exact score: so a change prints "6 -> 6-7", never "6 -> nothing".
+    prior_range: ScoreRangeOut | None = None
+    current_range: ScoreRangeOut | None = None
     prior_band_label: str | None
     current_band_label: str | None
     prior_applicability: str | None
