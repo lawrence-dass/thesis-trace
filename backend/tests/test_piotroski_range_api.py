@@ -98,12 +98,18 @@ def test_history_nothing_known_year_is_a_gap_not_zero_weak():
     assert history.scored_count == 0
 
 
-def test_trend_arrow_never_compares_a_range_as_a_number():
+def test_no_trend_arrow_on_either_side_of_a_range():
     traj = trajectories_for_scores([
+        _score(2026, value=7, band="Middle"),
         _score(2025, band="Middle", score_range=_range(5, 6)),
         _score(2024, value=6, band="Middle"),
+        _score(2023, value=4, band="Middle"),
     ])
-    assert traj[("piotroski", 2025)].direction.value == "insufficient_history"
+    # Not "No prior year" (FY2025 and FY2026 both have one), and never a direction
+    # computed from a bound.
+    assert ("piotroski", 2025) not in traj
+    assert ("piotroski", 2026) not in traj
+    assert traj[("piotroski", 2024)].direction.value == "improving"
 
 
 def test_explanation_states_the_bounds_and_whether_the_band_holds():

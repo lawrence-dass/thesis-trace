@@ -170,6 +170,13 @@ def trajectories_for_scores(scores) -> dict[tuple[str, int], Trajectory]:
     for model, years in by_model.items():
         for fy, score in years.items():
             prior = years.get(fy - 1)
+            # Ops 37: a year with a score range is neither missing nor a number. No
+            # direction can be stated against it, and `insufficient_history` would
+            # print "No prior year" beside a year that has one, so it gets none.
+            if getattr(score, "score_range", None) is not None or (
+                prior is not None and getattr(prior, "score_range", None) is not None
+            ):
+                continue
             out[(model, fy)] = classify(
                 model,
                 to_fiscal_year=fy,

@@ -100,10 +100,10 @@ def check_company(t: str, g: dict, body: dict) -> tuple[int, int]:
             rng = None if s is None else s.get("score_range")
             got_range = None if rng is None else (rng["low"], rng["high"])
             ok = (s is not None and s["aggregate_value"] is None and s["display_value"] is None
-                  and got_range == (low, high) and s["band_label"] == p["band"])
+                  and got_range == (low, high) and s.get("band_label") == p["band"])
             failed += not ok
             print(f"{'PASS' if ok else 'FAIL'} {t} FY{fy} {model:9s} golden {low}-{high} {p['band']} "
-                  f"api {got_range} {None if s is None else s['band_label']} "
+                  f"api {got_range} {None if s is None else s.get('band_label')} "
                   f"(page shows {None if s is None else s['display_value']})")
             continue
         got = None if s is None else s["aggregate_value"]
