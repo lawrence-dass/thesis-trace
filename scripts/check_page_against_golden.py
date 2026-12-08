@@ -92,6 +92,20 @@ def check_company(t: str, g: dict, body: dict) -> tuple[int, int]:
     for model, field in MODELS.items():
         want = g["expected"][model][field]
         s = by_model.get((model, fy))
+        if model == "piotroski" and want is None and "passed" in g["expected"][model]:
+            # Ops 37 (piotroski_v2): an incomplete year publishes no score, its range
+            # (passed .. passed + unavailable) and a band only if the range shares one.
+            p = g["expected"][model]
+            low, high = p["passed"], p["passed"] + p["unavailable"]
+            rng = None if s is None else s.get("score_range")
+            got_range = None if rng is None else (rng["low"], rng["high"])
+            ok = (s is not None and s["aggregate_value"] is None and s["display_value"] is None
+                  and got_range == (low, high) and s["band_label"] == p["band"])
+            failed += not ok
+            print(f"{'PASS' if ok else 'FAIL'} {t} FY{fy} {model:9s} golden {low}-{high} {p['band']} "
+                  f"api {got_range} {None if s is None else s['band_label']} "
+                  f"(page shows {None if s is None else s['display_value']})")
+            continue
         got = None if s is None else s["aggregate_value"]
         shown = None if s is None else s["display_value"]
         display = expected_display(model, want, s["formula_version"]) if s is not None else None

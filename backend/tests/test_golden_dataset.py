@@ -105,6 +105,8 @@ async def _run_pipeline(db_session, company: dict) -> str:
 async def test_active_companies_match_golden(db_session) -> None:
     active = [c for c in GOLDEN["companies"] if c["status"] == "active"]
     assert active, "expected at least one active golden company"
+    # Collected, not asserted in the loop, so one run reports every company.
+    piotroski_mismatches: list[str] = []
 
     for company in active:
         cik = await _run_pipeline(db_session, company)
@@ -121,8 +123,33 @@ async def test_active_companies_match_golden(db_session) -> None:
                 .where(ScoreResult.model == Model.piotroski, ScoreRun.issuer_cik == cik)
             )
         ).scalars().all()
-        f_score = sum(1 for r in piotroski_results if r.status == SignalStatus.pass_)
-        assert f_score == expected["piotroski"]["f_score"], f"{company['ticker']} Piotroski"
+        passed = sum(1 for r in piotroski_results if r.status == SignalStatus.pass_)
+        unavailable = sum(1 for r in piotroski_results if r.status == SignalStatus.insufficient_data)
+        piotroski_run = (
+            await db_session.execute(
+                select(ScoreRun).where(
+                    ScoreRun.model == Model.piotroski, ScoreRun.issuer_cik == cik,
+                    ScoreRun.superseded.is_(False),
+                )
+            )
+        ).scalar_one()
+        want = expected["piotroski"]
+        # Ops 37 (piotroski_v2): a pinned exact F-Score is only exact with all nine
+        # signals known. Before v2, golden years pinned a pass count while a signal
+        # was unavailable, i.e. a lower bound recorded as the score. An incomplete
+        # year pins f_score: null with its passed and unavailable counts instead.
+        got = (passed, unavailable, piotroski_run.aggregate_value)
+        pinned = (
+            (want["f_score"], 0, want["f_score"]) if want["f_score"] is not None
+            else (want["passed"], want["unavailable"], None)
+        )
+        if want["f_score"] is None:
+            # The band is all an incomplete year still publishes, so it is pinned:
+            # set only when passed and passed + unavailable share it.
+            got += (next((r.band_label for r in piotroski_results if r.band_label), None),)
+            pinned += (want["band"],)
+        if got != pinned:
+            piotroski_mismatches.append(f"{company['ticker']}: got {got}, golden {pinned}")
 
         # Sloan accruals ratio + band. Same scoping fix as Piotroski above.
         sloan_result = (
@@ -219,6 +246,10 @@ async def test_active_companies_match_golden(db_session) -> None:
         await _assert_near_term_debt_share(db_session, cik, company)
         await _assert_maturity_profile(db_session, cik, company)
         await _assert_reverse_dcf(db_session, cik, company)
+
+    assert not piotroski_mismatches, "Piotroski (passed, unavailable, stored aggregate):\n" + "\n".join(
+        piotroski_mismatches
+    )
 
 
 # --- Story 6.7: reverse DCF -------------------------------------------------
