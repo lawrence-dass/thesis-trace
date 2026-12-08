@@ -1,45 +1,75 @@
-# Handover — 2026-12-07 12:50 MST | Codex
+# Handover — 2026-12-08 08:52 | Claude Code (Opus 5.5)
 
 ## Mode
-Task complete pending final checks and push
+Task complete (Ops 36 README) — but the v1.0 release is ON HOLD pending a triage decision.
 
 ## Focus
-- **Task**: Ops 35 year-end prices review, PR #236 / issue #234
-- **Branch**: claude/ops-35-year-end-prices-2026-12-07
-- **Worktree**: .worktrees/pr-ops35-review (detached; explicit push to PR branch)
-- **State**: review; never merge or mark done before merge
+- **Task**: Ops 36 (#194), the README matches what is live, then tag v1.0.0
+- **Branch**: claude/ops-36-v1-release-2026-12-08 (worktree .worktrees/ops-36-v1-release), PR #240
+- **State**: complete-pending-review (T1–T4 done); T5 (tag/release/milestones) NOT started
+- **Progress**: 4 of 5 tasks; PR #240 awaits Codex review
 
 ## Resume Point
-Read the dated Codex review in the Ops 35 story. Original head: 7938a66.
-Fixes: 760c7b7 (Make safety), 17d7f90 (CLI), 4960eef (market callers), 92c61a2 (AC wording).
-The final review reply records checks run after this handover's last edit and push ID.
-If that reply is absent, run the required gates, commit the review record and push.
-
-## What Happened
-- Confirmed shell argument injection using an inert uv and empty .env; added standard guard.
-- Added actual module/Make forwarding and price/FX/store/scoring regressions.
-- Corrected backwards AC1 wording; existing original-first picker policy is right.
-- Read-only full diff matches current store; 202 statement-bearing FYE dates agree.
-- Browser: 16 renders across NVDA/SHOP/BCE/OTEX; all four repaired scores visible.
-- Twelve mutations require named assertions and isolated/disabled bytecode caches.
-
-## Decisions and Limits
-- No dev/prod writes, financial-provider requests, deploy, merge or cache purge.
-- AC7/T5 production work remains after merge; verify the next nightly run or confirm a manual step.
-- Fresh SEC verification not repeated; distinguish author's live record from stored-source checks.
-- No new picker/FYE resolver, SU Altman fix, migration or version bump added.
-- Prior Ops 31 stadium question was resolved by Lawrence under D-31-2 on main.
-- Carried workflow question: should Codex commit handovers on reviewed PRs?
-  Raised, not decided; do not silently change the guide.
-- Never commit main's .claude/settings.local.json.bak-2026-10-08.
+FIRST ask Lawrence how to triage docs/v1-release-accuracy-audit.md (untracked in the MAIN
+checkout, written 2026-12-08 08:43 by another session, likely Codex; not yet verified by
+Claude). It recommends HOLDING the tag: 17 findings, 9 of them figures on live pages
+(Piotroski scores shown with all/most tests unavailable, SHOP market value on weighted-average
+shares, RBI EV missing partnership units, SU gross profit, CCJ GMI, KO net income basis...).
+Under the v1.0 plan only wrong figures/security/broken pages may join the frozen list, and
+rule 4 says ask before working past a date risk. Recommend: verify each figure finding
+against code + filing, sort into blocking (wrong figure user-visible) vs deferred, then decide.
 
 ## Uncommitted Files
-Review record and this handover before final commit; other checkouts untouched.
+- Main checkout: docs/v1-release-accuracy-audit.md (not ours; do not commit without asking),
+  .claude/settings.local.json.bak-2026-10-08 (never commit)
+
+## What Happened This Session
+- Ops 33 shipped end to end: #237 (rules), #238 (Codex ran production T6; I verified on the API)
+- Ops 34 (#232) closed as not needed; Ops 35 production values confirmed
+- Removed 14 finished worktrees (all clean, all merged)
+- Ops 36: claims audit of 31 README claims, rewrite, D13 left-out list annotated as fixed,
+  screenshots re-taken from production (headless Chrome, 1440 px dark), PR #240
+- Wrote a Codex-vs-Claude comparison for Lawrence (Codex review caught 2 real bugs in Ops 33)
+
+## Decisions Made
+- Tag name is v1.0.0 (Lawrence, 2026-12-08)
+- D13's left-out list is corrected in Ops 36, original text kept (Lawrence, 2026-12-08)
+- Lawrence rejected symlinking node_modules into the worktree; frontend suite was run in the
+  main checkout instead (valid only because #240 changes no frontend file)
+- "What changed" empty on 11/13 pages is by design (diff/engine.py latest_filing_pivot)
+
+## Context Needed
+- If the audit is accepted, #240's README still makes two claims it disputes: "no floating
+  point for money" (finding 17) and "the current price" for reverse DCF (finding 16).
+  Fix those in #240 before merge, or hold #240 with the tag.
+- T5 (tag, release notes, closing M1–M3) needs Lawrence's yes per step, AFTER triage.
 
 ## Next Action
-Check PR #236's final review reply/remote head and CI, then arrange the required
-second review of the blocking argument-safety fix. Do not merge or deploy here.
+Ask Lawrence: "The accuracy audit recommends holding v1.0. Shall I verify its 9 figure
+findings and propose a blocking/deferred split?" Do not start fixes or T5 before he answers.
 
 ## References
-- _bmad-output/implementation-artifacts/ops-35-year-end-prices-on-the-true-year-end.md
-- docs/CODE_REVIEW.md
+- docs/v1-release-accuracy-audit.md (main checkout)
+- _bmad-output/implementation-artifacts/ops-36-v1-release.md
+- _bmad-output/planning-artifacts/foundational-decisions.md (D13)
+- project-context.md: .claude/context/project-context.md
+
+---
+*Generated by /session-end — 2026-12-08 08:52*
+
+## Review addendum — 2026-12-08
+
+PR #240 has six separate documentation corrections after independent review: the
+reverse-DCF price is fiscal-year-end, market inputs have provider/date provenance,
+Decimal/rounding guarantees are scoped to checked calculations, warnings can retain
+selected values, Vitest's major upgrade remains unshipped despite #215 being closed,
+and Piotroski can show a partial total with missing signals. The claims audit now
+includes the omitted operational and golden-coverage claims, with concrete sources.
+Story status is `review`; T5 is not started. No data or application code changed.
+
+This does not clear the accuracy-audit hold above or verify its nine live-figure
+findings. Do not tag, publish, close milestones or merge from this review session.
+Review changes are in `.worktrees/pr-ops36-review`; the author's checkout was left
+alone. Dependencies were installed in the review worktree rather than symlinked.
+The final review reply gives checks run after this addendum and the pushed head.
+If that reply is absent, rerun `make test`, `make lint` and `make web-test` there.
