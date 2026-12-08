@@ -49,6 +49,28 @@ describe("score text", () => {
 });
 
 describe("verdict card and lens row", () => {
+  it.each(["headline", "lens", "glyph"] as const)("keeps a fully evidenced zero and its caveat on the %s", (surface) => {
+    const evidence = {
+      aggregate_value: 0, display_value: "0", score_range: null, band_label: "Weak",
+      signal_coverage: { passed: 0, failed: 9, unavailable: 0, unavailable_signals: [] },
+      applicability: "computed_with_caveat", caveat_reason: "Filed on a different basis.",
+    };
+    const v = verdict({ ...evidence, missing_signals: [] });
+    if (surface === "glyph") {
+      const state = axisState(v);
+      expect(state.dashed).toBe(false);
+      expect(state.label).toContain("0 · Weak");
+      expect(state.label).toContain("Caveat");
+      return;
+    }
+    const { container } = render(surface === "headline"
+      ? <CompactVerdictCard verdict={v} bands={[]} />
+      : <LensCard lens={lens(evidence)} />);
+    const scope = surface === "lens" ? container.querySelector("summary") : container;
+    const labels = [...(scope?.querySelectorAll("span, div") ?? [])].map(node => node.textContent);
+    expect(labels).toEqual(expect.arrayContaining(["0", "Weak", "Caveat"]));
+  });
+
   it("headline shows 5–6, the certain band and which test is missing", () => {
     const { container } = render(<CompactVerdictCard verdict={verdict({})} bands={[]} />);
     const text = container.textContent ?? "";

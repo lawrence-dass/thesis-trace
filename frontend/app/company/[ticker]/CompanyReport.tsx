@@ -210,6 +210,12 @@ function FreshnessNote({ fiscalYear, periodEnd }: { fiscalYear: number | null; p
   );
 }
 
+function showsBand(score: VerdictItem | LensScore): boolean {
+  if (!score.band_label || !hasResult(score)) return false;
+  return score.applicability === "computed" || (score.applicability === "computed_with_caveat" &&
+    (score.score_range != null || score.signal_coverage?.unavailable === 0));
+}
+
 export function CompactVerdictCard({
   verdict,
   bands,
@@ -243,7 +249,8 @@ export function CompactVerdictCard({
         <Badge variant="pending">Insufficient data</Badge>
       ) : verdict.applicability !== "computed" ? (
         <Badge variant={applicabilityVariant(verdict.applicability)}>{applicabilityLabel(verdict.applicability)}</Badge>
-      ) : verdict.band_label ? (
+      ) : null}
+      {showsBand(verdict) ? (
         <Badge variant={bandTone(verdict.band_label)} icon={false}>
           {verdict.band_label}
         </Badge>
@@ -370,7 +377,7 @@ export function LensCard({ lens, explanation, cik }: { lens: LensScore; explanat
                 {applicabilityLabel(lens.applicability)}
               </Badge>
             ) : null}
-            {hasResult(lens) && lens.band_label && (lens.applicability === "computed" || lens.score_range) ? (
+            {showsBand(lens) ? (
               <Badge variant={bandTone(lens.band_label)} icon={false}>
                 {lens.band_label}
               </Badge>

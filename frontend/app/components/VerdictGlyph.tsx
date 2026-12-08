@@ -91,6 +91,12 @@ export function axisState(v: VerdictItem): AxisState {
     return absenceState(v, "Unavailable");
   }
   const pct = domainPct(v.model, v.aggregate_value);
+  const label = v.signal_coverage?.unavailable === 0 ? scoreText(v) : null;
+  if (label !== null && v.band_label) {
+    const parts = [label, v.band_label];
+    if (v.applicability === "computed_with_caveat") parts.push(applicabilityLabel(v.applicability));
+    return { model: v.model, label: parts.join(" · "), tone: bandTone(v.band_label), pct, dashed: false, fiscalYear: v.fiscal_year };
+  }
   if (v.applicability === "computed_with_caveat") {
     // Real position, real tone (from the actual band) — only the label
     // differs, matching the existing Verdict grid card's own choice to show
@@ -106,8 +112,7 @@ export function axisState(v: VerdictItem): AxisState {
     };
   }
   if (v.band_label) {
-    const label = v.signal_coverage?.unavailable === 0 ? `${scoreText(v)} · ${v.band_label}` : v.band_label;
-    return { model: v.model, label, tone: bandTone(v.band_label), pct, dashed: false, fiscalYear: v.fiscal_year };
+    return { model: v.model, label: v.band_label, tone: bandTone(v.band_label), pct, dashed: false, fiscalYear: v.fiscal_year };
   }
   return {
     model: v.model,
