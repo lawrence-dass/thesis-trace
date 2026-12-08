@@ -8,7 +8,14 @@ from typing import Literal
 from pydantic import BaseModel, model_validator
 
 
-class ScoreRangeOut(BaseModel):
+class SignalCoverageOut(BaseModel):
+    passed: int
+    failed: int
+    unavailable: int
+    unavailable_signals: list[str]
+
+
+class ScoreRangeOut(SignalCoverageOut):
     """An incomplete Piotroski year: what is known, and the scores it could be (Ops 37).
 
     Set only when some signals are known and some are not. `low` assumes every
@@ -18,11 +25,6 @@ class ScoreRangeOut(BaseModel):
 
     low: int
     high: int
-    passed: int
-    failed: int
-    unavailable: int
-    #: Display labels of the unavailable signals, so a year row can say which.
-    unavailable_signals: list[str]
 
 
 class _ScoreDisplay(BaseModel):
@@ -39,6 +41,7 @@ class _ScoreDisplay(BaseModel):
 
     aggregate_value: float | None
     display_value: str | None = None
+    signal_coverage: SignalCoverageOut | None = None
     score_range: ScoreRangeOut | None = None
 
     @model_validator(mode="after")
@@ -748,6 +751,8 @@ class RunChangeOut(BaseModel):
     current_display: str | None = None
     #: An incomplete Piotroski side's range (Ops 37), set only when that side has no
     #: exact score: so a change prints "6 -> 6-7", never "6 -> nothing".
+    prior_coverage: SignalCoverageOut | None = None
+    current_coverage: SignalCoverageOut | None = None
     prior_range: ScoreRangeOut | None = None
     current_range: ScoreRangeOut | None = None
     prior_band_label: str | None

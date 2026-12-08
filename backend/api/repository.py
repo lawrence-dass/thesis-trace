@@ -55,6 +55,7 @@ from api.schemas import (
     TrajectoryOut,
     RunChangeOut,
     ScoreRangeOut,
+    SignalCoverageOut,
     SignalChangeOut,
     SignalOut,
     VerdictItem,
@@ -84,28 +85,24 @@ from diff.engine import diff_company_since, latest_filing_pivot
 from explanation.score_format import band_edges, format_component, format_published_constant, format_score
 from explanation.signal_labels import SIGNAL_LABEL
 from formulas.engine import load_spec
-from scoring.piotroski import stored_range
+from scoring.piotroski import piotroski_tally
 from trajectory.engine import trajectories_for_scores
 from api.score_history import histories_for_scores
 from rewards_risks.engine import rewards_risks_for_overview
 
-def _range_out(stored) -> ScoreRangeOut | None:
-    if stored is None:
-        return None
-    tally, missing = stored
-    return ScoreRangeOut(
-        low=tally.low,
-        high=tally.high,
-        passed=tally.passed,
-        failed=tally.failed,
-        unavailable=tally.unavailable,
-        unavailable_signals=[SIGNAL_LABEL.get(k, k) for k in missing],
+def score_evidence(model: str, aggregate_value, results: list[ScoreResult]):
+    """Read coverage for every recorded nine-test run, including exact and empty years."""
+    if model != "piotroski" or len(results) != 9:
+        return None, None
+    tally = piotroski_tally(results)
+    coverage = SignalCoverageOut(
+        passed=tally.passed, failed=tally.failed, unavailable=tally.unavailable,
+        unavailable_signals=[SIGNAL_LABEL.get(r.signal_key, r.signal_key) for r in results
+                             if r.status.value == "insufficient_data"],
     )
-
-
-def score_range_for(model: str, aggregate_value, results: list[ScoreResult]) -> ScoreRangeOut | None:
-    """An incomplete Piotroski year's range for the API (Ops 37); see `stored_range`."""
-    return _range_out(stored_range(model, aggregate_value, results))
+    if aggregate_value is not None or tally.complete or tally.unavailable == 9:
+        return coverage, None
+    return coverage, ScoreRangeOut(low=tally.low, high=tally.high, **coverage.model_dump())
 
 
 #: cik -> the readable name the universe declares for it (Ops 9's price sentence).
@@ -442,6 +439,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
             )
             for r in results
         ]
+        coverage, score_range = score_evidence(run.model.value, run.aggregate_value, results)
         scores.append(
             LensScoreOut(
                 model=run.model.value,
@@ -452,7 +450,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
                 # From the stored Decimal, never the float above: a float loses digits
                 # past ~1e10, which is half of what score_display_has_two_formatters found.
                 display_value=score_display(run.model.value, run.aggregate_value, run.formula_version),
-                score_range=score_range_for(run.model.value, run.aggregate_value, results),
+                score_range=score_range, signal_coverage=coverage,
                 band_label=next((s.band_label for s in signals if s.band_label), None),
                 applicability=run.applicability.value,
                 signals=signals,
@@ -874,7 +872,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
             fiscal_year=s.fiscal_year,
             aggregate_value=s.aggregate_value,
             display_value=s.display_value,
-            score_range=s.score_range,
+            score_range=s.score_range, signal_coverage=s.signal_coverage,
             band_label=s.band_label,
             applicability=s.applicability,
             # Only meaningful when the aggregate never resolved for any year
@@ -1109,15 +1107,11 @@ async def get_company_changes(
     else:
         state = "no_change"
 
-    return CompanyChangesOut(
-        cik=diff.cik,
-        ticker=diff.ticker,
-        name=diff.name,
-        since=since.isoformat(),
-        since_basis=basis,
-        since_accession=since_accession,
-        comparison_state=state,
-        run_changes=[
+    run_changes = []
+    for rd in diff.run_diffs:
+        prior_coverage, prior_range = score_evidence(rd.model, rd.prior_aggregate, rd.prior_results)
+        current_coverage, current_range = score_evidence(rd.model, rd.current_aggregate, rd.current_results)
+        run_changes.append(
             RunChangeOut(
                 model=rd.model,
                 fiscal_year=rd.fiscal_year,
@@ -1128,8 +1122,8 @@ async def get_company_changes(
                 current_aggregate=_f(rd.current_aggregate),
                 prior_display=score_display(rd.model, rd.prior_aggregate, rd.prior_formula_version),
                 current_display=score_display(rd.model, rd.current_aggregate, rd.current_formula_version),
-                prior_range=score_range_for(rd.model, rd.prior_aggregate, rd.prior_results),
-                current_range=score_range_for(rd.model, rd.current_aggregate, rd.current_results),
+                prior_coverage=prior_coverage, prior_range=prior_range,
+                current_coverage=current_coverage, current_range=current_range,
                 prior_band_label=rd.prior_band_label,
                 current_band_label=rd.current_band_label,
                 prior_applicability=rd.prior_applicability,
@@ -1161,8 +1155,16 @@ async def get_company_changes(
                     for fc in rd.fact_changes
                 ],
             )
-            for rd in diff.run_diffs
-        ],
+        )
+    return CompanyChangesOut(
+        cik=diff.cik,
+        ticker=diff.ticker,
+        name=diff.name,
+        since=since.isoformat(),
+        since_basis=basis,
+        since_accession=since_accession,
+        comparison_state=state,
+        run_changes=run_changes,
         data_quality_changes=[
             DataQualityChangeOut(
                 kind=dq.kind.value,

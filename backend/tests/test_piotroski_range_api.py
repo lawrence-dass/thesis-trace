@@ -8,7 +8,7 @@ an aggregate" selection would have promoted an older complete year to the headli
 from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
-from api.repository import _spec_raw, get_company_changes, get_company_overview, score_range_for
+from api.repository import _spec_raw, get_company_changes, get_company_overview, score_evidence
 from api.schemas import LensScoreOut, ScoreRangeOut
 from api.score_history import histories_for_scores
 from app.models import (
@@ -41,16 +41,21 @@ ZTS_2025 = (P, P, P, P, P, F, F, U, F)  # 5 met, 3 failed, gross margin unavaila
 
 
 def test_range_for_partial_year_is_counted_from_stored_results():
-    assert score_range_for("piotroski", None, _results(*ZTS_2025)) == ScoreRangeOut(
+    assert score_evidence("piotroski", None, _results(*ZTS_2025))[1] == ScoreRangeOut(
         low=5, high=6, passed=5, failed=3, unavailable=1,
         unavailable_signals=["Rising Gross Margin"],
     )
 
 
 def test_no_range_for_complete_nothing_known_or_other_models():
-    assert score_range_for("piotroski", Decimal("6"), _results(P, P, P, P, P, P, F, F, F)) is None
-    assert score_range_for("piotroski", None, _results(U, U, U, U, U, U, U, U, U)) is None
-    assert score_range_for("altman", None, _results(*ZTS_2025)) is None
+    for value, statuses, expected in [
+        (Decimal("6"), (P, P, P, P, P, P, F, F, F), (6, 3, 0)),
+        (None, (U,) * 9, (0, 0, 9)),
+    ]:
+        coverage, score_range = score_evidence("piotroski", value, _results(*statuses))
+        assert (coverage.passed, coverage.failed, coverage.unavailable) == expected
+        assert score_range is None
+    assert score_evidence("altman", None, _results(*ZTS_2025)) == (None, None)
 
 
 def _range(low, high, unavailable=1):
@@ -154,6 +159,7 @@ async def test_changes_print_a_range_not_a_drop_to_nothing(db_session):
     changes = await get_company_changes(db_session, "RCHG", since=since)
     change, = [c for c in changes.run_changes if c.model == "piotroski"]
     assert (change.prior_display, change.current_display) == ("5", None)
+    assert change.prior_coverage.unavailable == change.current_coverage.unavailable == 1
     assert change.prior_range is None
     assert (change.current_range.low, change.current_range.high) == (5, 6)
     assert change.version_caveat == (
@@ -222,3 +228,7 @@ async def test_verdict_headlines_the_incomplete_latest_year_not_an_older_complet
     assert (verdict.fiscal_year, verdict.aggregate_value, verdict.display_value) == (2025, None, None)
     assert (verdict.score_range.low, verdict.score_range.high, verdict.band_label) == (5, 6, "Middle")
     assert verdict.missing_signals == ["gross_margin_increasing"]
+    assert verdict.signal_coverage.unavailable == 1
+    history, = [h for h in overview.model_histories if h.model == "piotroski"]
+    assert [(y.signal_coverage.passed, y.signal_coverage.failed, y.signal_coverage.unavailable)
+            for y in history.years] == [(5, 3, 1), (6, 3, 0)]

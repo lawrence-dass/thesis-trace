@@ -47,6 +47,7 @@ def histories_for_scores(
                 aggregate_value=score.aggregate_value if score else None,
                 display_value=score.display_value if score else None,
                 score_range=score.score_range if score else None,
+                signal_coverage=score.signal_coverage if score else None,
                 band_label=score.band_label if score else None,
                 formula_version=score.formula_version if score else None,
                 applicability=score.applicability if score else None,
