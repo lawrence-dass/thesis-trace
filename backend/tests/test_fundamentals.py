@@ -21,6 +21,7 @@ from fundamentals.engine import (
     DERIVATION_OTHER_FROM_REVENUE,
     NEGATIVE_PART_REASON,
     NO_COST_DETAIL_REASON,
+    NON_COMPARABLE_COST_REASON,
     fundamentals_for_facts,
     per_dollar,
 )
@@ -68,24 +69,86 @@ def test_a_filer_with_filed_cogs_and_gross_profit_uses_the_filed_gross_profit() 
     assert Decimal("1000") - cost.figure.value - other.figure.value == Decimal("150")
 
 
-def test_a_filer_with_cogs_but_no_filed_gross_profit_derives_it() -> None:
-    """Suncor's shape: IFRS by-nature presentation tags cost of sales but no
-    separate gross-profit line (verified live 2026-08-27)."""
+def test_a_filer_with_a_true_cost_of_sales_but_no_filed_gross_profit_derives_it() -> None:
+    """CPB's shape (dev store FY2025, millions): `CostOfGoodsAndServicesSold`, no
+    GrossProfit tag. Unflagged, so gross profit is revenue minus cost."""
     facts = [
-        FakeFact("revenue", 2025, Decimal("52377")),
-        FakeFact("cogs", 2025, Decimal("36100")),
-        FakeFact("net_income", 2025, Decimal("5918")),
+        FakeFact("revenue", 2025, Decimal("10253")),
+        FakeFact("cogs", 2025, Decimal("7134")),
+        FakeFact("net_income", 2025, Decimal("602")),
     ]
     fund = fundamentals_for_facts(facts)
     assert fund is not None
 
     gross_profit = _bar(fund, "gross_profit")
     assert gross_profit.figure.derivation == DERIVATION_GROSS_PROFIT
-    assert gross_profit.figure.value == Decimal("52377") - Decimal("36100")
+    assert gross_profit.figure.value == Decimal("3119")
     assert gross_profit.figure.fact is None  # derived, not filed — AD-19
 
     other = _bar(fund, "other")
     assert other.figure.derivation == DERIVATION_OTHER_FROM_GROSS_PROFIT
+    assert other.figure.value == Decimal("2517")
+
+    split = per_dollar(fund)
+    assert [(p.stage, str(p.cents)) for p in split.parts] == [
+        ("cost_of_revenue", "69.6"),
+        ("other", "24.5"),
+        ("earnings", "5.9"),
+    ]
+
+
+SUNCOR_2025 = [
+    FakeFact("revenue", 2025, Decimal("52377")),
+    FakeFact("cogs", 2025, Decimal("36100")),
+    FakeFact("net_income", 2025, Decimal("5918")),
+]
+
+
+def test_a_flagged_cost_is_withheld_and_never_becomes_gross_profit() -> None:
+    """Ops 41, Suncor FY2025 (millions): its only cost is inventories expensed,
+    which the IFRS mapping marks `like_for_like: false`. The audit found the page
+    calling 52,377 - 36,100 = 16,277 gross profit and 68.9 cents "cost of making
+    what it sold". Neither figure is shown now."""
+    fund = fundamentals_for_facts(SUNCOR_2025, frozenset({("cogs", 2025)}))
+    assert fund is not None
+
+    cost = _bar(fund, "cost_of_revenue")
+    assert cost.figure.value is None
+    assert cost.figure.fact is None
+    assert cost.figure.reason == NON_COMPARABLE_COST_REASON
+
+    gross_profit = _bar(fund, "gross_profit")
+    assert gross_profit.figure.value is None
+    assert gross_profit.figure.derivation is None
+    assert gross_profit.figure.reason == NON_COMPARABLE_COST_REASON
+
+    other = _bar(fund, "other")
+    assert other.figure.derivation == DERIVATION_OTHER_FROM_REVENUE
+    assert other.figure.value == Decimal("46459")  # 52,377 - 5,918
+
+    split = per_dollar(fund)
+    assert [(p.stage, str(p.cents)) for p in split.parts] == [("other", "88.7"), ("earnings", "11.3")]
+    assert split.bar is True
+
+
+def test_the_flag_is_per_year() -> None:
+    """A flag on another year's cost leaves this year's derivation alone."""
+    fund = fundamentals_for_facts(SUNCOR_2025, frozenset({("cogs", 2024)}))
+    assert _bar(fund, "gross_profit").figure.value == Decimal("16277")
+
+
+def test_a_flagged_cost_beside_a_filed_gross_profit_keeps_the_filed_figure() -> None:
+    """No live filer has this shape. The filed gross profit stands; the cost
+    row is withheld, so the parts no longer sum to revenue and no split is shown
+    rather than a split missing its largest part."""
+    facts = [*SUNCOR_2025, FakeFact("gross_profit", 2025, Decimal("20000"))]
+    fund = fundamentals_for_facts(facts, frozenset({("cogs", 2025)}))
+
+    assert _bar(fund, "cost_of_revenue").figure.reason == NON_COMPARABLE_COST_REASON
+    gross_profit = _bar(fund, "gross_profit")
+    assert gross_profit.figure.value == Decimal("20000")
+    assert gross_profit.figure.fact is not None
+    assert per_dollar(fund) is None
 
 
 def test_a_filer_with_no_cost_detail_at_all_degrades_honestly_never_zero() -> None:

@@ -21,7 +21,7 @@ from api.deps import get_session
 from app.main import app
 from app.models import Base, CanonicalFact, Filing, Issuer, RawFact
 from canonicalization.mappings.engine import MAPPING_VERSION
-from fundamentals.engine import FUNDAMENTALS_RULE_OPERANDS, fundamentals_for_facts
+from fundamentals.engine import FUNDAMENTALS_RULE_OPERANDS, NON_COMPARABLE_COST_REASON, fundamentals_for_facts
 from tests.conftest import TEST_DB_URL, requires_db
 
 CIK = "0000021344"
@@ -125,6 +125,32 @@ async def _seed_breakdown(s) -> None:
     await s.commit()
 
 
+SU_CIK = "0000311337"
+ACC_SU = "0001104659-26-020411"
+
+
+async def _seed_flagged_cost(s) -> None:
+    """Ops 41: Suncor FY2025's shape, through the REAL mapping flag. Its cost is
+    `ifrs-full:CostOfInventoriesRecognisedAsExpenseDuringPeriod`, which
+    `ifrs-full_v4.yaml` marks `like_for_like: false`; nothing in this test says so."""
+    s.add(Issuer(cik=SU_CIK, ticker="SU", name="Suncor Energy"))
+    await s.flush()
+    s.add(Filing(accession_number=ACC_SU, issuer_cik=SU_CIK, form_type="40-F", filing_date=date(2026, 3, 1),
+                 fiscal_year=2025, fiscal_year_end=date(2025, 12, 31)))
+    await s.flush()
+    revenue = _raw(ACC_SU, "Revenue", "52377000000", taxonomy="ifrs-full")
+    cogs = _raw(ACC_SU, "CostOfInventoriesRecognisedAsExpenseDuringPeriod", "36100000000", taxonomy="ifrs-full")
+    net_income = _raw(ACC_SU, "ProfitLoss", "5918000000", taxonomy="ifrs-full")
+    s.add_all([revenue, cogs, net_income])
+    await s.flush()
+    s.add_all([
+        _fact(ACC_SU, "revenue", 2025, "52377000000", raw=revenue, cik=SU_CIK),
+        _fact(ACC_SU, "cogs", 2025, "36100000000", raw=cogs, cik=SU_CIK),
+        _fact(ACC_SU, "net_income", 2025, "5918000000", raw=net_income, cik=SU_CIK),
+    ])
+    await s.commit()
+
+
 @pytest_asyncio.fixture
 async def client(request):
     engine = create_async_engine(TEST_DB_URL)
@@ -137,6 +163,8 @@ async def client(request):
         precision_value = getattr(request, "param", None)
         if precision_value == "breakdown":
             await _seed_breakdown(s)
+        elif precision_value == "flagged_cost":
+            await _seed_flagged_cost(s)
         elif precision_value is not None:
             # A current fact that is also a canonical derivation's operand.
             assets = _raw(ACC_2025, "Assets", precision_value)
@@ -422,3 +450,28 @@ async def test_overview_serves_the_breakdown_citing_each_years_own_facts(client)
     }
     assert rows["ebit"]["cells"][1]["figure"]["provenance"]["accession_number"] == ACC_2024
     assert rows["ebit"]["cells"][0]["figure"]["provenance"]["canonical_concept"] == "ebit"
+
+
+@requires_db
+@pytest.mark.parametrize("client", ["flagged_cost"], indirect=True)
+async def test_overview_withholds_a_cost_the_mapping_flags(client) -> None:
+    """Ops 41 (#246), end to end: the overview resolves the flag from the cost's
+    source tag, so neither cost nor gross profit is served and the per-dollar card
+    is other 46,459M (88.7) + earnings 5,918M (11.3). Before: 16,277M gross profit
+    and 68.9 cents of cost."""
+    async with client as c:
+        r = await c.get("/api/companies/SU/overview")
+    assert r.status_code == 200
+    fundamentals = r.json()["fundamentals"]
+    waterfall = {bar["stage"]: bar["figure"] for bar in fundamentals["waterfall"]}
+    for stage in ("cost_of_revenue", "gross_profit"):
+        assert waterfall[stage]["value"] is None
+        assert waterfall[stage]["reason"] == NON_COMPARABLE_COST_REASON
+    assert waterfall["other"]["value"] == 46459000000.0
+    pd = fundamentals["per_dollar"]
+    assert [(p["stage"], p["cents"]) for p in pd["parts"]] == [("other", "88.7"), ("earnings", "11.3")]
+
+    rows = {row["key"]: row for row in fundamentals["breakdown"]["rows"]}
+    assert rows["gross_profit"]["kind"] == "absent"
+    assert rows["gross_profit"]["cells"][0]["reason"] == NON_COMPARABLE_COST_REASON
+    assert "revenue_to_gross_profit" not in rows

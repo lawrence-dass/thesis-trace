@@ -72,28 +72,36 @@ async def load_facts(session: AsyncSession, issuer_cik: str, *, mapping_version:
     values = {(r.canonical_concept, r.fiscal_year): Decimal(str(r.value)) for r in rows}
     fact_ids = {(r.canonical_concept, r.fiscal_year): r.id for r in rows}
     units = {(r.canonical_concept, r.fiscal_year): r.unit for r in rows}
+    return FactLookup(values, fact_ids, units, await source_mismatches(session, rows))
 
-    # Which selected facts came from a source tag that measures something different
-    # from the concept's primary source. Only resolved when some rule declares one,
-    # so the common case costs no extra query.
+
+async def source_mismatches(session: AsyncSession, rows) -> dict[tuple[str, int], str]:
+    """Which of `rows` (CanonicalFact) were selected from a source tag the mapping
+    marks `like_for_like: false`, keyed (canonical_concept, fiscal_year) to that
+    source's `mismatch_reason`.
+
+    The ONE resolution of the flag (Ops 41): scoring reads it to annotate a run,
+    the overview's fundamentals read it to withhold a cost that is not a full cost
+    of sales. Two lookups could disagree about which facts are flagged. Only
+    queries when some rule declares a mismatch, so the common case costs nothing.
+    """
     mismatches: dict[tuple[str, int], str] = {}
-    if SOURCE_MISMATCH:
-        raw_ids = {r.selected_from_raw_fact_id for r in rows if r.selected_from_raw_fact_id}
-        if raw_ids:
-            source_of = {
-                raw_id: (taxonomy, concept)
-                for raw_id, taxonomy, concept in (
-                    await session.execute(
-                        select(RawFact.id, RawFact.taxonomy, RawFact.concept).where(
-                            RawFact.id.in_(raw_ids)
-                        )
-                    )
-                ).all()
-            }
-            for r in rows:
-                key = source_of.get(r.selected_from_raw_fact_id)
-                reason = SOURCE_MISMATCH.get(key) if key else None
-                if reason:
-                    mismatches[(r.canonical_concept, r.fiscal_year)] = reason
-
-    return FactLookup(values, fact_ids, units, mismatches)
+    if not SOURCE_MISMATCH:
+        return mismatches
+    raw_ids = {r.selected_from_raw_fact_id for r in rows if r.selected_from_raw_fact_id}
+    if not raw_ids:
+        return mismatches
+    source_of = {
+        raw_id: (taxonomy, concept)
+        for raw_id, taxonomy, concept in (
+            await session.execute(
+                select(RawFact.id, RawFact.taxonomy, RawFact.concept).where(RawFact.id.in_(raw_ids))
+            )
+        ).all()
+    }
+    for r in rows:
+        key = source_of.get(r.selected_from_raw_fact_id)
+        reason = SOURCE_MISMATCH.get(key) if key else None
+        if reason:
+            mismatches[(r.canonical_concept, r.fiscal_year)] = reason
+    return mismatches

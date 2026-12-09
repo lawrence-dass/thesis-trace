@@ -85,6 +85,7 @@ from diff.engine import diff_company_since, latest_filing_pivot
 from explanation.score_format import band_edges, format_component, format_published_constant, format_score
 from explanation.signal_labels import SIGNAL_LABEL
 from formulas.engine import load_spec
+from scoring.facts import source_mismatches
 from scoring.piotroski import piotroski_tally
 from trajectory.engine import trajectories_for_scores
 from api.score_history import histories_for_scores
@@ -560,7 +561,10 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
     # complete fiscal year — not necessarily the same year reverse DCF resolves,
     # which additionally requires cash-flow and debt operands.
     fundamentals = None
-    fund = fundamentals_for_facts(debt_facts)
+    # Ops 41: the same flagged-source resolution scoring uses, so a cost the
+    # mapping marks `like_for_like: false` is never shown as cost of sales.
+    flagged = frozenset(await source_mismatches(session, debt_facts))
+    fund = fundamentals_for_facts(debt_facts, flagged)
     if fund is not None:
         anchor = fund.revenue.fact  # always filed when `fund` is not None
         waterfall = [
@@ -587,7 +591,7 @@ async def get_company_overview(session: AsyncSession, ticker: str) -> CompanyOve
             if split is not None
             else None
         )
-        breakdown_out = _breakdown_out(breakdown_for_facts(debt_facts, fund), figure_by_stage)
+        breakdown_out = _breakdown_out(breakdown_for_facts(debt_facts, fund, flagged), figure_by_stage)
 
         market_value =FundamentalsFigureOut(value=None, reason="No shares outstanding on file for this fiscal year")
         shares_fact = next(

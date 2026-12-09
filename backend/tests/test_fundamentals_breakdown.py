@@ -18,6 +18,7 @@ from fundamentals.engine import (
     EBIT_DERIVED_LABEL,
     LAST_YEAR_NOT_POSITIVE,
     NO_COST_DETAIL_REASON,
+    NON_COMPARABLE_COST_REASON,
     NOT_REPORTED_LAST_YEAR,
     STEP_LABELS,
     STEP_LABELS_EBIT_DERIVED,
@@ -133,6 +134,57 @@ def test_cp_no_cost_detail_is_one_all_operating_costs_step() -> None:
     ]
     absent = bd.rows[1]
     assert [c.reason for c in absent.cells] == [NO_COST_DETAIL_REASON, NO_COST_DETAIL_REASON]
+
+
+SU = [
+    *_facts(2025, derived_ebit=True, revenue="52377", cogs="36100", ebit="8646",
+            profit_before_tax="7948", net_income="5918"),
+    *_facts(2024, derived_ebit=True, revenue="54881", cogs="19100", ebit="8810",
+            profit_before_tax="8187", net_income="6016"),
+]
+SU_FLAGGED = frozenset({("cogs", 2025), ("cogs", 2024)})
+
+
+def test_su_flagged_cost_gives_no_gross_profit_in_either_year() -> None:
+    """Ops 41, dev store (millions). Before: a derived 16,277 / 35,781 gross profit
+    row and a "Cost of making what it sold" step. Now Suncor reads like CP, with
+    its own reason."""
+    fund = fundamentals_for_facts(SU, SU_FLAGGED)
+    bd = breakdown_for_facts(SU, fund, SU_FLAGGED)
+    assert _table(bd) == [
+        ("total", "Revenue", [("52377", "100.0"), ("54881", "100.0")], "-4.6", None),
+        ("absent", "Gross profit", [(None, None), (None, None)], None, None),
+        ("step", "All operating costs", [("-43731", "-83.5"), ("-46071", "-83.9")], None, None),
+        ("total", EBIT_DERIVED_LABEL, [("8646", "16.5"), ("8810", "16.1")], "-1.9", None),
+        ("step", "Interest expense", [("-698", "-1.3"), ("-623", "-1.1")], None, None),
+        ("total", "Profit before tax", [("7948", "15.2"), ("8187", "14.9")], "-2.9", None),
+        ("step", "Tax and other items", [("-2030", "-3.9"), ("-2171", "-4.0")], None, None),
+        ("total", "Earnings", [("5918", "11.3"), ("6016", "11.0")], "-1.6", None),
+    ]
+    absent = bd.rows[1]
+    assert [c.reason for c in absent.cells] == [NON_COMPARABLE_COST_REASON, NON_COMPARABLE_COST_REASON]
+
+
+def test_the_absent_reason_follows_each_years_own_cause() -> None:
+    """Latest year flagged, prior year with no cost at all: each cell says why."""
+    facts = [
+        *_facts(2025, revenue="52377", cogs="36100", net_income="5918"),
+        *_facts(2024, revenue="54881", net_income="6016"),
+    ]
+    flagged = frozenset({("cogs", 2025)})
+    bd = breakdown_for_facts(facts, fundamentals_for_facts(facts, flagged), flagged)
+    absent = next(r for r in bd.rows if r.key == "gross_profit")
+    assert absent.kind == "absent"
+    assert [c.reason for c in absent.cells] == [NON_COMPARABLE_COST_REASON, NO_COST_DETAIL_REASON]
+
+
+def test_an_unflagged_prior_year_still_derives_its_own_gross_profit() -> None:
+    """Only the flagged year loses its gross profit: the prior year's cell keeps
+    its derived 35,781 under the latest year's absent row."""
+    flagged = frozenset({("cogs", 2025)})
+    bd = breakdown_for_facts(SU, fundamentals_for_facts(SU, flagged), flagged)
+    absent = next(r for r in bd.rows if r.key == "gross_profit")
+    assert [(None if c.value is None else str(c.value)) for c in absent.cells] == [None, "35781"]
 
 
 ZTS = [
