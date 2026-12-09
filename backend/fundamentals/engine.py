@@ -15,11 +15,13 @@ DEGRADATION IS PER-FILER, NOT PER-YEAR, AND STRUCTURAL. CP (railroad) tags no
 COGS or GrossProfit concept at all — it reports functional expense categories
 instead — so the cost-of-revenue and gross-profit bars are both ABSENT with a
 stated reason, never rendered as zero (AD-16). Suncor (IFRS, by-nature expense
-presentation) tags COGS but no GrossProfit line, so its gross-profit bar is
-DERIVED rather than absent. Verified live against real canonical_facts rows,
-2026-08-27: CP/QSR carry neither cogs nor gross_profit for any year; Suncor
-carries cogs but not gross_profit; BCE/CCJ/OTEX/SHOP carry both, and in every
-observed year revenue - cogs equals the filed gross_profit exactly.
+presentation) files no GrossProfit and no cost of sales; its `cogs` is
+inventories expensed, a source the mapping marks `like_for_like: false`. Ops 41
+(2026-12-09): such a cost is withheld and never subtracted into gross profit, so
+Suncor's two bars are absent with NON_COMPARABLE_COST_REASON. Filers whose cost
+is a true cost of sales (CPB, QSR, ZTS on the 2026-12-09 dev DB) still derive
+gross profit from it; BCE/CCJ/OTEX/SHOP file both, and in every year observed
+2026-08-27 revenue - cogs equalled the filed gross_profit exactly.
 
 The "other" bar (gross profit, or revenue when gross profit is absent, down to
 net income) is ALWAYS computable — revenue and net income are the two required
@@ -70,6 +72,15 @@ FUNDAMENTALS_RULE_OPERANDS: dict[str, tuple[str, str]] = {
 NO_COST_DETAIL_REASON = (
     "Not disclosed — this filer reports functional expense categories rather "
     "than a cost-of-revenue or gross-profit line."
+)
+
+#: Ops 41: the year's cost was selected from a source the mapping marks
+#: `like_for_like: false` (Suncor's inventories expensed). It is not a full cost
+#: of sales, so it is neither shown as one nor subtracted into gross profit.
+NON_COMPARABLE_COST_REASON = (
+    "Not shown — this filer reports only the cost of inventories it expensed, which "
+    "leaves out labour and other service costs. That is not a full cost of sales, so "
+    "ThesisTrace does not show it as one or work out gross profit from it."
 )
 
 
@@ -139,38 +150,52 @@ def _by_year(facts) -> dict[int, dict[str, object]]:
 
 
 def _cost_and_gross_profit(
-    concepts: dict[str, object], revenue_value: Decimal
+    concepts: dict[str, object], revenue_value: Decimal, *, cost_flagged: bool = False
 ) -> tuple[FundamentalsFigure, FundamentalsFigure]:
     """One year's cost of revenue and gross profit: the filed `GrossProfit`, else
     revenue minus filed cost (`fundamentals_v1`), else absent with the reason.
 
     The one rule for both Ops 19's year and the breakdown's prior year (Ops 20),
     so the two can never derive gross profit differently.
+
+    `cost_flagged` (Ops 41): the year's cost came from a source the mapping marks
+    `like_for_like: false`. It is then withheld, and gross profit is only ever the
+    filed fact, never derived from it.
     """
     cost_fact = concepts.get(COST_CONCEPT)
     cost_value = _as_decimal(cost_fact.value) if cost_fact is not None else None
     gross_profit_fact = concepts.get(GROSS_PROFIT_CONCEPT)
     gross_profit_value = _as_decimal(gross_profit_fact.value) if gross_profit_fact is not None else None
+    no_cost_reason = NO_COST_DETAIL_REASON
+    if cost_value is not None and cost_flagged:
+        cost_value = None
+        no_cost_reason = NON_COMPARABLE_COST_REASON
 
-    cost_figure = _filed(cost_fact) if cost_value is not None else _absent(NO_COST_DETAIL_REASON)
+    cost_figure = _filed(cost_fact) if cost_value is not None else _absent(no_cost_reason)
 
     if gross_profit_value is not None:
         gross_profit_figure = _filed(gross_profit_fact)
     elif cost_value is not None:
         gross_profit_figure = _derived(revenue_value - cost_value, DERIVATION_GROSS_PROFIT)
     else:
-        gross_profit_figure = _absent(NO_COST_DETAIL_REASON)
+        gross_profit_figure = _absent(no_cost_reason)
     return cost_figure, gross_profit_figure
 
 
-def fundamentals_for_facts(facts) -> Fundamentals | None:
+def _cost_is_flagged(flagged, fiscal_year: int) -> bool:
+    return (COST_CONCEPT, fiscal_year) in flagged
+
+
+def fundamentals_for_facts(facts, flagged=frozenset()) -> Fundamentals | None:
     """The fundamentals summary and waterfall for the latest fiscal year that
     resolves both revenue and net income.
 
     Takes facts the caller has already fetched (`facts` items need
     `.canonical_concept`, `.fiscal_year`, `.value`, plus whatever the caller
     wants surfaced as provenance) rather than issuing a query of its own — the
-    read path stays one pass over materialized rows (AD-1).
+    read path stays one pass over materialized rows (AD-1). `flagged` holds the
+    (canonical_concept, fiscal_year) keys selected from a `like_for_like: false`
+    source (`scoring.facts.source_mismatches`), resolved by the caller likewise.
 
     Returns None when no fiscal year resolves both required figures — there is
     nothing honest to show, not even an empty waterfall.
@@ -197,7 +222,9 @@ def fundamentals_for_facts(facts) -> Fundamentals | None:
     revenue_figure = _filed(revenue_fact)
     earnings_figure = _filed(earnings_fact)
 
-    cost_figure, gross_profit_figure = _cost_and_gross_profit(concepts, revenue_value)
+    cost_figure, gross_profit_figure = _cost_and_gross_profit(
+        concepts, revenue_value, cost_flagged=_cost_is_flagged(flagged, fiscal_year)
+    )
     gross_profit_value = gross_profit_figure.value
 
     if gross_profit_value is not None:
@@ -474,12 +501,12 @@ def _change(latest: Decimal, prior: Decimal) -> str:
 
 
 def _year_totals(
-    concepts: dict[str, object], revenue_figure: FundamentalsFigure
+    concepts: dict[str, object], revenue_figure: FundamentalsFigure, *, cost_flagged: bool
 ) -> dict[str, FundamentalsFigure]:
     """Every PRESENT total for one year, as figures. Revenue is given (it was
     already required); gross profit follows Ops 19's rule exactly."""
     totals: dict[str, FundamentalsFigure] = {"revenue": revenue_figure}
-    _, gross_profit = _cost_and_gross_profit(concepts, revenue_figure.value)
+    _, gross_profit = _cost_and_gross_profit(concepts, revenue_figure.value, cost_flagged=cost_flagged)
     if gross_profit.value is not None:
         totals["gross_profit"] = gross_profit
     for key, concept in (
@@ -493,10 +520,11 @@ def _year_totals(
     return totals
 
 
-def breakdown_for_facts(facts, fund: Fundamentals) -> Breakdown | None:
+def breakdown_for_facts(facts, fund: Fundamentals, flagged=frozenset()) -> Breakdown | None:
     """Revenue to earnings, step by step, for Ops 19's year and the one before.
 
-    A pure function over facts the caller already fetched (AD-1). The latest
+    A pure function over facts the caller already fetched (AD-1); `flagged` is
+    `fundamentals_for_facts`'s, and must be the same set (Ops 41). The latest
     year's revenue, gross profit and earnings are `fund`'s own figures, so the
     table and the per-dollar block can't disagree (D-20-6).
 
@@ -515,7 +543,11 @@ def breakdown_for_facts(facts, fund: Fundamentals) -> Breakdown | None:
 
     by_year = _by_year(facts)
     gross_profit_bar = next(bar for bar in fund.waterfall if bar.stage == "gross_profit")
-    latest = _year_totals(by_year.get(fund.fiscal_year, {}), fund.revenue)
+    latest = _year_totals(
+        by_year.get(fund.fiscal_year, {}),
+        fund.revenue,
+        cost_flagged=_cost_is_flagged(flagged, fund.fiscal_year),
+    )
     # D-20-6: Ops 19's own figure objects, not equal copies.
     latest["revenue"] = fund.revenue
     latest["earnings"] = fund.earnings
@@ -527,20 +559,32 @@ def breakdown_for_facts(facts, fund: Fundamentals) -> Breakdown | None:
     prior_revenue_fact = prior_concepts.get(REVENUE_CONCEPT)
     prior_revenue = _as_decimal(prior_revenue_fact.value) if prior_revenue_fact is not None else None
     prior = (
-        _year_totals(prior_concepts, _filed(prior_revenue_fact))
+        _year_totals(
+            prior_concepts,
+            _filed(prior_revenue_fact),
+            cost_flagged=_cost_is_flagged(flagged, prior_year),
+        )
         if prior_revenue is not None
         else None
     )
     years = [fund.fiscal_year] if prior is None else [fund.fiscal_year, prior_year]
     year_totals = [latest] if prior is None else [latest, prior]
+    # Ops 41: an absent gross profit says WHY per year — no cost line (CP), or a
+    # cost the mapping flags as not a full cost of sales (Suncor).
+    absent_reasons = [
+        {**ABSENT_REASONS, "gross_profit": NON_COMPARABLE_COST_REASON}
+        if _cost_is_flagged(flagged, year)
+        else ABSENT_REASONS
+        for year in years
+    ]
 
     ebit_fact = latest.get("ebit").fact if "ebit" in latest else None
     ebit_derived = getattr(ebit_fact, "derivation", None) == EBIT_FROM_PBT_PLUS_INTEREST
 
-    def total_cell(totals: dict[str, FundamentalsFigure], key: str) -> BreakdownCell:
+    def total_cell(totals: dict[str, FundamentalsFigure], key: str, reasons: dict[str, str]) -> BreakdownCell:
         figure = totals.get(key)
         if figure is None:
-            return BreakdownCell(value=None, pct_of_revenue=None, reason=ABSENT_REASONS[key])
+            return BreakdownCell(value=None, pct_of_revenue=None, reason=reasons[key])
         return BreakdownCell(
             value=figure.value,
             pct_of_revenue=_pct(figure.value, totals["revenue"].value) if totals["revenue"].value > 0 else None,
@@ -562,7 +606,10 @@ def breakdown_for_facts(facts, fund: Fundamentals) -> Breakdown | None:
     previous: str | None = None
     for key in BREAKDOWN_TOTALS:
         label = EBIT_DERIVED_LABEL if key == "ebit" and ebit_derived else TOTAL_LABELS[key]
-        cells = [total_cell(totals, key) for totals in year_totals]
+        cells = [
+            total_cell(totals, key, reasons)
+            for totals, reasons in zip(year_totals, absent_reasons, strict=True)
+        ]
         if key not in latest:
             rows.append(BreakdownRow(
                 kind="absent", key=key, label=label, cells=cells,

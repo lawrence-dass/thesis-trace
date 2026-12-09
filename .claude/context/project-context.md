@@ -447,3 +447,33 @@
   replacement across different measurements) were invisible to tests with one year end and
   one tag. Before writing tests, list how real filings differ (period, tag, unit, form) and
   cover each. [Source: PRs #237, #240]
+
+## Learnings — 2026-12-08 (Ops 37)
+
+- **After a rescore, a page can show the old result while the API serves the new one.**
+  The site caches each API response for an hour (`REVALIDATE_SECONDS = 3600`) and serves
+  the stale copy while it refreshes in the background. Locally that cache is
+  `frontend/.next/dev/cache/fetch-cache`, not `.next/cache`. Clearing the wrong folder cost
+  about 20 minutes chasing a fix that was already working. Check the API first, then load
+  the page twice (production: CPB showed v1's "6" on the first loads and "6–7" only after
+  a refresh).
+- **Render the pages a change reaches, not only the ones its tests cover.** Ops 37's tests
+  checked the comparison's grouping key, the what-changed text and the verdict logic, but
+  Codex found the comparison's visible cell, the methodology worked example and cached
+  older API payloads all still wrong. List every page that prints the changed field
+  (grep the field name in `frontend/app`) and open each one.
+- **`make rescore` only reaches years that have a prior year.** A run stored for a year that
+  stopped qualifying stays current indefinitely: the seven "0, Weak" first years were
+  four-month-old v1 runs. A spec change needs a check that every current run is on the
+  new version, not just that the loop finished. [Source: PR #252, #241]
+
+## Learnings — 2026-12-09 (Ops 41)
+
+- **A mapping flag protects only the readers that ask for it.** `like_for_like: false` on
+  Suncor's inventory cost reached scoring through `load_facts`, but the fundamentals
+  engine read the same canonical fact directly and subtracted it into gross profit from
+  Story 10.4 (2026-08-27) on, and that story's live check recorded the wrong figure as
+  correct. When a
+  new feature reads a canonical concept, grep the mapping spec for that concept's
+  `like_for_like`/`note` and route through `scoring.facts.source_mismatches`.
+  [Source: PR for #246]

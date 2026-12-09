@@ -78,8 +78,9 @@ insufficient data.
 - [x] T6 README row (AC 6); commit the two audit docs on this branch.
 - [x] T7 Dev rescore and browser check of the AC 7 years; record the finding.
 - [x] T8 Checks after the last edit, mutations, PR closing #241, Codex one-liner.
-- [ ] T9 After merge, with a yes for each step: production deploy and rescore, then
-      verify the seven years on the production API.
+- [x] T9 After merge, with a yes for each step: production deploy and rescore, then
+      verify the seven years on the production API. Done 2026-12-08; results are in
+      `engineering-findings.yaml` (`production_verification`).
 
 ## Verification
 

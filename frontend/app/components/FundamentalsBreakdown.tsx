@@ -95,6 +95,7 @@ function TotalRow({
 }) {
   const absent = row.kind === "absent";
   const allAbsent = row.cells.every((c) => c.value === null);
+  const sharedAbsence = allAbsent && row.cells.every((c) => c.reason === row.cells[0].reason);
   const valueColumns = years.length * 2 + (years.length > 1 ? 1 : 0);
   return (
     <tr data-testid="breakdown-row" data-kind={row.kind} className="border-t border-[var(--color-border)]">
@@ -117,7 +118,7 @@ function TotalRow({
             : null}
         </span>
       </th>
-      {allAbsent ? (
+      {sharedAbsence ? (
         <td colSpan={valueColumns} className="px-2 py-1.5 text-caption leading-relaxed text-[var(--color-ink-faint)]">
           {row.cells[0].reason}
         </td>
@@ -130,7 +131,7 @@ function TotalRow({
                 colSpan={2}
                 className="px-2 py-1.5 text-caption leading-relaxed text-[var(--color-ink-faint)]"
               >
-                {absent && i === 0 ? cell.reason : <Dash reason={cell.reason} />}
+                {absent || allAbsent ? cell.reason : <Dash reason={cell.reason} />}
               </td>
             ) : (
               <CellPair key={years[i]} value={amount(cell.value)}

@@ -147,6 +147,7 @@ CURATED_SECTIONS = (
     "make_user_values_ran_as_shell_code",
     "comparatives_without_an_original_had_no_rule",
     "piotroski_total_counted_unknown_tests_as_failures",
+    "fundamentals_derived_gross_profit_from_a_flagged_cost",
     "story_13_5a_cpb_segment_concepts_mapped",
     "story_13_5b_segment_payloads_materialized",
     "story_13_5c_segment_kinds_recorded",

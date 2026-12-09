@@ -7833,7 +7833,7 @@ comparatives_without_an_original_had_no_rule:
     selection; no ambiguous_member_selection row has ever been raised.
 
 piotroski_total_counted_unknown_tests_as_failures:
-  status: resolved on dev  # Ops 37, #241; production pending (T9)
+  status: resolved  # Ops 37, #241, merged in #252; production verified 2026-12-08
   found: 2026-12-08
   found_by: >
     v1.0 accuracy audit (docs/v1-release-accuracy-audit.md, finding 1), reproduced on dev.
@@ -7872,6 +7872,55 @@ piotroski_total_counted_unknown_tests_as_failures:
     Their comparison and QSR’s FY2025 methodology example also displayed the ranges.
     One QSR response cached before the coverage field was added exposed a footer bug;
     the corrected footer also works with that older response. Production is pending T9.
+  production_verification: >
+    2026-12-08: Render deploy dep-dcc40s61egvs73dksamg (2aeb340, also shipping
+    #228-#240), then make prod-rescore wrote 801 runs, and its historical repair
+    re-scored the seven stale "0, Weak" first years. Production then held 211 Piotroski
+    years, all piotroski_v2: 85 exact, 78 ranges with a certain band, 41 ranges crossing
+    bands, 7 with nothing known (no score, no band). The production count is one more
+    than dev's 210 and has one more certain-band range (78 vs 77). Golden check against
+    the production API: 192 scores read, 1 failure, CPB FY2026 with no baseline (tracked in
+    #194, not an Ops 37 defect). Browser on production: ZTS, CPB and BCE rendered the
+    ranges and the insufficient-data year (CPB needed a second load because of the 1-hour
+    page cache).
   open: >
     Rewards/risks still skips a year with no exact score (a certain band would need a
     rewards_risks spec change); no latest year needs it today. Backlog.
+
+fundamentals_derived_gross_profit_from_a_flagged_cost:
+  status: resolved on dev  # Ops 41, #246; production pending (T8)
+  found: 2026-12-08
+  found_by: >
+    v1.0 accuracy audit (docs/v1-release-accuracy-audit.md, Ops 41), reproduced on dev.
+  finding: >
+    fundamentals/engine.py derived gross profit as revenue - cogs whenever no GrossProfit
+    was filed, without reading the mapping's like_for_like flag. Suncor's only cogs source
+    is ifrs-full:CostOfInventoriesRecognisedAsExpenseDuringPeriod (inventories only; no
+    labour or services), flagged like_for_like: false since 2026-08-02. FY2025 showed
+    C$16.277B gross profit and 68.9 cents "cost of making what it sold". D8 consequence 3
+    (d8_ifrs_track, 2026-08-04) had already ruled gross profit derivable "only from a true
+    CostOfSales tag" for canonicalization; Story 10.4 added a second subtraction outside
+    that rule, and its own live check (story_10_4_browser_verification, "52.38B - 36.10B
+    = 16.28B") recorded
+    the wrong figure as correct. Instance of the conformance rule: the flag was stated
+    and scoring enforced it, while the second reader of the same fact did not.
+  scope: >
+    Dev DB 2026-12-09: SU is the only filer whose cogs comes from a flagged source (all
+    10 years, FY2016-2025). Stored SU cogs is 19.1B for FY2024 and 36.1B for FY2025 on
+    near-equal revenue (54.9B, 52.4B), which itself shows the figure is not a stable
+    cost of sales.
+  fix: >
+    Lawrence, 2026-12-09, option "hide, with reason". scoring.facts.source_mismatches is
+    now the one resolution of the flag (load_facts and the overview both call it). A
+    flagged cost is withheld; gross profit is the filed fact or absent, never derived
+    from it; the breakdown's absent row gives each year its own reason. No mapping or
+    spec version change.
+  verification: >
+    Dev 2026-12-09, API :8001: SU FY2025 cost and gross profit null with
+    NON_COMPARABLE_COST_REASON; other 46,459M; per-dollar 88.7 / 11.3; breakdown gross
+    profit absent in FY2025 and FY2024, no revenue-to-gross-profit step, all-operating-
+    costs step -43,731M (-83.5%) / -46,071M (-83.9%). Controls unchanged: CPB derived
+    3,119M and 69.6 / 24.5 / 5.9; BCE filed 16,748M and 31.6 / 41.8 / 26.6; CP keeps
+    its functional-expense reason and 72.5 / 27.5. Browser :3001 rendered SU's card and
+    breakdown with the reason text and CPB, BCE, CP as before. No EDGAR fetch: the
+    filing figures are the audit's and the stored facts match them.
