@@ -7833,7 +7833,7 @@ comparatives_without_an_original_had_no_rule:
     selection; no ambiguous_member_selection row has ever been raised.
 
 piotroski_total_counted_unknown_tests_as_failures:
-  status: resolved on dev  # Ops 37, #241; production pending (T9)
+  status: resolved  # Ops 37, #241, merged in #252; production verified 2026-12-08
   found: 2026-12-08
   found_by: >
     v1.0 accuracy audit (docs/v1-release-accuracy-audit.md, finding 1), reproduced on dev.
@@ -7872,6 +7872,17 @@ piotroski_total_counted_unknown_tests_as_failures:
     Their comparison and QSR’s FY2025 methodology example also displayed the ranges.
     One QSR response cached before the coverage field was added exposed a footer bug;
     the corrected footer also works with that older response. Production is pending T9.
+  production_verification: >
+    2026-12-08: Render deploy dep-dcc40s61egvs73dksamg (2aeb340, also shipping
+    #228-#240), then make prod-rescore wrote 801 runs, and its historical repair
+    re-scored the seven stale "0, Weak" first years. Production then held 211 Piotroski
+    years, all piotroski_v2: 85 exact, 78 ranges with a certain band, 41 ranges crossing
+    bands, 7 with nothing known (no score, no band). The production count is one more
+    than dev's 210 and has one more certain-band range (78 vs 77). Golden check against
+    the production API: 192 scores read, 1 failure, CPB FY2026 with no baseline (tracked in
+    #194, not an Ops 37 defect). Browser on production: ZTS, CPB and BCE rendered the
+    ranges and the insufficient-data year (CPB needed a second load because of the 1-hour
+    page cache).
   open: >
     Rewards/risks still skips a year with no exact score (a certain band would need a
     rewards_risks spec change); no latest year needs it today. Backlog.
