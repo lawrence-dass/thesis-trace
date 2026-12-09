@@ -128,3 +128,43 @@ Rejected candidates (checked independently):
   bug; the shared helper handles every row, and the two-year engine cases pass.
 - `false`: a revenue-to-filed-gross-profit breakdown step uses the independently
   filed gross profit, not the withheld inventory cost, and is valid arithmetic.
+
+### Independent review verification
+
+The two fixes are separate commits: `02c38be` (year-specific reasons) and
+`27e9b38` (reason without a split). Three new literal rendered cases failed on
+the original frontend and pass with the fixes. No backend calculation changed
+during review. Status stays `review`; Ops stories have no sprint-ledger key.
+
+Read-only API and browser checks on the isolated review checkout (:8011/:3011):
+SU revenue 52,377M, earnings 5,918M, other 46,459M; cost and gross profit absent
+with the inventory explanation. The card shows 88.7 / 11.3 cents. The expanded
+breakdown has absent gross profit in FY2025 and FY2024, no cost-of-making step,
+and all-operating-costs -43,731M / -46,071M. Controls: CPB 69.6 / 24.5 / 5.9,
+BCE 31.6 / 41.8 / 26.6, CP 72.5 / 27.5 with its functional-expense explanation.
+All four pages were checked with the breakdown expanded. Two additional browser
+fixtures render the actual components: distinct absence reasons under their own
+years, and a filed 20,000M gross profit with a visible withheld-cost reason and no
+per-dollar bar. No live filer has the latter shape.
+
+Final post-edit checks: `make test` **1,373 passed**, one existing pending-golden
+warning; `make lint` clean; `make web-test` **426 passed in 40 files**;
+`make web-lint` clean; `make web-types` clean. Ten independent mutations were
+caught and restored (the eight named in the PR plus two for the review fixes):
+
+| Mutation | Catching test |
+|---|---|
+| M1: do not withhold flagged cost | `test_a_flagged_cost_is_withheld_and_never_becomes_gross_profit` |
+| M2: latest breakdown ignores flag | `test_su_flagged_cost_gives_no_gross_profit_in_either_year` |
+| M3: prior breakdown ignores flag | `test_su_flagged_cost_gives_no_gross_profit_in_either_year` |
+| M4: remove per-year absent reason | `test_the_absent_reason_follows_each_years_own_cause` |
+| M5: ignore flag's fiscal year | `test_the_flag_is_per_year` |
+| M6: waterfall ignores flag | `test_a_flagged_cost_is_withheld_and_never_becomes_gross_profit` |
+| M7: overview omits flag | `test_overview_withholds_a_cost_the_mapping_flags` |
+| M8: shared lookup returns no flags | `test_overview_withholds_a_cost_the_mapping_flags` |
+| R1: merge distinct absent reasons | `keeps different absence reasons under their own fiscal years` (both orders) |
+| R2: omit card-level cost reasons | `explains a withheld cost even when a filed gross profit prevents a per-dollar split` |
+
+No dev/production writes, external financial-data requests, migration, mapping,
+spec, scoring or dependency change was made by the review. The production deploy
+and production verification remain T8, after merge and separate approval.
