@@ -1,0 +1,87 @@
+# Ops 41: a cost the mapping flags as incomplete never becomes gross profit
+
+Status: in-progress
+Date: 2026-12-09
+Issue: closes #246 (M3: v1.0 released, due 2027-01-15). Release blocker for #194.
+
+## Intent
+
+Suncor files no gross profit and no cost of sales. Its only `cogs` source is
+`ifrs-full:CostOfInventoriesRecognisedAsExpenseDuringPeriod`, which `ifrs-full_v4.yaml`
+marks `like_for_like: false`: inventories only, no labour or services. The fundamentals
+engine never reads that flag. `_cost_and_gross_profit` (`fundamentals/engine.py:141`)
+subtracts it from revenue, and the report shows **C$16.277B "gross profit"** for FY2025
+and **68.9¢ "Cost of making what it sold"** (accuracy audit, Ops 41). The scoring runner
+already resolves the flag (`scoring/facts.py::load_facts`); the fundamentals read path
+does not.
+
+Dev DB, 2026-12-09: SU is the only filer whose `cogs` comes from a flagged source (all
+10 years, FY2016-2025). Every other filer's cost is `CostOfSales`,
+`CostOfGoodsAndServicesSold` or `CostOfRevenue`.
+
+**Rule (Lawrence, 2026-12-09, option "hide, with reason"):** a cost figure selected from
+a source the mapping marks `like_for_like: false` is never shown as cost of revenue and
+never used to derive gross profit. Both rows show "not available" with a reason that
+says what was filed and why it is not a full cost of sales. The per-dollar card then
+splits revenue the way CP's already does (everything else, earnings).
+
+## Boundaries
+
+- No mapping or spec version change: the flag already exists and stays as written.
+- Scoring is untouched. Suncor's Piotroski/Beneish margin signals already carry the
+  comparability caveat through `load_facts`. Ops 42 owns Cameco's GMI.
+- No new "Inventories expensed" row or stage (option B was declined; backlog only).
+- A filer with a FILED gross profit keeps it. Only the cost row is withheld then.
+  No live filer has that shape.
+- The stale docstring line "CP/QSR carry neither cogs" may be corrected in passing. No
+  other cleanup.
+
+## Acceptance criteria
+
+1. **One lookup.** The "selected from a flagged source" resolution is one shared helper
+   used by both `scoring/facts.py::load_facts` and the overview read path, so the two
+   cannot disagree about which facts are flagged.
+2. **Engine.** When the year's `cogs` is flagged: the cost bar is absent with
+   `NON_COMPARABLE_COST_REASON`, and gross profit is the filed fact if present, else absent
+   with the same reason. It is never derived. The rule lives in `_cost_and_gross_profit`,
+   so the waterfall, the per-dollar card and both years of the full breakdown follow it.
+3. **Per-dollar.** For Suncor's shape the parts are "other" (derived from revenue) and
+   earnings, reconciling to exactly 100¢. With a filed gross profit plus a flagged cost,
+   `per_dollar` returns None (parts do not sum to revenue) rather than a wrong split.
+4. **Unflagged filers unchanged.** Literal regression values for a derived-gross-profit
+   filer (CPB's shape), a filed-gross-profit filer, and CP's no-cost shape.
+5. **Regression test replaced.** `test_a_filer_with_cogs_but_no_filed_gross_profit_derives_it`
+   no longer blesses 52,377 − 36,100. The Suncor-shaped case asserts the new outcome.
+6. **API.** `/companies/SU` overview: cost and gross-profit figures carry no value and
+   the new reason; the breakdown has no gross-profit row or "Cost of making what it sold"
+   step for FY2025 or FY2024.
+7. **Live verification.** Dev, in a browser: SU's per-dollar card and full breakdown match
+   the filing (C$52.377B gross revenue; no gross-profit or cost-of-sales figure), and
+   CPB, BCE and CP render as before. No EDGAR fetch: stored data and the audit's filing
+   figures suffice. Recorded in `engineering-findings.yaml`.
+8. **Checks after the last edit** (`make test`, `make lint`, `make web-test`), with each
+   key line mutated and the catching test named in the PR body.
+
+## Tasks
+
+- [ ] T1 Extract the flagged-source lookup from `load_facts` into a shared helper; `load_facts`
+      uses it (AC 1). Existing scoring tests stay green.
+- [ ] T2 Engine rule + reason constant; thread the flagged set through
+      `fundamentals_for_facts` and `breakdown_for_facts` (AC 2, 3).
+- [ ] T3 Unit tests with literal values: Suncor shape, filed-GP-plus-flagged-cost,
+      unflagged controls, breakdown prior year (AC 3-5).
+- [ ] T4 Repository passes the flagged set; API test on a seeded SU-shaped issuer (AC 6).
+- [ ] T5 Frontend: confirm the absent-cost reason renders and the CP path labels fit
+      Suncor; a test only if a component changes.
+- [ ] T6 Dev browser check of SU, CPB, BCE, CP; record the finding (AC 7).
+- [ ] T7 Checks after the last edit, mutations, PR closing #246, Codex one-liner (AC 8).
+- [ ] T8 After merge, with a yes for each step: production deploy, then verify SU on the
+      production API and page (read path only; no rescore needed).
+
+## Review focus
+
+- The shared lookup (T1) changes `load_facts`, which every score run uses: a regression
+  there would drop comparability caveats on every model.
+- `_cost_and_gross_profit` is the single rule for three surfaces; a caller that reads
+  `cogs` directly would bypass it (grep `COST_CONCEPT` and `"cogs"`).
+- Not verified: the filed-GP-plus-flagged-cost shape on live data (no filer has it).
