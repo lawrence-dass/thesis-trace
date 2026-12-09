@@ -466,3 +466,14 @@
   stopped qualifying stays current indefinitely: the seven "0, Weak" first years were
   four-month-old v1 runs. A spec change needs a check that every current run is on the
   new version, not just that the loop finished. [Source: PR #252, #241]
+
+## Learnings — 2026-12-09 (Ops 41)
+
+- **A mapping flag protects only the readers that ask for it.** `like_for_like: false` on
+  Suncor's inventory cost reached scoring through `load_facts`, but the fundamentals
+  engine read the same canonical fact directly and subtracted it into gross profit from
+  Story 10.4 (2026-08-27) on, and that story's live check recorded the wrong figure as
+  correct. When a
+  new feature reads a canonical concept, grep the mapping spec for that concept's
+  `like_for_like`/`note` and route through `scoring.facts.source_mismatches`.
+  [Source: PR for #246]

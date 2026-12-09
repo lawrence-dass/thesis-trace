@@ -89,7 +89,7 @@ export const TERM_DEFINITIONS = {
   // Fundamentals "out of every $1" (Ops 19). One per derivation the API can serve
   // for the middle part, so the definition names the subtraction actually used.
   "running-the-business-from-gross-profit": "Operating expenses, interest and tax combined: gross profit minus earnings, computed by ThesisTrace from filed figures rather than filed itself.",
-  "running-the-business-from-revenue": "Every cost combined (this filer reports no cost-of-revenue line): revenue minus earnings, computed by ThesisTrace from filed figures rather than filed itself.",
+  "running-the-business-from-revenue": "Every cost combined (no full cost-of-revenue figure is available for this filer): revenue minus earnings, computed by ThesisTrace from filed figures rather than filed itself.",
 
   // "See the full breakdown" (Ops 20). What each total IS. The grey step rows carry no
   // Term (the chosen mockup): the intro sentence says they are computed.

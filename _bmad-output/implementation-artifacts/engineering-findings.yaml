@@ -7886,3 +7886,41 @@ piotroski_total_counted_unknown_tests_as_failures:
   open: >
     Rewards/risks still skips a year with no exact score (a certain band would need a
     rewards_risks spec change); no latest year needs it today. Backlog.
+
+fundamentals_derived_gross_profit_from_a_flagged_cost:
+  status: resolved on dev  # Ops 41, #246; production pending (T8)
+  found: 2026-12-08
+  found_by: >
+    v1.0 accuracy audit (docs/v1-release-accuracy-audit.md, Ops 41), reproduced on dev.
+  finding: >
+    fundamentals/engine.py derived gross profit as revenue - cogs whenever no GrossProfit
+    was filed, without reading the mapping's like_for_like flag. Suncor's only cogs source
+    is ifrs-full:CostOfInventoriesRecognisedAsExpenseDuringPeriod (inventories only; no
+    labour or services), flagged like_for_like: false since 2026-08-02. FY2025 showed
+    C$16.277B gross profit and 68.9 cents "cost of making what it sold". D8 consequence 3
+    (d8_ifrs_track, 2026-08-04) had already ruled gross profit derivable "only from a true
+    CostOfSales tag" for canonicalization; Story 10.4 added a second subtraction outside
+    that rule, and its own live check (story_10_4_browser_verification, "52.38B - 36.10B
+    = 16.28B") recorded
+    the wrong figure as correct. Instance of the conformance rule: the flag was stated
+    and scoring enforced it, while the second reader of the same fact did not.
+  scope: >
+    Dev DB 2026-12-09: SU is the only filer whose cogs comes from a flagged source (all
+    10 years, FY2016-2025). Stored SU cogs is 19.1B for FY2024 and 36.1B for FY2025 on
+    near-equal revenue (54.9B, 52.4B), which itself shows the figure is not a stable
+    cost of sales.
+  fix: >
+    Lawrence, 2026-12-09, option "hide, with reason". scoring.facts.source_mismatches is
+    now the one resolution of the flag (load_facts and the overview both call it). A
+    flagged cost is withheld; gross profit is the filed fact or absent, never derived
+    from it; the breakdown's absent row gives each year its own reason. No mapping or
+    spec version change.
+  verification: >
+    Dev 2026-12-09, API :8001: SU FY2025 cost and gross profit null with
+    NON_COMPARABLE_COST_REASON; other 46,459M; per-dollar 88.7 / 11.3; breakdown gross
+    profit absent in FY2025 and FY2024, no revenue-to-gross-profit step, all-operating-
+    costs step -43,731M (-83.5%) / -46,071M (-83.9%). Controls unchanged: CPB derived
+    3,119M and 69.6 / 24.5 / 5.9; BCE filed 16,748M and 31.6 / 41.8 / 26.6; CP keeps
+    its functional-expense reason and 72.5 / 27.5. Browser :3001 rendered SU's card and
+    breakdown with the reason text and CPB, BCE, CP as before. No EDGAR fetch: the
+    filing figures are the audit's and the stored facts match them.

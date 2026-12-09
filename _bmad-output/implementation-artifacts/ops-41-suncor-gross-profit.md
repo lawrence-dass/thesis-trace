@@ -1,6 +1,6 @@
 # Ops 41: a cost the mapping flags as incomplete never becomes gross profit
 
-Status: in-progress
+Status: review
 Date: 2026-12-09
 Issue: closes #246 (M3: v1.0 released, due 2027-01-15). Release blocker for #194.
 
@@ -64,19 +64,29 @@ splits revenue the way CP's already does (everything else, earnings).
 
 ## Tasks
 
-- [ ] T1 Extract the flagged-source lookup from `load_facts` into a shared helper; `load_facts`
+- [x] T1 Extract the flagged-source lookup from `load_facts` into a shared helper; `load_facts`
       uses it (AC 1). Existing scoring tests stay green.
-- [ ] T2 Engine rule + reason constant; thread the flagged set through
+- [x] T2 Engine rule + reason constant; thread the flagged set through
       `fundamentals_for_facts` and `breakdown_for_facts` (AC 2, 3).
-- [ ] T3 Unit tests with literal values: Suncor shape, filed-GP-plus-flagged-cost,
+- [x] T3 Unit tests with literal values: Suncor shape, filed-GP-plus-flagged-cost,
       unflagged controls, breakdown prior year (AC 3-5).
-- [ ] T4 Repository passes the flagged set; API test on a seeded SU-shaped issuer (AC 6).
-- [ ] T5 Frontend: confirm the absent-cost reason renders and the CP path labels fit
+- [x] T4 Repository passes the flagged set; API test on a seeded SU-shaped issuer (AC 6).
+- [x] T5 Frontend: confirm the absent-cost reason renders and the CP path labels fit
       Suncor; a test only if a component changes.
-- [ ] T6 Dev browser check of SU, CPB, BCE, CP; record the finding (AC 7).
-- [ ] T7 Checks after the last edit, mutations, PR closing #246, Codex one-liner (AC 8).
+- [x] T6 Dev browser check of SU, CPB, BCE, CP; record the finding (AC 7).
+- [x] T7 Checks after the last edit, mutations, PR closing #246, Codex one-liner (AC 8).
 - [ ] T8 After merge, with a yes for each step: production deploy, then verify SU on the
       production API and page (read path only; no rescore needed).
+
+## Verification
+
+Recorded in `engineering-findings.yaml` (`fundamentals_derived_gross_profit_from_a_flagged_cost`).
+Two things found while implementing, both fixed here: the breakdown rebuilt the latest
+year's totals itself, so fixing only the waterfall would have left the derived 16,277M
+in the table; and `ABSENT_REASONS` was a fixed map, so Suncor's absent row would have
+given CP's "functional expense categories" reason. T5: one wording change, the
+"running the business (from revenue)" term no longer says the filer "reports no
+cost-of-revenue line". Suite counts and mutations are in the PR body.
 
 ## Review focus
 
