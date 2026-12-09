@@ -224,4 +224,35 @@ describe("FundamentalsCard, out of every $1 (Ops 19)", () => {
     const { container } = render(<FundamentalsCard data={null} cik={CIK} />);
     expect(container.innerHTML).toBe("");
   });
+
+  it("explains a withheld cost even when a filed gross profit prevents a per-dollar split", () => {
+    const reason = "Not shown — this filer reports only the cost of inventories it expensed, which leaves out labour and other service costs. That is not a full cost of sales, so ThesisTrace does not show it as one or work out gross profit from it.";
+    const data: Fundamentals = {
+      fiscal_year: 2025,
+      revenue: filed(52377000000, "revenue"),
+      earnings: filed(5918000000, "net_income"),
+      market_value: MARKET,
+      waterfall: [
+        { stage: "cost_of_revenue", bar_type: "decrease", figure: absent(reason) },
+        { stage: "gross_profit", bar_type: "total", figure: filed(20000000000, "gross_profit") },
+      ],
+      per_dollar: null,
+      breakdown: {
+        years: [2025],
+        ebit_derived: false,
+        rows: [{
+          kind: "total", key: "gross_profit", label: "Gross profit",
+          cells: [{ value: 20000000000, pct_of_revenue: "38.2", figure: filed(20000000000, "gross_profit"), reason: null }],
+          from_key: null, to_key: null, change: null, change_reason: null,
+        }],
+      },
+    };
+    const { container } = render(<FundamentalsCard data={data} />);
+    expect(within(container).queryByTestId("per-dollar-bar")).toBeNull();
+    expect(within(container).queryAllByText(reason)).toHaveLength(1);
+    expect(within(container).queryByText(reason)?.closest("details")).toBeNull();
+    const gp = within(container).getByTestId("breakdown-row");
+    expect(gp.textContent).toContain("20.00B");
+    expect(gp.textContent).toContain("38.2%");
+  });
 });

@@ -105,12 +105,14 @@ cost-of-revenue line". Suite counts and mutations are in the PR body.
   Two new rendered cases reproduce the loss: expected column spans `[2, 2, 1]`,
   received `[5]`. Fixed by merging absent cells only when their reasons agree;
   otherwise each year keeps its own visible reason. Both new cases now pass.
-- [ ] [Review][Patch] **Blocking:** keep the withheld-cost explanation when there is
+- [x] [Review][Patch] **Blocking:** keep the withheld-cost explanation when there is
   no per-dollar split (`frontend/app/components/Fundamentals.tsx:311`). The supported
   filed-gross-profit-plus-flagged-cost shape correctly returns no split, but the
   explanation is inside `PerDollarView`, so the card loses it. A rendered fixture
   with filed gross profit 20,000M expects the reason once and receives none. The
-  filed gross profit itself must remain available.
+  filed gross profit itself must remain available. Fixed by rendering the cost
+  reason at card level in both split and no-split paths. The new rendered case
+  passes and retains the filed 20,000M gross profit and its served 38.2% share.
 
 Rejected candidates (checked independently):
 

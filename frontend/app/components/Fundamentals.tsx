@@ -215,7 +215,6 @@ function PerDollarView({
   // Rounding can allocate 0.0 cents to a small loss. Choose words from the
   // served amount's sign; continue printing the served cents without arithmetic.
   const lost = earnings !== undefined && earnings.figure.value !== null && earnings.figure.value < 0;
-  const absentCost = data.waterfall.find((b) => b.stage === "cost_of_revenue" && b.figure.value === null);
 
   return (
     <div className="space-y-3">
@@ -241,10 +240,6 @@ function PerDollarView({
           {perDollar.bar_reason}
         </p>
       )}
-      {absentCost?.figure.reason ? (
-        <p className="text-caption leading-relaxed text-[var(--color-ink-faint)]">{absentCost.figure.reason}</p>
-      ) : null}
-
       {/* minmax(0,1fr): the name column shrinks and wraps at phone width rather than
           pushing the amount and cents out of the card. */}
       <div className="grid grid-cols-[0.75rem_minmax(0,1fr)_auto_auto] gap-x-3 gap-y-2">
@@ -286,6 +281,10 @@ export function FundamentalsCard({
   if (!data) return null;
   const perDollar = data.per_dollar ?? null;
   const breakdown = data.breakdown ? <FundamentalsBreakdown data={data.breakdown} cik={cik} /> : null;
+  const absentCost = data.waterfall.find((b) => b.stage === "cost_of_revenue" && b.figure.value === null);
+  const costReason = absentCost?.figure.reason ? (
+    <p className="text-caption leading-relaxed text-[var(--color-ink-faint)]">{absentCost.figure.reason}</p>
+  ) : null;
 
   return (
     <Card className="space-y-4">
@@ -299,6 +298,7 @@ export function FundamentalsCard({
       {perDollar ? (
         <>
           <PerDollarView data={data} perDollar={perDollar} companyName={companyName ?? "The company"} cik={cik} />
+          {costReason}
           {breakdown}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <StatTile label="Market value" figure={data.market_value} cik={cik} />
@@ -316,6 +316,7 @@ export function FundamentalsCard({
             <StatTile label="Revenue" figure={data.revenue} cik={cik} />
             <StatTile label="Earnings" figure={data.earnings} cik={cik} />
           </div>
+          {costReason}
           {breakdown}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <StatTile label="Market value" figure={data.market_value} cik={cik} />
