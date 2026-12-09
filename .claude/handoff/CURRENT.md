@@ -1,75 +1,50 @@
-# Handover — 2026-12-08 08:52 | Claude Code (Opus 5.5)
+# Handover — 2026-12-08 19:45 | Claude Code (Opus 5.5)
 
 ## Mode
-Task complete (Ops 36 README) — but the v1.0 release is ON HOLD pending a triage decision.
+Task complete
 
 ## Focus
-- **Task**: Ops 36 (#194), the README matches what is live, then tag v1.0.0
-- **Branch**: claude/ops-36-v1-release-2026-12-08 (worktree .worktrees/ops-36-v1-release), PR #240
-- **State**: complete-pending-review (T1–T4 done); T5 (tag/release/milestones) NOT started
-- **Progress**: 4 of 5 tasks; PR #240 awaits Codex review
+- **Task**: Ops 37 (#241), Piotroski incomplete scores. DONE: merged in #252 (2aeb340), deployed, production rescored and verified.
+- **Branch**: none open. The main checkout is on `main`, 2 commits behind origin/main.
+- **State**: complete. 10 M3 blockers remain: #242–#251, then #194 (release).
+- **Progress**: 1 of 11 audit blockers done (Ops 37).
 
 ## Resume Point
-FIRST ask Lawrence how to triage docs/v1-release-accuracy-audit.md (untracked in the MAIN
-checkout, written 2026-12-08 08:43 by another session, likely Codex; not yet verified by
-Claude). It recommends HOLDING the tag: 17 findings, 9 of them figures on live pages
-(Piotroski scores shown with all/most tests unavailable, SHOP market value on weighted-average
-shares, RBI EV missing partnership units, SU gross profit, CCJ GMI, KO net income basis...).
-Under the v1.0 plan only wrong figures/security/broken pages may join the frozen list, and
-rule 4 says ask before working past a date risk. Recommend: verify each figure finding
-against code + filing, sort into blocking (wrong figure user-visible) vs deferred, then decide.
+Start Ops 41 (#246), Suncor's gross profit: the revenue breakdown derives "gross profit" from an inventory cost the mapping flags `like_for_like: false`. Create a worktree from origin/main and write the story file `_bmad-output/implementation-artifacts/ops-41-suncor-gross-profit.md` before any code. Make the Ops 37 production record (below) the branch's FIRST commit.
 
-## Uncommitted Files
-- Main checkout: docs/v1-release-accuracy-audit.md (not ours; do not commit without asking),
-  .claude/settings.local.json.bak-2026-10-08 (never commit)
+## Uncommitted Files (main checkout)
+- `.claude/handoff/CURRENT.md`, plus this archive copy and `archive/2026-12-07-13-47.md`: carry them into the next PR.
+- `docs/v1-release-accuracy-audit.md` and `docs/v1-release-readiness.md`: untracked duplicates of files now on main. Delete them before `git pull`, or the pull refuses.
+- `.claude/settings.local.json.bak-2026-10-08`: never commit it.
 
 ## What Happened This Session
-- Ops 33 shipped end to end: #237 (rules), #238 (Codex ran production T6; I verified on the API)
-- Ops 34 (#232) closed as not needed; Ops 35 production values confirmed
-- Removed 14 finished worktrees (all clean, all merged)
-- Ops 36: claims audit of 31 README claims, rewrite, D13 left-out list annotated as fixed,
-  screenshots re-taken from production (headless Chrome, 1440 px dark), PR #240
-- Wrote a Codex-vs-Claude comparison for Lawrence (Codex review caught 2 real bugs in Ops 33)
+- Validated the v1 accuracy audit and created #241–#251 in M3, each blocking #194. PR #240 (README) merged with "Refs #194".
+- Ops 37: piotroski_v2 gives an exact score only when all 9 tests are known; otherwise a range, plus a band only if certain. Two Codex rounds, both approved. Merged as #252.
+- Production: Render deploy `dep-dcc40s61egvs73dksamg` (2aeb340, also shipped #228–#240), then `make prod-rescore` ran 801 runs, and the repair fixed the 7 old "0, Weak" years.
+- Production checks: 211 Piotroski years, all v2 (85 exact / 78 certain-band ranges / 41 uncertain / 7 none). Golden check 192 read, 1 fail = CPB FY2026 no baseline (a known #194 item). The browser confirmed ZTS, CPB and BCE.
 
 ## Decisions Made
-- Tag name is v1.0.0 (Lawrence, 2026-12-08)
-- D13's left-out list is corrected in Ops 36, original text kept (Lawrence, 2026-12-08)
-- Lawrence rejected symlinking node_modules into the worktree; frontend suite was run in the
-  main checkout instead (valid only because #240 changes no frontend file)
-- "What changed" empty on 11/13 pages is by design (diff/engine.py latest_filing_pivot)
+- Ops 37 rule: "Range + band if certain" (Lawrence).
+- Order for the rest (Lawrence was shown the estimate): 41, 42, 43, 39b, 45, then 38, 39a, 40, 44, 46, then #194. Estimate 9–15 working days. If dates tighten, make Ops 40 a caveat and move 46 to v1.1.
+- Backlog, not v1: rewards/risks with a certain Piotroski band; a complete Piotroski year shows its number in the comparison and glyph while other models show only their band.
 
 ## Context Needed
-- If the audit is accepted, #240's README still makes two claims it disputes: "no floating
-  point for money" (finding 17) and "the current price" for reverse DCF (finding 16).
-  Fix those in #240 before merge, or hold #240 with the tag.
-- T5 (tag, release notes, closing M1–M3) needs Lawrence's yes per step, AFTER triage.
+- Ops 37 T9 is not ticked in `ops-37-piotroski-incomplete.md`, and the production result is not yet in `engineering-findings.yaml` (entry `piotroski_total_counted_unknown_tests_as_failures`: add the line above and set the status to resolved).
+- The local Next dev fetch cache lives at `frontend/.next/dev/cache/fetch-cache`. The production site caches for 1h, so load a page twice after a rescore.
+- Stale worktrees to remove: `.worktrees/ops-37-piotroski-incomplete`, `pr-ops36-review`, `review-ops37`.
 
 ## Next Action
-Ask Lawrence: "The accuracy audit recommends holding v1.0. Shall I verify its 9 figure
-findings and propose a blocking/deferred split?" Do not start fixes or T5 before he answers.
+In the main checkout:
+1. Delete the two untracked `docs/v1-release-*.md`.
+2. `git pull origin main`.
+3. `git worktree add .worktrees/ops-41-suncor-gross-profit -b claude/ops-41-suncor-gross-profit-2026-12-09 origin/main`.
+4. Link `.env`, then start the story file.
 
 ## References
-- docs/v1-release-accuracy-audit.md (main checkout)
-- _bmad-output/implementation-artifacts/ops-36-v1-release.md
-- _bmad-output/planning-artifacts/foundational-decisions.md (D13)
+- `_bmad-output/implementation-artifacts/ops-37-piotroski-incomplete.md`
+- `docs/v1-release-readiness.md` (on main): the 11 blockers and the release checks
+- `_bmad-output/implementation-artifacts/engineering-findings.yaml`
 - project-context.md: .claude/context/project-context.md
 
 ---
-*Generated by /session-end — 2026-12-08 08:52*
-
-## Review addendum — 2026-12-08
-
-PR #240 has six separate documentation corrections after independent review: the
-reverse-DCF price is fiscal-year-end, market inputs have provider/date provenance,
-Decimal/rounding guarantees are scoped to checked calculations, warnings can retain
-selected values, Vitest's major upgrade remains unshipped despite #215 being closed,
-and Piotroski can show a partial total with missing signals. The claims audit now
-includes the omitted operational and golden-coverage claims, with concrete sources.
-Story status is `review`; T5 is not started. No data or application code changed.
-
-This does not clear the accuracy-audit hold above or verify its nine live-figure
-findings. Do not tag, publish, close milestones or merge from this review session.
-Review changes are in `.worktrees/pr-ops36-review`; the author's checkout was left
-alone. Dependencies were installed in the review worktree rather than symlinked.
-The final review reply gives checks run after this addendum and the pushed head.
-If that reply is absent, rerun `make test`, `make lint` and `make web-test` there.
+*Generated by /session-end — 2026-12-08 19:45*
