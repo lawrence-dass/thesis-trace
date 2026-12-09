@@ -95,3 +95,34 @@ cost-of-revenue line". Suite counts and mutations are in the PR body.
 - `_cost_and_gross_profit` is the single rule for three surfaces; a caller that reads
   `cogs` directly would bypass it (grep `COST_CONCEPT` and `"cogs"`).
 - Not verified: the filed-GP-plus-flagged-cost shape on live data (no filer has it).
+
+### Review findings — 2026-12-09
+
+- [x] [Review][Patch] **Should-fix:** keep distinct absence reasons under their own
+  years (`frontend/app/components/FundamentalsBreakdown.tsx:120`). With a flagged
+  latest year and a no-cost prior year (and the reverse), both values are absent,
+  but the renderer merges all five value columns and prints only the latest reason.
+  Two new rendered cases reproduce the loss: expected column spans `[2, 2, 1]`,
+  received `[5]`. Fixed by merging absent cells only when their reasons agree;
+  otherwise each year keeps its own visible reason. Both new cases now pass.
+- [ ] [Review][Patch] **Blocking:** keep the withheld-cost explanation when there is
+  no per-dollar split (`frontend/app/components/Fundamentals.tsx:311`). The supported
+  filed-gross-profit-plus-flagged-cost shape correctly returns no split, but the
+  explanation is inside `PerDollarView`, so the card loses it. A rendered fixture
+  with filed gross profit 20,000M expects the reason once and receives none. The
+  filed gross profit itself must remain available.
+
+Rejected candidates (checked independently):
+
+- `false`: optional flag defaults permit misuse, but every production fundamentals
+  and breakdown caller supplies the resolved set; no bypassing caller was found.
+- `false`: iterator exhaustion in the shared helper is not a current path; both
+  callers pass `.all()` lists.
+- `false`: invalid flagged numbers could produce different reasons, but no stored
+  invalid cost was established; the observed selected values are finite.
+- `false`: a future non-inventory flagged cost would need different prose, but the
+  current mapping has only the inventory variant flagged for `cogs`.
+- `false`: the one-year API fixture does not demonstrate a prior-year resolution
+  bug; the shared helper handles every row, and the two-year engine cases pass.
+- `false`: a revenue-to-filed-gross-profit breakdown step uses the independently
+  filed gross profit, not the withheld inventory cost, and is valid arithmetic.

@@ -252,6 +252,37 @@ describe("See the full breakdown", () => {
     expect(chipButtons(absent)).toHaveLength(0);
   });
 
+  it.each([
+    [
+      "Not shown — this filer reports only the cost of inventories it expensed, which leaves out labour and other service costs. That is not a full cost of sales, so ThesisTrace does not show it as one or work out gross profit from it.",
+      "Not disclosed — this filer reports functional expense categories rather than a cost-of-revenue or gross-profit line.",
+    ],
+    [
+      "Not disclosed — this filer reports functional expense categories rather than a cost-of-revenue or gross-profit line.",
+      "Not shown — this filer reports only the cost of inventories it expensed, which leaves out labour and other service costs. That is not a full cost of sales, so ThesisTrace does not show it as one or work out gross profit from it.",
+    ],
+  ])("keeps different absence reasons under their own fiscal years: %s", (latestReason, priorReason) => {
+    const bd: Breakdown = {
+      years: [2025, 2024],
+      ebit_derived: false,
+      rows: [{
+        ...total("gross_profit", "Gross profit", [
+          { ...BLANK, reason: latestReason },
+          { ...BLANK, reason: priorReason },
+        ], null),
+        kind: "absent",
+      }],
+    };
+    const { container } = render(<FundamentalsCard data={card(bd)} />);
+    const row = open(container).querySelector('[data-kind="absent"]')!;
+    const cells = [...row.querySelectorAll("td")];
+    expect(cells.map((td) => td.colSpan)).toEqual([2, 2, 1]);
+    expect(cells[0].textContent).toBe(latestReason);
+    expect(cells[1].textContent).toBe(priorReason);
+    expect(cells[0].querySelector(".sr-only")).toBeNull();
+    expect(cells[1].querySelector(".sr-only")).toBeNull();
+  });
+
   it("ZTS: a rebuilt EBIT is labelled so, and the step below it is interest expense", () => {
     const zts: Breakdown = {
       years: [2025, 2024],
