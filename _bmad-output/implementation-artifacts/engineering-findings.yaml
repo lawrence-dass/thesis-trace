@@ -7967,7 +7967,14 @@ beneish_gmi_mixed_gross_margin_bases:
     statement figures. QSR FY2017-2020 unchanged M (-2.509069, -2.796048, -2.403422,
     -2.510602), now computed_with_caveat. CPB FY2018-2025 and ZTS FY2013-2025: unchanged
     M, caveat text reworded only. KO FY2017 -2.818448 -> -2.818424 and FY2018 -2.527021 ->
-    -2.527045 (filed gross profit instead of a 1M rounding gap). Newly scored, gross
+    -2.527045 (filed gross profit instead of a 1M rounding gap): FY2017 increases by
+    0.000024; FY2018 decreases by 0.000024. The corresponding GMI values are
+    0.969668 -> 0.969713 and 0.992302 -> 0.992256. SHOP's FY2022 0.1M rounding gap
+    leaves its six-place GMI and M unchanged: FY2022 GMI 1.093884 -> 1.093884,
+    M -3.611734 -> -3.611734; the adjacent FY2023 pair also stays GMI
+    0.987836 -> 0.987836, M -2.717952 -> -2.717952. These comparisons were checked
+    against stored v1/current v2 results and independent arithmetic in a read-only
+    dev transaction during review. Newly scored, gross
     profit filed but cogs unmapped in those years: NKE FY2012-2017 (-2.275392, -2.791877,
     -2.416339, -2.796501, -2.318291, -2.232818; NKE revenue - cogs equals its gross
     profit exactly in FY2011 and FY2017) and QSR FY2014 (-1.054485, "Manipulation risk

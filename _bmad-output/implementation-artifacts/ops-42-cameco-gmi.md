@@ -97,7 +97,10 @@ Dev, 2026-12-09 (full list in `engineering-findings.yaml`,
   -2.308201. Both reproduced by independent arithmetic on the stored statement figures,
   which also reproduces the stored v1 values exactly.
 - QSR FY2017-2020: M unchanged, now `computed_with_caveat`. CPB and ZTS: M unchanged,
-  caveat reworded. KO FY2017/2018: rounding-only changes (-0.000024).
+  caveat reworded. KO FY2017/2018: rounding-only changes (+0.000024 / -0.000024).
+  SHOP FY2022 GMI 1.093884 and M -3.611734 are unchanged at six places despite
+  its 0.1M gross-profit rounding gap; FY2023 GMI 0.987836 and M -2.717952 also stay
+  unchanged. Independently checked against stored v1/v2 runs and arithmetic.
 - Newly scored, kept: NKE FY2012-2017; QSR FY2014 at -1.054485 (flagged; acquisition).
 - Golden page check (CPB, QSR, ZTS): 188 scores read, 0 failed.
 - API :8001 and browser :3001: CCJ FY2018 -2.35 / FY2017 -2.31 with GMI sources "Gross
@@ -130,8 +133,10 @@ Dev, 2026-12-09 (full list in `engineering-findings.yaml`,
   facts; it passes normally and fails `0 == 1` when the repair call is disconnected.
   It also checks the second invocation adds nothing and another issuer/model stays
   untouched. No production calculation or repair logic needed changing.
-- [ ] **Blocking, AC 5:** the verification identifies SHOP FY2022's rounding gap
+- [x] **Blocking, AC 5:** the verification identified SHOP FY2022's rounding gap
   without reporting its before/after result; the story also describes both KO
-  changes as negative although FY2017 increases by 0.000024.
+  changes as negative although FY2017 increases by 0.000024. The exact before/after
+  GMI and M values for SHOP FY2022/FY2023 and KO FY2017/FY2018 are now recorded
+  in the finding, and the KO direction is corrected above.
 - [ ] **Blocking, AC 8:** the recorded QSR browser check uses FY2020, while the
   criterion requires FY2019. Verify the requested year and record its score and caveat.
