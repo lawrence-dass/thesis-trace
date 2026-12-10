@@ -14,8 +14,25 @@ reader cannot see:
   ROA (`roa_positive`, `roa_increasing`, and the ROA side of `accruals`), cash from
   operations over assets (`accruals`), long-term debt over assets (`leverage_decreasing`)
   and revenue over assets (`asset_turnover_increasing`). The issue names three; the
-  accruals signal's CFO/assets ratio is the fourth. Piotroski scales by beginning-of-year
-  (and for leverage, average) assets. To be confirmed against the paper in T1.
+  accruals signal's CFO/assets ratio is the fourth.
+
+**What the paper says (T1, read 2026-12-10** from the Chicago GSB Selected Paper 84
+reprint the issue links; printed page numbers):
+- ROA and CFO: "scaled by beginning of the year total assets" (§2.3.1, p.7; Table 1,
+  p.13). ACCRUAL: net income before extraordinary items less CFO, "scaled by beginning of
+  the year total assets"; F_ACCRUAL = 1 if CFO > ROA (p.7).
+- ΔLEVER: long-term debt "to average total assets" (§2.3.2, p.8; Table 1, p.13).
+- ΔTURN: the paper disagrees with itself. §2.3.3 (p.8) says sales "scaled by beginning of
+  the year total assets"; Table 1 (p.13) says "scaled by average total assets for the
+  year". The page states both.
+- EQ_OFFER: 1 "if the firm did not issue common equity in the year preceding portfolio
+  formation" (p.8).
+
+**Consequence for the tests (AC 4):** `roa_positive`, `cfo_positive` and `accruals`
+compare two quantities over the SAME positive denominator (or none), so the denominator
+cannot change their outcome. Only `roa_increasing`, `leverage_decreasing` and
+`asset_turnover_increasing` can move, so those three plus `shares_not_diluted` are
+pinned.
 - **Net change in shares outstanding stands in for equity issuance**
   (`shares_not_diluted`, `piotroski.py:89-94`). A buyback can offset an issuance.
 
@@ -63,14 +80,14 @@ version changes.
    and FY2025, both ROAs to two decimals (17.46% → 17.28%, values re-derived from the dev
    database in T1, not copied from the audit), and the signal's resulting outcome. The
    figures are literals in the page copy and in its test.
-4. **The disclosure is enforced, not decorative** (conformance rule). A backend unit test
-   builds a two-year fact set where closing and beginning assets give opposite ROA
-   directions, and asserts the outcome that closing assets give, for `roa_increasing`.
-   A second test does the same for one ratio of `accruals`, `leverage_decreasing` or
-   `asset_turnover_increasing` that the existing tests do not already pin this way, and a
-   third asserts `shares_not_diluted` passes when shares fall net of an issuance. Each
-   test's docstring names the methodology section it holds true. Expected values are
-   literals.
+4. **The disclosure is enforced, not decorative** (conformance rule). Backend unit tests
+   build fact sets where closing assets and the paper's denominator give OPPOSITE
+   outcomes, and assert the closing-asset outcome, for `roa_increasing` (ZTS FY2025's
+   real figures), `asset_turnover_increasing` (ZTS FY2025: closing falls, beginning
+   rises) and `leverage_decreasing` (constructed: closing falls, average rises). A fourth
+   asserts `shares_not_diluted` passes on a net fall in shares. The module docstring
+   names the methodology section it holds true. Expected values are literals. (No
+   compute_piotroski unit test existed before this story.)
 5. **No figure moves.** Every Piotroski aggregate, band and signal outcome served by the
    API is unchanged: the backend suite passes with no golden or expectation edited, and
    `git diff main -- backend/scoring backend/formulas` is empty.
