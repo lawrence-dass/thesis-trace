@@ -175,6 +175,26 @@ def _insufficient(fiscal_year: int, reason: str, rate: Decimal, terminal: Decima
     )
 
 
+def _missing_operands_reason(missing: list[str], free_cash_flow_missing: tuple[str, ...]) -> str:
+    """Why the model has no answer when operands are absent (Ops 43).
+
+    Free cash flow is never filed; it is operating cash flow less capex. When the
+    caller says which of those is unmapped, the reason names THAT input, so "no free
+    cash flow" is never read as a statement about the company's cash generation.
+    """
+    parts = []
+    names_inputs = "free cash flow" in missing and free_cash_flow_missing
+    if names_inputs:
+        parts.append(
+            f"ThesisTrace has no mapped {' or '.join(free_cash_flow_missing)} figure for this "
+            "year, so it cannot calculate free cash flow"
+        )
+    others = [name for name in missing if not (names_inputs and name == "free cash flow")]
+    if others:
+        parts.append(f"no {', '.join(others)} for this fiscal year")
+    return "; ".join(parts)
+
+
 def present_value(
     free_cash_flow: Decimal, growth: Decimal, discount_rate: Decimal, terminal_growth: Decimal
 ) -> Decimal:
@@ -214,12 +234,16 @@ def compute(
     terminal_growth: Decimal = DEFAULT_TERMINAL_GROWTH,
     interest_outside_operating: bool = False,
     is_capital_intensive: bool = False,
+    free_cash_flow_missing: tuple[str, ...] = (),
 ) -> ReverseDcf:
     """Solve for the constant growth rate that makes the model reproduce enterprise value.
 
     Returns `insufficient_data` with a stated reason rather than a defaulted,
     clamped or extrapolated number in every case the model does not apply. All five
     of those cases are reachable in the current universe.
+
+    `free_cash_flow_missing` names the unmapped inputs behind a None free cash flow
+    ("operating cash-flow", "capital-expenditure"), so the reason can name them.
     """
     caveats = tuple(
         CAVEATS[key]
@@ -247,7 +271,7 @@ def compute(
     }
     missing = sorted(name for name, value in operands.items() if value is None)
     if missing:
-        return fail(f"no {', '.join(missing)} for this fiscal year")
+        return fail(_missing_operands_reason(missing, free_cash_flow_missing))
 
     with localcontext() as context:
         context.prec = DECIMAL_PRECISION

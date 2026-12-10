@@ -480,6 +480,11 @@ async def reverse_dcf_for_issuer(
         cash_and_equivalents=value("cash_and_equivalents"),
         interest_outside_operating=issuer_cik in INTEREST_OUTSIDE_OPERATING_CIKS,
         is_capital_intensive=is_capital_intensive,
+        free_cash_flow_missing=tuple(
+            label
+            for label, operand in (("operating cash-flow", operating_cash), ("capital-expenditure", capex))
+            if operand is None
+        ),
     )
     base = replace(
         base,

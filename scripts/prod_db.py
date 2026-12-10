@@ -5,6 +5,7 @@
     make prod-migrate YES=1    # alembic upgrade head on PRODUCTION
     make prod-recanonicalize YES=1  # re-select canonical facts from stored raw facts (Ops 32)
     make prod-rescore YES=1    # scoring.rescore on PRODUCTION
+    make prod-reverse-dcf YES=1  # re-materialize every issuer's reverse DCF from stored facts (Ops 43)
     make prod-github-secret YES=1  # the URL into the nightly pipeline's DATABASE_URL secret
     make prod-dq-dispositions      # read-only: which data-quality rows 13.8b would change
     make prod-dq-dispositions YES=1  # write those dispositions on PRODUCTION
@@ -34,10 +35,13 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parent.parent
 HOST = "aws-0-us-east-1.pooler.supabase.com"
 PORT = 5432  # the session pooler: migrations need it, not the transaction pooler (6543)
-ACTIONS = ("check", "url", "migrate", "recanonicalize", "rescore", "github-secret", "dq-dispositions", "filing-documents")
+ACTIONS = (
+    "check", "url", "migrate", "recanonicalize", "rescore", "reverse-dcf", "github-secret",
+    "dq-dispositions", "filing-documents",
+)
 # dq-dispositions and filing-documents are dry runs unless --yes is passed, so neither is in WRITES: the
 # read-only listing must run without YES=1, and only --yes turns on --apply.
-WRITES = ("migrate", "recanonicalize", "rescore", "github-secret")
+WRITES = ("migrate", "recanonicalize", "rescore", "reverse-dcf", "github-secret")
 REPO = "lawrence-dass/thesis-trace"  # the nightly pipeline (.github/workflows/pipeline.yml) reads its secret
 
 
@@ -142,6 +146,11 @@ def main(argv: list[str]) -> None:
         # Stored raw facts only, no EDGAR request. Run prod-rescore after it.
         script = [sys.executable, str(ROOT / "scripts" / "recanonicalize.py")]
         sys.exit(run(script, ROOT / "backend", ref, password))
+    elif action == "reverse-dcf":
+        # Stored facts only, no network: the same module as `make reverse-dcf` on dev.
+        # A changed valuation reason or input is not served until this (or the nightly
+        # pipeline) re-materializes it (Ops 43).
+        sys.exit(run([sys.executable, "-m", "valuation"], ROOT / "backend", ref, password))
     elif action == "migrate":
         sys.exit(run([sys.executable, "-m", "alembic", "-c", str(ROOT / "alembic.ini"), "upgrade", "head"], ROOT, ref, password))
     else:

@@ -491,6 +491,13 @@ async def test_a_filer_whose_model_does_not_apply_still_stores_a_row(db_session)
     run = (await db_session.execute(select(ReverseDcfRun))).scalar_one()
     assert run.insufficient_data is True
     assert run.reason, "an unresolvable filer must say why, not just be absent"
+    # Ops 43: the overview tells the solver WHICH input is unmapped, so the stored
+    # reason names capex rather than claiming the company has no free cash flow.
+    assert run.reason.startswith(
+        "ThesisTrace has no mapped capital-expenditure figure for this year, so it cannot "
+        "calculate free cash flow"
+    ), run.reason
+    assert "no free cash flow" not in run.reason
     assert run.implied_growth is None
     # No grid: `grid_for` returns None when the operands are unavailable, and that
     # is distinct from a grid in which no cell resolved.

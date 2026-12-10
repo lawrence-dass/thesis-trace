@@ -153,6 +153,10 @@ prod-rescore:  ## PRODUCTION: rescore every issuer from stored facts (YES=1)
 	@$(REQUIRE_YES)
 	@$(PROD_DB) ARGS="rescore --yes"
 
+prod-reverse-dcf:  ## PRODUCTION: re-materialize every issuer's reverse DCF from stored facts, no network (YES=1)
+	@$(REQUIRE_YES)
+	@$(PROD_DB) ARGS="reverse-dcf --yes"
+
 prod-dq-dispositions:  ## PRODUCTION data-quality dispositions (13.8b): dry run; YES=1 writes
 	@$(PROD_DB) ARGS="dq-dispositions $(if $(filter 1,$(YES)),--yes)"
 

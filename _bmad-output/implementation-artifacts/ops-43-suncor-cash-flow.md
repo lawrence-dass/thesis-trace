@@ -79,16 +79,20 @@ Two messages on Suncor's report describe a condition the filing does not have.
       Done 2026-12-10: all agree (FY2016, 2017, 2020, 2021 here; FY2025 by the audit).
       `scripts/verify_operating_cash_flow_line.py`; finding
       `suncor_operating_cash_flow_flagged_by_tag_definition`.
-- [ ] T2 `ifrs-full_v5.yaml` + `concepts_v22` registry entry; loader/version tests (AC 2, 6).
-- [ ] T3 Reverse-DCF reason names the unmapped input; tests with literal strings (AC 5, 6).
+- [x] T2 `ifrs-full_v5.yaml` + `concepts_v22` registry entry; loader/version tests (AC 2, 6).
+      `SOURCE_MISMATCH` is built from the CURRENT spec only, so the test compares the v4
+      and v5 rule sets directly: v5 = v4 minus exactly the CFO fallback.
+- [x] T3 Reverse-DCF reason names the unmapped input; tests with literal strings (AC 5, 6).
+      The reason is STORED (`reverse_dcf_runs`), so the store test pins it through the
+      real materialize path, and `make prod-reverse-dcf` is added for T8.
 - [ ] T4 Dev re-canonicalize; row-for-row no-change comparison (AC 3).
-- [ ] T5 Dev rescore; list every Suncor run whose applicability or caveat changed; confirm
-      aggregates unchanged (AC 4).
+- [ ] T5 Dev rescore and `make reverse-dcf`; list every Suncor run whose applicability or
+      caveat changed; confirm aggregates unchanged (AC 4).
 - [ ] T6 Dev API and browser check of SU, CCJ and BCE (AC 7); golden page check.
 - [ ] T7 Checks after the last edit, mutations, PR closing #248, Codex one-liner (AC 8).
 - [ ] T8 After merge, with a yes for each step: production deploy, `make prod-recanonicalize`,
-      `make prod-rescore`, then verify SU on the production API and page (wake the API
-      first, then load twice; see the 2026-12-10 learning).
+      `make prod-rescore`, `make prod-reverse-dcf`, then verify SU on the production API
+      and page (wake the API first, then load twice; see the 2026-12-10 learning).
 
 ## Verification
 
