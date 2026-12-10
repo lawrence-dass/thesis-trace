@@ -7985,4 +7985,11 @@ beneish_gmi_mixed_gross_margin_bases:
     acquisition-year caveat for Beneish is backlog, not v1.0. Golden page check against
     the dev API: 188 scores read, 0 failed. API :8001 and browser :3001: CCJ FY2018 -2.35
     and FY2017 -2.31, GMI sources "Gross profit · FY 2018 / FY 2017"; QSR's Beneish card
-    (FY2020 -2.51) shows the caveat. No EDGAR fetch.
+    (FY2020 -2.51) shows the caveat. Independent review also checked the exact AC 8
+    subject, QSR FY2019: API M -2.403422 and GMI 0.976654, unchanged from v1;
+    applicability computed_with_caveat. Its expanded browser year row shows -2.40,
+    No manipulation flag, Caveat, beneish_v2, and the full "reports no gross profit
+    for these two years" explanation. GMI cites cost of revenue and revenue for
+    FY2019/FY2018. The isolated review API was :8012 and browser :3011; CCJ FY2017
+    and FY2018 were also expanded and checked against their exact score titles and
+    gross-profit/revenue source chips. No EDGAR fetch.

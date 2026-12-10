@@ -138,5 +138,8 @@ Dev, 2026-12-09 (full list in `engineering-findings.yaml`,
   changes as negative although FY2017 increases by 0.000024. The exact before/after
   GMI and M values for SHOP FY2022/FY2023 and KO FY2017/FY2018 are now recorded
   in the finding, and the KO direction is corrected above.
-- [ ] **Blocking, AC 8:** the recorded QSR browser check uses FY2020, while the
-  criterion requires FY2019. Verify the requested year and record its score and caveat.
+- [x] **Blocking, AC 8:** the recorded QSR browser check used FY2020, while the
+  criterion requires FY2019. Read-only API and expanded browser checks now confirm
+  FY2019 M -2.403422 (display -2.40), GMI 0.976654, `computed_with_caveat`, the full
+  rebuilt-margin explanation and the cost/revenue citations for FY2019/FY2018.
+  The finding records the exact requested year and the isolated review ports.
