@@ -457,6 +457,18 @@
   about 20 minutes chasing a fix that was already working. Check the API first, then load
   the page twice (production: CPB showed v1's "6" on the first loads and "6–7" only after
   a refresh).
+
+## Learnings — 2026-12-10 (Ops 42 deploy)
+
+- **"Load twice" is not always enough: a page's data can stay stale for more than a day.**
+  After the Ops 42 rescore, /company/CCJ served an overview older than the Ops 37 rescore
+  (FY2015 Piotroski "0; Weak", FY2018 Beneish -1.781) on three loads over ~15 minutes,
+  while its explanation call had already refreshed to -2.35 on the same page. The API
+  had slept in that gap (the next overview GET took 43 s, then 2 s). It went fresh only
+  after a GET woke the API and two more page loads. Not yet proven: why the earlier
+  background refresh of the overview did not land. **After a rescore: GET the API's
+  `/companies/<T>/overview` first, then load the page twice, and read the chart and the
+  versions list, not only the explanation text.** [Source: Ops 42 T8, 2026-12-10]
 - **Render the pages a change reaches, not only the ones its tests cover.** Ops 37's tests
   checked the comparison's grouping key, the what-changed text and the verdict logic, but
   Codex found the comparison's visible cell, the methodology worked example and cached

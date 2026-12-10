@@ -7933,7 +7933,7 @@ fundamentals_derived_gross_profit_from_a_flagged_cost:
     filing figures are the audit's and the stored facts match them.
 
 beneish_gmi_mixed_gross_margin_bases:
-  status: resolved on dev  # Ops 42, #247; production pending (T8)
+  status: resolved  # Ops 42, #247; production verified 2026-12-10 (T8)
   found: 2026-12-08
   found_by: >
     v1.0 accuracy audit (docs/v1-release-accuracy-audit.md, Ops 42), reproduced on dev.
@@ -7993,3 +7993,7 @@ beneish_gmi_mixed_gross_margin_bases:
     FY2019/FY2018. The isolated review API was :8012 and browser :3011; CCJ FY2017
     and FY2018 were also expanded and checked against their exact score titles and
     gross-profit/revenue source chips. No EDGAR fetch.
+    Production 2026-12-10: deploy dep-dcd1nbp42hec738p7n9g (3c5798a), make prod-rescore
+    801 runs, the seven stale first years re-scored. API: CCJ FY2018 -2.353301, FY2017
+    -2.308201; QSR FY2019 -2.403422 computed_with_caveat; 233/233 Beneish rows on
+    beneish_v2 across all 13 filers. Page /company/CCJ shows -2.35 / -2.31 and beneish_v2.
