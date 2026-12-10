@@ -123,9 +123,13 @@ Dev, 2026-12-09 (full list in `engineering-findings.yaml`,
   now states all three cases and explains the fallback caveat, without changing
   the rule, coefficients or v1. A literal publication test failed before and passes
   after this correction.
-- [ ] **Should-fix:** `backend/scoring/rescore.py:89` has no command-level regression
+- [x] **Should-fix:** `backend/scoring/rescore.py:89` had no command-level regression
   for its new stale-Beneish repair call. The direct helper test remains green when
-  that call is deleted, and the existing command test seeds no stale run.
+  that call is deleted, and the existing command test seeds no stale run. Confirmed:
+  both old tests pass with that mutation. The new command test seeds only FY2015
+  facts; it passes normally and fails `0 == 1` when the repair call is disconnected.
+  It also checks the second invocation adds nothing and another issuer/model stays
+  untouched. No production calculation or repair logic needed changing.
 - [ ] **Blocking, AC 5:** the verification identifies SHOP FY2022's rounding gap
   without reporting its before/after result; the story also describes both KO
   changes as negative although FY2017 increases by 0.000024.

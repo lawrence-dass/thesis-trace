@@ -289,3 +289,57 @@ async def test_rescore_brings_a_stale_first_year_beneish_run_onto_v2(db_session)
         ScoreRun.superseded.is_(False)))).scalar_one()
     assert (current.formula_version, current.aggregate_value) == ("beneish_v2", None)
     assert await _restore_stale_beneish(db_session, cik, scored_years=[]) == []
+
+
+@requires_db
+async def test_rescore_command_repairs_a_genuinely_unscoreable_beneish_year(db_session, monkeypatch) -> None:
+    """The command must wire the repair in: this issuer has only FY2015 facts, so
+    normal scoring skips it. A helper-only test cannot catch a disconnected call.
+    A second invocation must not add another repair or touch the other issuer/model.
+    """
+    from datetime import date
+
+    from sqlalchemy.ext.asyncio import async_sessionmaker
+
+    from app.models import CanonicalFact, Filing, Issuer
+    from canonicalization.mappings import MAPPING_VERSION
+    import scoring.rescore as rescore
+
+    monkeypatch.setattr(rescore, "get_sessionmaker", lambda: async_sessionmaker(db_session.bind, expire_on_commit=False))
+    cik, other_cik = "9999904202", "9999904203"
+    old_runs = []
+    for issuer_cik, ticker, model, version in (
+        (cik, "SKIP", Model.beneish, "beneish_v1"),
+        (other_cik, "KEEP", Model.beneish, "beneish_v1"),
+    ):
+        accession = f"{issuer_cik}-15-000001"
+        db_session.add(Issuer(cik=issuer_cik, ticker=ticker, name=ticker))
+        await db_session.flush()
+        db_session.add(Filing(accession_number=accession, issuer_cik=issuer_cik, form_type="40-F",
+                              filing_date=date(2016, 3, 1), fiscal_year=2015, fiscal_year_end=date(2015, 12, 31)))
+        await db_session.flush()
+        db_session.add(CanonicalFact(issuer_cik=issuer_cik, accession_number=accession, canonical_concept="revenue",
+                                    fiscal_year=2015, period_end=date(2015, 12, 31), value=D("100"),
+                                    unit="USD", mapping_version=MAPPING_VERSION))
+        run = ScoreRun(issuer_cik=issuer_cik, model=model, fiscal_year=2015, formula_version=version,
+                       accession_number=accession, applicability=Applicability.computed)
+        db_session.add(run)
+        old_runs.append(run)
+    sloan = ScoreRun(issuer_cik=cik, model=Model.sloan, fiscal_year=2015, formula_version="sloan_v1",
+                     accession_number=f"{cik}-15-000001", applicability=Applicability.computed)
+    db_session.add(sloan)
+    await db_session.commit()
+
+    assert await rescore.rescore([cik]) == 1
+    for run in [*old_runs, sloan]:
+        await db_session.refresh(run)
+    assert old_runs[0].superseded is True
+    assert old_runs[1].superseded is False and sloan.superseded is False
+    current = (await db_session.execute(select(ScoreRun).where(
+        ScoreRun.issuer_cik == cik, ScoreRun.model == Model.beneish, ScoreRun.superseded.is_(False)
+    ))).scalar_one()
+    assert current.formula_version != "beneish_v1"
+    assert current.aggregate_value is None
+    before_ids = set((await db_session.execute(select(ScoreRun.id))).scalars())
+    assert await rescore.rescore([cik]) == 0
+    assert set((await db_session.execute(select(ScoreRun.id))).scalars()) == before_ids
