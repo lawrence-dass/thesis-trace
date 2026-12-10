@@ -19,6 +19,7 @@ import argparse
 import asyncio
 import html
 import re
+from decimal import Decimal
 from pathlib import Path
 
 from sqlalchemy import select
@@ -41,7 +42,7 @@ def plain(doc: str) -> str:
     return re.sub(r"\s+", " ", text)
 
 
-async def stored_fact(cik: str, accession: str) -> tuple[int, float | None, str | None]:
+async def stored_fact(cik: str, accession: str) -> tuple[int, Decimal | None, str | None]:
     """The filing's fiscal year, and the current canonical cash_from_operations for that
     year with the accession it was selected from."""
     async with get_sessionmaker()() as session:
@@ -55,11 +56,11 @@ async def stored_fact(cik: str, accession: str) -> tuple[int, float | None, str 
         ))).one_or_none()
         if row is None:
             return filing.fiscal_year, None, None
-        return filing.fiscal_year, float(row.value) / 1e6, row.accession_number
+        return filing.fiscal_year, row.value / Decimal(1_000_000), row.accession_number
 
 
 def comparison_header(
-    accession: str, fiscal_year: int, stored: float | None, source_accession: str | None
+    accession: str, fiscal_year: int, stored: Decimal | None, source_accession: str | None
 ) -> tuple[str, bool]:
     """The line printed above a filing's statement lines, and whether the comparison is valid.
 
@@ -71,13 +72,14 @@ def comparison_header(
     head = f"== {accession} FY{fiscal_year}: "
     if stored is None:
         return head + "no stored cash_from_operations for this year; nothing to compare", False
+    amount = f"{stored.normalize():,f}M"
     if source_accession != accession:
         return (
-            head + f"stored cash_from_operations {stored:,.0f}M comes from {source_accession}, "
+            head + f"stored cash_from_operations {amount} comes from {source_accession}, "
             "not this filing; not compared",
             False,
         )
-    return head + f"stored cash_from_operations {stored:,.0f}M, from this filing", True
+    return head + f"stored cash_from_operations {amount}, from this filing", True
 
 
 async def check(cik: str, accession: str, save: Path | None) -> None:

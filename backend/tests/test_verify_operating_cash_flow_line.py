@@ -8,6 +8,7 @@ earlier filing's statement, a match would prove nothing about that filing (Ops 4
 from __future__ import annotations
 
 import importlib.util
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -25,13 +26,19 @@ LATER = "0001558370-22-002013"  # Suncor's FY2021 40-F
     ("stored", "source", "expected", "comparable"),
     [
         (
-            8966.0,
+            Decimal("8966.000000"),
             FILING,
             "== 0001047469-18-001219 FY2017: stored cash_from_operations 8,966M, from this filing",
             True,
         ),
         (
-            8966.0,
+            Decimal("8966.4"),
+            FILING,
+            "== 0001047469-18-001219 FY2017: stored cash_from_operations 8,966.4M, from this filing",
+            True,
+        ),
+        (
+            Decimal("8966.000000"),
             LATER,
             "== 0001047469-18-001219 FY2017: stored cash_from_operations 8,966M comes from "
             "0001558370-22-002013, not this filing; not compared",
@@ -45,9 +52,9 @@ LATER = "0001558370-22-002013"  # Suncor's FY2021 40-F
             False,
         ),
     ],
-    ids=["same-filing", "later-filing", "nothing-stored"],
+    ids=["same-filing", "fractional-millions", "later-filing", "nothing-stored"],
 )
 def test_a_statement_is_compared_only_with_a_figure_from_the_same_filing(
-    stored: float | None, source: str | None, expected: str, comparable: bool
+    stored: Decimal | None, source: str | None, expected: str, comparable: bool
 ) -> None:
     assert script.comparison_header(FILING, 2017, stored, source) == (expected, comparable)
