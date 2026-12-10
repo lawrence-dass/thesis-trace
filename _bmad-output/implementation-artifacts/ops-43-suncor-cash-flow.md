@@ -74,8 +74,11 @@ Two messages on Suncor's report describe a condition the filing does not have.
 
 ## Tasks
 
-- [ ] T1 Fetch Suncor FY2017 and FY2021 statements (www.sec.gov, CIK 0000311337); compare
+- [x] T1 Fetch Suncor FY2017 and FY2021 statements (www.sec.gov, CIK 0000311337); compare
       with the stored values; record the finding (AC 1). Stop if any year disagrees.
+      Done 2026-12-10: all agree (FY2016, 2017, 2020, 2021 here; FY2025 by the audit).
+      `scripts/verify_operating_cash_flow_line.py`; finding
+      `suncor_operating_cash_flow_flagged_by_tag_definition`.
 - [ ] T2 `ifrs-full_v5.yaml` + `concepts_v22` registry entry; loader/version tests (AC 2, 6).
 - [ ] T3 Reverse-DCF reason names the unmapped input; tests with literal strings (AC 5, 6).
 - [ ] T4 Dev re-canonicalize; row-for-row no-change comparison (AC 3).
