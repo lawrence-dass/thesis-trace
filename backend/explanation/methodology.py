@@ -15,7 +15,7 @@ from formulas.engine import load_spec
 MODEL_TO_SPEC = {
     "piotroski": "piotroski_v2",
     "altman": "altman_v1",
-    "beneish": "beneish_v1",
+    "beneish": "beneish_v2",
     "sloan": "sloan_v1",
 }
 

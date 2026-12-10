@@ -70,6 +70,11 @@ BENEISH_INPUTS = {
     "lvgi": (("current_liabilities", 2024), ("long_term_debt", 2024), ("total_assets", 2024),
              ("current_liabilities", 2023), ("long_term_debt", 2023), ("total_assets", 2023)),
 }
+# beneish_v2 (Ops 42): with gross profit in both years, GMI reads it instead of cogs.
+BENEISH_V2_INPUTS = {
+    **BENEISH_INPUTS,
+    "gmi": (("gross_profit", 2024), ("revenue", 2024), ("gross_profit", 2023), ("revenue", 2023)),
+}
 
 
 def test_altman_components_record_each_fact_they_read() -> None:
@@ -95,6 +100,17 @@ def test_beneish_indices_record_each_fact_they_read() -> None:
     got = _inputs(result.components)
     assert {k: set(v) for k, v in got.items()} == {k: set(v) for k, v in expected.items()}
     assert all(len(v) == len(set(v)) for v in got.values())  # no fact cited twice
+
+
+def test_beneish_v2_gmi_cites_the_margin_basis_it_used() -> None:
+    """Ops 42: GMI cites gross profit when both years have it, and cogs when neither does."""
+    rebuilt = compute_beneish(_facts(), Y, load_spec("beneish_v2"), is_financial_sector=False)
+    assert set(_inputs(rebuilt.components)["gmi"]) == set(BENEISH_INPUTS["gmi"])
+
+    values = {(c, y): D(str(v)) for y in (Y, P) for c, v in ROW.items()}
+    values.update({("gross_profit", Y): D("400"), ("gross_profit", P): D("400")})
+    filed = compute_beneish(FactLookup(values, {}, {}), Y, load_spec("beneish_v2"), is_financial_sector=False)
+    assert set(_inputs(filed.components)["gmi"]) == set(BENEISH_V2_INPUTS["gmi"])
 
 
 def test_an_insufficient_beneish_index_records_nothing() -> None:
@@ -151,7 +167,7 @@ async def test_the_runner_links_beneish_facts(db_session) -> None:
     # The fixture computes all eight indices (test_beneish asserts it): one row per
     # distinct (concept, year) each index read.
     assert links == {"dsri": 4, "gmi": 4, "aqi": 6, "sgi": 2, "depi": 4, "sgai": 4, "tata": 3, "lvgi": 6}
-    assert await _fact_identities(db_session, run.id) == {k: set(v) for k, v in BENEISH_INPUTS.items()}
+    assert await _fact_identities(db_session, run.id) == {k: set(v) for k, v in BENEISH_V2_INPUTS.items()}
 
 
 async def _fact_identities(session, run_id) -> dict:

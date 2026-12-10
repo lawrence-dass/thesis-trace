@@ -116,6 +116,7 @@ def _as_run_fields(pair) -> dict:
 
 #: The Piotroski spec new runs use; `make rescore` brings older current runs onto it.
 PIOTROSKI_SPEC = "piotroski_v2"
+BENEISH_SPEC = "beneish_v2"
 
 
 async def score_piotroski(session: AsyncSession, issuer_cik: str, fiscal_year: int) -> ScoreRun:
@@ -240,7 +241,7 @@ async def score_altman(session: AsyncSession, issuer_cik: str, fiscal_year: int)
 
 
 async def score_beneish(session: AsyncSession, issuer_cik: str, fiscal_year: int) -> ScoreRun:
-    spec = load_spec("beneish_v1")
+    spec = load_spec(BENEISH_SPEC)
     facts = await load_facts(session, issuer_cik, mapping_version=MAPPING_VERSION)
     issuer = await session.get(Issuer, issuer_cik)
     result = compute_beneish(
