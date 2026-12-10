@@ -98,6 +98,14 @@ def test_source_constraints_are_published_in_plain_language() -> None:
     assert gross_profit["only_when"] == ["cogs comes from CostOfSales"]
 
 
+def test_beneish_publishes_all_three_gross_margin_cases() -> None:
+    description = get_methodology("beneish")["description"]
+    assert "When gross profit is available for both years, each margin is gross profit divided by revenue." in description
+    assert "When neither year has gross profit, each margin is revenue less cost of sales, divided by revenue" in description
+    assert "the score carries a caveat because revenue mix can move the rebuilt margin without a change in profitability." in description
+    assert "If gross profit is available in only one year, GMI and the M-score are not available." in description
+
+
 def test_loader_rejects_a_derivation_with_no_rationale_or_kind() -> None:
     """Both are published, so a rule missing either cannot ship."""
     from canonicalization.mappings.engine import DerivationRule

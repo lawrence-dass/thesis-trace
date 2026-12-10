@@ -116,10 +116,13 @@ Dev, 2026-12-09 (full list in `engineering-findings.yaml`,
 - [x] **Blocking, AC 1:** `docs/diagrams/03-data-pipeline.md:65` named
   `beneish_v1` as the active scorer spec. `/architecture` renders this source;
   corrected to `beneish_v2`.
-- [ ] **Should-fix:** `backend/formulas/specs/beneish_v2.yaml:21` publishes two
+- [x] **Should-fix:** `backend/formulas/specs/beneish_v2.yaml:21` published two
   possible margin bases without the neither-year fallback condition, the mixed-pair
   withholding rule or its caveat. The full policy block is not returned by the
-  methodology API, so the public explanation is incomplete.
+  methodology API, so the public explanation was incomplete. Its public description
+  now states all three cases and explains the fallback caveat, without changing
+  the rule, coefficients or v1. A literal publication test failed before and passes
+  after this correction.
 - [ ] **Should-fix:** `backend/scoring/rescore.py:89` has no command-level regression
   for its new stale-Beneish repair call. The direct helper test remains green when
   that call is deleted, and the existing command test seeds no stale run.
