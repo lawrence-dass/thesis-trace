@@ -1,6 +1,6 @@
 # Ops 43: Suncor's cash-flow messages name the actual evidence
 
-Status: ready-for-dev
+Status: review
 Date: 2026-12-10
 Issue: #248 (M3, blocks #194). Accuracy audit finding 9.
 
