@@ -250,3 +250,42 @@ async def test_suncor_beneish_does_not_resolve_at_all(db_session) -> None:
     runs = await _beneish_runs(db_session, "0000311337")
     assert runs, "expected Beneish runs to exist even though none resolve"
     assert all(r.aggregate_value is None for r in runs)
+
+
+@requires_db
+async def test_rescore_brings_a_stale_first_year_beneish_run_onto_v2(db_session) -> None:
+    """After Ops 42's dev rescore, seven first years (no prior year, so the scoreable-year
+    loop never reaches them) were still current beneish_v1 runs. Only beneish_v1 is
+    repaired: another version may belong to a newer deployment on the same database."""
+    from datetime import date
+
+    from app.models import CanonicalFact, Filing, Issuer
+    from canonicalization.mappings import MAPPING_VERSION
+    from scoring.rescore import _restore_stale_beneish
+
+    cik, accession = "9999904201", "9999904201-15-000001"
+    db_session.add(Issuer(cik=cik, ticker="STLB", name="Stale Beneish example"))
+    db_session.add(Filing(accession_number=accession, issuer_cik=cik, form_type="40-F",
+                          filing_date=date(2016, 3, 1), fiscal_year=2015, fiscal_year_end=date(2015, 12, 31)))
+    await db_session.flush()
+    old = ScoreRun(issuer_cik=cik, model=Model.beneish, fiscal_year=2015, formula_version="beneish_v1",
+                   accession_number=accession, applicability=Applicability.computed)
+    other = ScoreRun(issuer_cik=cik, model=Model.beneish, fiscal_year=2014, formula_version="beneish_newer_test",
+                     accession_number=accession, applicability=Applicability.computed)
+    db_session.add_all([old, other])
+    for year in (2014, 2015):
+        db_session.add(CanonicalFact(issuer_cik=cik, accession_number=accession, canonical_concept="revenue",
+                                     fiscal_year=year, period_end=date(year, 12, 31), value=D("100"),
+                                     unit="USD", mapping_version=MAPPING_VERSION))
+    await db_session.commit()
+
+    assert await _restore_stale_beneish(db_session, cik, scored_years=[]) == [2015]
+    await db_session.commit()
+    await db_session.refresh(old)
+    await db_session.refresh(other)
+    assert old.superseded is True and other.superseded is False
+    current = (await db_session.execute(select(ScoreRun).where(
+        ScoreRun.issuer_cik == cik, ScoreRun.model == Model.beneish, ScoreRun.fiscal_year == 2015,
+        ScoreRun.superseded.is_(False)))).scalar_one()
+    assert (current.formula_version, current.aggregate_value) == ("beneish_v2", None)
+    assert await _restore_stale_beneish(db_session, cik, scored_years=[]) == []
