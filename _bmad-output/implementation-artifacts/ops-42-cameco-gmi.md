@@ -143,3 +143,52 @@ Dev, 2026-12-09 (full list in `engineering-findings.yaml`,
   FY2019 M -2.403422 (display -2.40), GMI 0.976654, `computed_with_caveat`, the full
   rebuilt-margin explanation and the cost/revenue citations for FY2019/FY2018.
   The finding records the exact requested year and the isolated review ports.
+
+### Independent review verification
+
+Five separate fixes: `fd07853` (public version reference), `1cdbc41` (published
+three-way rule), `d9d5b01` (rescore command regression), `3385e39` (rounding-case
+evidence) and `00abda0` (QSR FY2019 verification). No scoring calculation, repair
+logic, mapping, migration, coefficient or threshold was changed by review.
+
+A read-only dev transaction confirmed 229 unique current issuer/year Beneish
+runs, all on v2. Independent Decimal arithmetic on stored facts matches every
+current M, including unavailable results. The full before/after change matrix
+matches the finding: CCJ 2017/2018, KO 2017/2018, NKE 2012-2017, QSR 2014 and
+2017-2020, CPB 2018-2025 and ZTS 2013-2025. SHOP's rounding cases are explicitly
+unchanged at six places. The golden API check read **188 scores, 0 failed**.
+
+Browser checks on the isolated review checkout confirmed the architecture's
+Beneish v2 node, the public methodology's three cases, CCJ FY2017/FY2018 score
+titles and gross-profit source chips, and QSR FY2019's score, caveat and sources.
+Mixed pairs remain fixture-tested because no computable live pair has that shape.
+
+Final post-edit checks: `make test` **1,386 passed**, one existing pending-golden
+warning; `make lint` clean; `make web-test` **426 passed in 40 files**;
+`make web-lint`, `make web-types` and the production frontend build passed.
+All eleven mutations were caught and restored. M6 was removed by the author;
+the original eight labels are retained here:
+
+| Mutation | Catching test |
+|---|---|
+| M1: always rebuild margins | `test_ccj_fy2018_uses_filed_gross_margins_in_both_years` |
+| M2: mixed pair rebuilt (`and` to `or`) | `test_gross_profit_in_only_one_year_makes_gmi_unavailable` |
+| M3: filed path reads cogs | `test_ccj_fy2017_uses_filed_gross_margins_in_both_years` |
+| M4: no rebuilt-margin caveat | `test_no_gross_profit_in_either_year_rebuilds_and_annotates` |
+| M5: any year's gross profit validates pair | `test_gross_profit_in_an_unrelated_year_does_not_validate_this_pair` |
+| M7: runner uses v1 | `test_zts_beneish_is_flagged_for_a_rebuilt_gross_margin` |
+| M8: stale repair matches all versions | `test_rescore_brings_a_stale_first_year_beneish_run_onto_v2` |
+| M9: stale Beneish helper skips repair | `test_rescore_brings_a_stale_first_year_beneish_run_onto_v2` |
+| R1: disconnect repair from command | `test_rescore_command_repairs_a_genuinely_unscoreable_beneish_year` |
+| R2: omit public mixed-pair rule | `test_beneish_publishes_all_three_gross_margin_cases` |
+| R3: methodology selects v1 | `test_beneish_publishes_all_three_gross_margin_cases` |
+
+Rejected candidates: v1 reproducibility, zero/missing operands, mixed-pair handling,
+input citations and calibration/caveat accumulation conform to the code and tests;
+no arithmetic defect was found. The generic declared-input caveat can theoretically
+inspect unused cogs, but that path is deliberately unchanged by this story and no
+affected live filer was identified. Historical v1 references remain historical.
+
+Status stays `review`; Ops 42 has no sprint-ledger key. Production T8 and the
+carried Ops 41 production record were not independently verified during review.
+No dev/production writes or external financial-data requests were made.
