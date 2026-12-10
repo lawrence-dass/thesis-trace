@@ -1,6 +1,6 @@
 # Ops 41: a cost the mapping flags as incomplete never becomes gross profit
 
-Status: review
+Status: done
 Date: 2026-12-09
 Issue: closes #246 (M3: v1.0 released, due 2027-01-15). Release blocker for #194.
 
@@ -75,8 +75,14 @@ splits revenue the way CP's already does (everything else, earnings).
       Suncor; a test only if a component changes.
 - [x] T6 Dev browser check of SU, CPB, BCE, CP; record the finding (AC 7).
 - [x] T7 Checks after the last edit, mutations, PR closing #246, Codex one-liner (AC 8).
-- [ ] T8 After merge, with a yes for each step: production deploy, then verify SU on the
+- [x] T8 After merge, with a yes for each step: production deploy, then verify SU on the
       production API and page (read path only; no rescore needed).
+      Done 2026-12-09: Render deploy dep-dccultrrjlhs73eotha0 (685e3d9) live 23:58:56Z, no
+      migration. Production API: SU per-dollar 88.7 / 11.3 (was 68.9 / 19.8 / 11.3 before
+      the deploy), the withheld-cost reason present, 16277000000 absent; BCE 31.6/41.8/26.6
+      and CP 72.5/27.5 unchanged; CPB serves FY2026 (71.9/24.0/4.1, cost still shown).
+      Production page /company/SU showed the old split from Next's 1 h cache, then the new
+      split and reason at 00:04Z (2026-12-10), with no purge.
 
 ## Verification
 
