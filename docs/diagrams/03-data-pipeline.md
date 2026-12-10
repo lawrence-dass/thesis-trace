@@ -62,7 +62,7 @@ flowchart TB
     subgraph SC["7 · Score — scoring/ + formulas/"]
         direction TB
         YEARS["scoreable_years<br/>year with year-1 present"]:::action
-        ENGINE["formulas/engine.py<br/>4 versioned YAML specs<br/>piotroski_v1 altman_v1<br/>beneish_v1 sloan_v1"]:::action
+        ENGINE["formulas/engine.py<br/>4 versioned YAML specs<br/>piotroski_v1 altman_v1<br/>beneish_v2 sloan_v1"]:::action
         RUN["runner.py · always runs<br/>score_piotroski · score_sloan<br/>score_beneish"]:::action
         GATE{"FYE close price resolved?<br/>joins market_prices + fx_rates"}:::decision
         ALT["score_altman also runs"]:::action

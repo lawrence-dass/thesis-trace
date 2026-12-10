@@ -477,3 +477,18 @@
   new feature reads a canonical concept, grep the mapping spec for that concept's
   `like_for_like`/`note` and route through `scoring.facts.source_mismatches`.
   [Source: PR for #246]
+
+## Learnings — 2026-12-09 (Ops 42)
+
+- **A validation that once passed for a filer is not evidence about every later year.**
+  beneish_v1's gross-margin caveat accepted any year's gross profit, so QSR's
+  2012-2014 Burger King filings silently validated its 2017-2020 franchisor margins.
+  Decide comparability for the exact years a ratio compares. [Source: PR for #247]
+- **Preferring a filed figure can make NEW years computable, not just change old ones.**
+  Filed gross profit with unmapped cogs turned seven empty Beneish years into scores,
+  one of them a flag. Diff every current run against a pre-rescore snapshot (including
+  the null ones), not just the years the story names. [Source: PR for #247]
+- **Commit before running a mutation script that restores with `git checkout`.** It
+  restores the COMMITTED file, so an uncommitted edit to the same file is silently lost
+  at the first mutation; Ops 42 lost one that way and found it only because the next
+  mutation's target text was missing. [Source: PR for #247]

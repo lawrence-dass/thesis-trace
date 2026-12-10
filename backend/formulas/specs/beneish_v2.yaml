@@ -1,0 +1,135 @@
+# Beneish M-Score (8-variable model) — versioned spec (AD-5).
+# Source: Beneish, M. (1999) "The Detection of Earnings Manipulation",
+# Financial Analysts Journal.
+#
+# v2 (Ops 42, 2026-12-09): coefficients, threshold, bands and the calibration guard are
+# unchanged from v1. Only the gross margin behind GMI changed. v1 always rebuilt both
+# years' margins as (revenue - cogs) / revenue, so a year whose cost of sales left out
+# part of the cost base compared an inflated margin with a true one. Cameco's FY2017
+# CostOfSales omits C$330.345M of depreciation that its statement deducts above a filed
+# C$436.274M gross profit, which moved its FY2018 GMI from 1.430563 to 2.513784
+# (v1 accuracy audit, Ops 42). See `gross_margin_basis` below.
+model: beneish
+formula_version: beneish_v2
+# The eight indices are weighted inputs to M, not tests a company passes (Ops 12).
+# The explanation sentence reads "Components computed: …", never "Signals met".
+signal_kind: component
+description: >
+  M = -4.84 + 0.920*DSRI + 0.528*GMI + 0.404*AQI + 0.892*SGI + 0.115*DEPI
+      - 0.172*SGAI + 4.679*TATA - 0.327*LVGI, over years t and t-1.
+  M > -1.78 flags likely earnings manipulation (Beneish's published cutoff).
+  When gross profit is available for both years, each margin is gross profit
+  divided by revenue. When neither year has gross profit, each margin is revenue
+  less cost of sales, divided by revenue, and the score carries a caveat because
+  revenue mix can move the rebuilt margin without a change in profitability.
+  If gross profit is available in only one year, GMI and the M-score are not available.
+
+rounding:
+  mode: ROUND_HALF_EVEN
+  ratio_places: 6
+
+missing_data_policy: insufficient_data
+divide_by_zero_policy: insufficient_data
+
+inputs:
+  - receivables
+  - revenue
+  - cogs
+  - current_assets
+  - ppe_net
+  - total_assets
+  - depreciation
+  - sga
+  - current_liabilities
+  - long_term_debt
+  - net_income
+  - cash_from_operations
+  # GMI's margin when both years have it (see `gross_margin_basis`).
+  - gross_profit
+
+constant: -4.84
+coefficients:
+  dsri: 0.920
+  gmi: 0.528
+  aqi: 0.404
+  sgi: 0.892
+  depi: 0.115
+  sgai: -0.172
+  tata: 4.679
+  lvgi: -0.327
+
+signals:
+  - {key: dsri, description: Days Sales in Receivables Index}
+  - {key: gmi, description: Gross Margin Index}
+  - {key: aqi, description: Asset Quality Index}
+  - {key: sgi, description: Sales Growth Index}
+  - {key: depi, description: Depreciation Index}
+  - {key: sgai, description: SG&A Index}
+  - {key: tata, description: Total Accruals to Total Assets}
+  - {key: lvgi, description: Leverage Index}
+
+threshold:
+  manipulation_above: -1.78
+  citation: "Beneish (1999), Financial Analysts Journal"
+
+bands:
+  citation: "Beneish (1999), Financial Analysts Journal"
+  classes:
+    - label: Manipulation risk flagged
+      above: -1.78
+    - label: No manipulation flag
+      below: -1.78
+
+# --- GMI's gross margin: one basis for both years (Lawrence, 2026-12-09) -----------
+# Beneish defines gross margin as (Sales - COGS) / Sales. A filed gross profit is the
+# filer's own statement of that subtraction, over the cost base it reports against its
+# revenue, so it is preferred whenever both years have one. `gross_profit` here is the
+# canonical fact: filed, or derived only where derivations_v*.yaml allows it, which is
+# itself revenue - cogs on a cost base shown to match.
+#
+#   gross profit in both t and t-1:  GM = gross_profit / revenue, both years.
+#   gross profit in neither year:    GM = (revenue - cogs) / revenue, both years, and the
+#                                     run carries `caveat_reason` below (annotated, the
+#                                     score is not altered).
+#   gross profit in only one year:   the two margins cannot share a basis, so GMI is
+#                                     insufficient_data and M is not computed.
+#
+# Decided per pair of years, not per filer. v1 validated a filer for its whole history
+# if it filed gross profit in ANY year, so QSR (gross profit only in its FY2012-2014
+# Burger King years) showed FY2017-2020 margins rebuilt from a franchisor's partial cost
+# base with no caveat. QSR is primarily a franchisor: `Revenues` bundles royalties,
+# property and advertising income with supply-chain and restaurant sales, while
+# CostOfGoodsAndServicesSold covers only the latter (verified live 2026-08-02). Suncor
+# reports expenses by nature, so its only cost tag covers inventories alone.
+# --- ThesisTrace presentation guard — NOT part of Beneish (1999) -------------------
+gross_margin_basis:
+  prefer: gross_profit_both_years
+  fallback: revenue_less_cogs_both_years
+  mixed: insufficient_data
+  caveat_reason: >-
+    This company reports no gross profit for these two years, so the gross margin
+    behind this score is revenue less cost of sales, an approximation rather than a
+    reported figure. The margin trend it implies can move with revenue mix rather than
+    with profitability.
+
+# --- ThesisTrace presentation guard — NOT part of Beneish (1999) -------------------
+# Every Beneish index is a year-over-year ratio centred near 1.0 for a company whose
+# fundamentals are stable. When a denominator approaches zero the index explodes and
+# the aggregate stops being a manipulation signal: Cameco FY2021's gross margin fell
+# from 5.91% to 0.13% after the Cigar Lake suspension, giving GMI = 45.1, which alone
+# contributes ~+23.8 to M and pushes it to +20.84 against a -1.78 threshold. Every
+# input there is a correctly-mapped, filed value and the arithmetic is right — what
+# fails is the interpretation, because the input is far outside anything the model was
+# fitted on.
+#
+# This does NOT alter the score. The computed M is still stored and shown exactly as
+# calculated; the run is only annotated computed_with_caveat. The bound is ThesisTrace's
+# own conservative disclosure threshold (a ten-fold year-over-year change), not a
+# Beneish figure, and is versioned here rather than hidden in code.
+calibration:
+  index_abs_max: 10.0
+  caveat_reason: >-
+    At least one Beneish index is far outside its normal range (a year-over-year
+    ratio near 1.0), so the M-score is dominated by an extreme input rather than
+    by a manipulation signal. This usually means a ratio denominator — most often
+    gross margin — approached zero.

@@ -63,10 +63,24 @@ def compute_beneish(
     # DSRI = (AR_t/Sales_t) / (AR_{t-1}/Sales_{t-1})
     compute("dsri", lambda: _ratio(_ratio(g("receivables", y), g("revenue", y), spec),
                                    _ratio(g("receivables", p), g("revenue", p), spec), spec))
-    # GMI = GM_{t-1} / GM_t, GM = (Sales - COGS)/Sales
+    # GMI = GM_{t-1} / GM_t, GM = (Sales - COGS)/Sales. Under beneish_v2's
+    # `gross_margin_basis` both margins share one basis (see the spec): filed gross
+    # profit in both years, else revenue - cogs in both, never one of each. With gross
+    # profit in only one year the filed path reads the missing one, so GMI is
+    # insufficient_data rather than a mixed-basis ratio.
+    basis = spec.raw.get("gross_margin_basis")
+    rebuilt_margin = basis is None or (
+        facts.get("gross_profit", y) is None and facts.get("gross_profit", p) is None
+    )
+
+    def margin(year):
+        if rebuilt_margin:
+            return _ratio(to_decimal(g("revenue", year)) - to_decimal(g("cogs", year)), g("revenue", year), spec)
+        return _ratio(g("gross_profit", year), g("revenue", year), spec)
+
     def gmi():
-        gm_y = _ratio(to_decimal(g("revenue", y)) - to_decimal(g("cogs", y)), g("revenue", y), spec)
-        gm_p = _ratio(to_decimal(g("revenue", p)) - to_decimal(g("cogs", p)), g("revenue", p), spec)
+        gm_y = margin(y)
+        gm_p = margin(p)
         return _ratio(gm_p, gm_y, spec)
     compute("gmi", gmi)
     # AQI = AQ_t / AQ_{t-1}, AQ = 1 - (CA + PPE)/TA
@@ -133,11 +147,16 @@ def compute_beneish(
     if bound is not None and any(abs(v) > Decimal(str(bound)) for v in indices.values()):
         reasons.append(calib["caveat_reason"].strip())
 
-    # Unvalidated gross margin (the `gross_margin_validation` block). GMI's
-    # (Sales - COGS) / Sales is only a margin when COGS matches the revenue base.
-    gross_margin = spec.raw.get("gross_margin_validation") or {}
-    if gross_margin.get("require_gross_profit_concept") and not _gross_profit_validated(facts):
-        reasons.append(gross_margin["caveat_reason"].strip())
+    # Rebuilt gross margin. v2 (`gross_margin_basis`): decided for this pair of years,
+    # which reached here only with gross profit in neither. v1
+    # (`gross_margin_validation`): any year of the filer's history validated it.
+    if basis is not None:
+        if rebuilt_margin:
+            reasons.append(basis["caveat_reason"].strip())
+    else:
+        gross_margin = spec.raw.get("gross_margin_validation") or {}
+        if gross_margin.get("require_gross_profit_concept") and not _gross_profit_validated(facts):
+            reasons.append(gross_margin["caveat_reason"].strip())
 
     if reasons:
         return BeneishResult(
@@ -148,7 +167,9 @@ def compute_beneish(
 
 
 def _gross_profit_validated(facts) -> bool:
-    """True when this filer has a gross_profit canonical fact for ANY year — filed
+    """beneish_v1 only (v2 decides per pair of years, see `gross_margin_basis`).
+
+    True when this filer has a gross_profit canonical fact for ANY year — filed
     directly, or validly derived (which is itself source-constrained, see
     derivations_v2.yaml).
 

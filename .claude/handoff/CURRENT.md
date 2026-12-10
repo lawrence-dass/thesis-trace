@@ -1,70 +1,72 @@
-# Handover — 2026-12-08 19:45 | Claude Code (Opus 5.5)
+# Handover — 2026-12-09 19:22 | Claude Code (Opus 5.5)
 
 ## Mode
 Task complete
 
 ## Focus
-- **Task**: Ops 37 (#241), Piotroski incomplete scores. DONE: merged in #252 (2aeb340), deployed, production rescored and verified.
-- **Branch**: none open. The main checkout is on `main`, 2 commits behind origin/main.
-- **State**: complete. 10 M3 blockers remain: #242–#251, then #194 (release).
-- **Progress**: 1 of 11 audit blockers done (Ops 37).
+- **Task**: Ops 42 — Beneish GMI compares like with like (Cameco), #247
+- **Branch**: claude/ops-42-cameco-gmi-2026-12-09 (worktree .worktrees/ops-42-cameco-gmi), PR #254
+- **State**: complete-pending-review (Codex)
+- **Progress**: T1-T7 done; T8 (production) waits for merge
 
 ## Resume Point
-Start Ops 41 (#246), Suncor's gross profit: the revenue breakdown derives "gross profit" from an inventory cost the mapping flags `like_for_like: false`. Create a worktree from origin/main and write the story file `_bmad-output/implementation-artifacts/ops-41-suncor-gross-profit.md` before any code. Make the Ops 37 production record (below) the branch's FIRST commit.
+Wait for Codex's review of PR #254, then check each Codex commit
+(`git log HEAD..origin/<branch>`, read each diff, rerun `make test` and `make lint`)
+and tell Lawrence "safe to merge" or what is wrong. Never merge. After he merges,
+do T8 one step at a time, each with an explicit yes: deploy the backend via Render MCP
+(service srv-da8cs4ss728c73bcjlg0, Auto-Deploy OFF), then `make prod-rescore` (this IS
+needed: beneish_v2 changes stored scores), then verify on the production API
+(thesis-trace.onrender.com): CCJ FY2018 M -2.353301, QSR FY2019 caveated, all current
+Beneish runs on beneish_v2. Then load /company/CCJ on thesis-trace.vercel.app; the page
+may serve a cached copy for up to 1h, so wait rather than purge. Record the result in the
+story file's T8 and in the finding `beneish_gmi_mixed_gross_margin_bases` (status → resolved).
 
-## Uncommitted Files (main checkout)
-- `.claude/handoff/CURRENT.md`, plus this archive copy and `archive/2026-12-07-13-47.md`: carry them into the next PR.
-- `docs/v1-release-accuracy-audit.md` and `docs/v1-release-readiness.md`: untracked duplicates of files now on main. Delete them before `git pull`, or the pull refuses.
-- `.claude/settings.local.json.bak-2026-10-08`: never commit it.
+## Uncommitted Files
+None (frontend/AGENTS.md is generated and untracked; never commit it).
 
 ## What Happened This Session
-- Validated the v1 accuracy audit and created #241–#251 in M3, each blocking #194. PR #240 (README) merged with "Refs #194".
-- Ops 37: piotroski_v2 gives an exact score only when all 9 tests are known; otherwise a range, plus a band only if certain. Two Codex rounds, both approved. Merged as #252.
-- Production: Render deploy `dep-dcc40s61egvs73dksamg` (2aeb340, also shipped #228–#240), then `make prod-rescore` ran 801 runs, and the repair fixed the 7 old "0, Weak" years.
-- Production checks: 211 Piotroski years, all v2 (85 exact / 78 certain-band ranges / 41 uncertain / 7 none). Golden check 192 read, 1 fail = CPB FY2026 no baseline (a known #194 item). The browser confirmed ZTS, CPB and BCE.
+- Ops 41 (#253) merged; deployed (dep-dccultrrjlhs73eotha0) and verified on production; T8 recorded on the Ops 42 branch
+- Ops 42 built: beneish_v2.yaml (gross_margin_basis), per-pair caveat, rescore repairs stale first-year v1 runs
+- Dev rescore: 229/229 on v2; every changed run listed in the finding
+- 8 mutations caught; backend 1384, web 426, lint clean
 
 ## Decisions Made
-- Ops 37 rule: "Range + band if certain" (Lawrence).
-- Order for the rest (Lawrence was shown the estimate): 41, 42, 43, 39b, 45, then 38, 39a, 40, 44, 46, then #194. Estimate 9–15 working days. If dates tighten, make Ops 40 a caveat and move 46 to v1.1.
-- Backlog, not v1: rewards/risks with a certain Piotroski band; a complete Piotroski year shows its number in the comparison and glyph while other models show only their band.
+- GMI basis per pair of years: gross profit in both → use it; in neither → revenue - cogs plus the caveat; in one only → unavailable (Lawrence)
+- Keep the newly scored NKE FY2012-17 and QSR FY2014 (-1.054, flagged by the Tim Hortons acquisition). Acquisition-year caveat → backlog (Lawrence)
+- No render_checks golden entry for CCJ (needs all 4 models); pinned in unit tests instead
 
 ## Context Needed
-- Ops 37 T9 is not ticked in `ops-37-piotroski-incomplete.md`, and the production result is not yet in `engineering-findings.yaml` (entry `piotroski_total_counted_unknown_tests_as_failures`: add the line above and set the status to resolved).
-- The local Next dev fetch cache lives at `frontend/.next/dev/cache/fetch-cache`. The production site caches for 1h, so load a page twice after a rescore.
-- Stale worktrees to remove: `.worktrees/ops-37-piotroski-incomplete`, `pr-ops36-review`, `review-ops37`.
+- Dev servers may still be running from the Ops 42 worktree (:8001, :3001)
+- Agreed order after Ops 42: 43 → 39b → 45 → 38 → 39a → 40 → 44 → 46 → #194
 
 ## Next Action
-In the main checkout:
-1. Delete the two untracked `docs/v1-release-*.md`.
-2. `git pull origin main`.
-3. `git worktree add .worktrees/ops-41-suncor-gross-profit -b claude/ops-41-suncor-gross-profit-2026-12-09 origin/main`.
-4. Link `.env`, then start the story file.
+Wait for Codex on PR #254 → check its commits → after merge, T8 step by step → then start Ops 43 (#248, Suncor cash-flow messages) in a fresh worktree.
 
 ## References
-- `_bmad-output/implementation-artifacts/ops-37-piotroski-incomplete.md`
-- `docs/v1-release-readiness.md` (on main): the 11 blockers and the release checks
-- `_bmad-output/implementation-artifacts/engineering-findings.yaml`
+- _bmad-output/implementation-artifacts/ops-42-cameco-gmi.md
+- _bmad-output/implementation-artifacts/engineering-findings.yaml (beneish_gmi_mixed_gross_margin_bases)
+- docs/v1-release-readiness.md (Ops 43 section)
 - project-context.md: .claude/context/project-context.md
 
 ---
-*Generated by /session-end — 2026-12-08 19:45*
+*Generated by /session-end — 2026-12-09 19:22*
 
-## Ops 41 review addendum — 2026-12-09
+## Review addendum — Ops 42
 
-The newer focus is Ops 41, PR #253, branch
-`claude/ops-41-suncor-gross-profit-2026-12-09`; the resume instructions above
-are the carried previous-session record. Independent review used its own
-checkout at `.worktrees/pr-ops41-review`, leaving the author checkout alone.
+Independent review used `.worktrees/pr-ops42-review`, leaving the author checkout
+alone. Five separate findings are fixed: `fd07853` updates the public architecture
+version; `1cdbc41` publishes the complete three-way margin rule; `d9d5b01` tests the
+rescore command's skipped-year repair; `3385e39` records exact SHOP/KO comparisons;
+`00abda0` verifies QSR FY2019 rather than only FY2020. No calculation, repair logic,
+mapping, threshold or coefficient changed during review.
 
-Two frontend explanation gaps were reproduced and fixed in separate commits:
-`02c38be` preserves different absence reasons under their own years;
-`27e9b38` keeps a withheld-cost reason visible when filed gross profit prevents
-a per-dollar split. Three added rendered cases fail before the fixes and pass
-afterward. Backend calculations, mapping and scoring were not changed by review.
+Read-only verification confirmed 229 unique current Beneish runs, all v2, and
+independent arithmetic matches every stored M. The changed-run matrix matches the
+finding. The golden API check read 188 scores with zero failures. Browser checks
+passed for CCJ FY2017/FY2018, QSR FY2019, the methodology and the architecture node.
+The story records final check counts and eleven restored mutations.
 
-Read-only API and browser checks passed for SU, CPB, BCE and CP, all with their
-breakdowns expanded, plus two component fixtures for the otherwise-unrepresented
-edge cases. Ten reversible mutations were caught. The story records the final
-check counts and catching tests. Status remains `review`; T8 (production deploy
-and verification) is not started. No database write, provider fetch, merge or
-deploy was performed. The review reply records the final pushed head and CI.
+Status remains `review`; T8 is untouched. Production was not deployed, rescored or
+written by review, and no financial-data provider was fetched. The final review
+reply records the pushed head and CI. Before merge, check each review commit as
+the resume instructions above require; after merge, retain T8's separate approvals.
