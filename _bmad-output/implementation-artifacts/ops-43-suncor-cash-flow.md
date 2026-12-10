@@ -1,0 +1,96 @@
+# Ops 43: Suncor's cash-flow messages name the actual evidence
+
+Status: ready-for-dev
+Date: 2026-12-10
+Issue: #248 (M3, blocks #194). Accuracy audit finding 9.
+
+## Intent
+
+Two messages on Suncor's report describe a condition the filing does not have.
+
+1. **The operating-cash-flow warning.** `ifrs-full_v4.yaml` flags the fallback source
+   `CashFlowsFromUsedInOperations` `like_for_like: false`, with the reason "reported before
+   interest and taxes paid ... it flatters cash flow". Suncor is the only filer that reaches
+   that fallback (dev DB, FY2016-2025), and its runs carry the caveat. But Suncor uses the
+   tag for its FINAL operating line: FY2025's C$12.781B equals "cash flow provided by
+   operating activities" in the filed statement (audit), Suncor separately tags the subtotal
+   before working capital (`CashFlowsFromUsedInOperationsBeforeChangesInWorkingCapital`,
+   FY2016-2025), and it never tags `CashFlowsFromUsedInOperatingActivities`. The warning is
+   the IFRS definition of the tag, not what this filer reports.
+2. **The reverse-DCF absence.** Suncor tags no PP&E purchase flow (`capex` note), so
+   `valuation/overview.py` leaves `free_cash_flow` None and `reverse_dcf.py` reports "no free
+   cash flow for this fiscal year". That reads as a statement about Suncor's cash flow;
+   the missing thing is a mapped capex figure (Suncor's statement shows C$5.856B).
+
+**Decisions (Lawrence, 2026-12-10):**
+- Drop the warning: after verifying more years against the filed statements, mark the
+  fallback like-for-like in a new mapping version, with the evidence in its note.
+- Fetch Suncor's (CIK 0000311337) FY2017 and FY2021 statements from www.sec.gov, read-only,
+  to confirm the tagged figure equals the final operating line beyond FY2025.
+
+## Boundaries
+
+- New `ifrs-full_v5.yaml` and registry `concepts_v22` (us-gaap_v20 + ifrs-full_v5 +
+  derivations_v6). The ONLY change is the `cash_from_operations` fallback's flag, reason
+  and note. Re-canonicalizing must reproduce every concepts_v21 figure exactly.
+- Mapping Suncor's capex is backlog, not this story. No figure is added or changed.
+- Scores do not change; only Suncor's caveats that came from this source go away.
+- The reverse-DCF zero-or-negative and other existing reasons keep their wording.
+- Ops 45's simplified-proxy label is a separate story.
+
+## Acceptance criteria
+
+1. **Evidence.** For FY2017, FY2021 and FY2025, Suncor's stored
+   `CashFlowsFromUsedInOperations` (C$8.966B, C$11.764B, C$12.781B) equals the "cash flow
+   provided by operating activities" line of the filed statement. Recorded with document
+   links in `engineering-findings.yaml`. If any year does NOT match, stop and ask before
+   changing the mapping.
+2. **Mapping.** `ifrs-full_v5.yaml` keeps the fallback source with no `like_for_like: false`.
+   Its note records the evidence and the rule: a future filer reaching this fallback must be
+   checked the same way (the IFRS definition is before interest and taxes). `concepts_v22`
+   is registered, and the version history comment says it changes no figure.
+3. **No figure moves.** Re-canonicalizing on dev changes no canonical value for any filer
+   (row-for-row comparison of concepts_v21 against concepts_v22).
+4. **Caveat gone, scores unchanged.** After rescoring on dev, no Suncor run carries the
+   operating-cash-flow mismatch reason. Every Suncor aggregate is unchanged, and a run
+   whose only caveat was this one becomes `computed`. Every changed run is listed.
+5. **Reverse-DCF reason names the missing input.** When free cash flow cannot be formed,
+   the reason names which input is unmapped:
+   - capex missing: "ThesisTrace has no mapped capital-expenditure figure for this year,
+     so it cannot calculate free cash flow";
+   - operating cash flow missing: the same shape, naming operating cash flow;
+   - both missing: one sentence naming both.
+   Other missing operands (market cap, debt, cash) keep the current message. A known
+   zero-or-negative free cash flow keeps "free cash flow is zero or negative ...".
+6. **Tests with literal expectations** for AC 5's three cases plus the unchanged
+   zero-or-negative and other-operand cases, and for AC 2 (the v5 source is not flagged;
+   v4 still is, so stored v21 provenance reads as before).
+7. **Rendered.** Dev API and browser: /company/SU shows the new reverse-DCF sentence
+   ("There is no answer for FY2025: ThesisTrace has no mapped capital-expenditure
+   figure ...") and no operating-cash-flow caveat on Sloan. Cameco and BCE (primary tag,
+   capex mapped) are unchanged.
+8. **Checks after the last edit**: backend suite, ruff, web tests and eslint; mutations of
+   the key lines; results in the PR body (`Closes #248`).
+
+## Tasks
+
+- [ ] T1 Fetch Suncor FY2017 and FY2021 statements (www.sec.gov, CIK 0000311337); compare
+      with the stored values; record the finding (AC 1). Stop if any year disagrees.
+- [ ] T2 `ifrs-full_v5.yaml` + `concepts_v22` registry entry; loader/version tests (AC 2, 6).
+- [ ] T3 Reverse-DCF reason names the unmapped input; tests with literal strings (AC 5, 6).
+- [ ] T4 Dev re-canonicalize; row-for-row no-change comparison (AC 3).
+- [ ] T5 Dev rescore; list every Suncor run whose applicability or caveat changed; confirm
+      aggregates unchanged (AC 4).
+- [ ] T6 Dev API and browser check of SU, CCJ and BCE (AC 7); golden page check.
+- [ ] T7 Checks after the last edit, mutations, PR closing #248, Codex one-liner (AC 8).
+- [ ] T8 After merge, with a yes for each step: production deploy, `make prod-recanonicalize`,
+      `make prod-rescore`, then verify SU on the production API and page (wake the API
+      first, then load twice; see the 2026-12-10 learning).
+
+## Verification
+
+(filled in as tasks complete)
+
+## Review focus
+
+(filled in before review)
