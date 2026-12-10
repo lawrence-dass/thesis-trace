@@ -4,7 +4,7 @@
 import { Card } from "../../components/ui/Card";
 import { Term } from "../../components/ui/Term";
 import { TERM_DEFINITIONS, type TermId } from "../../components/ui/termDefinitions";
-import { BENEISH_COEFFICIENTS, BENEISH_CONSTANT, WHY_IT_WORKS, WORKED_EXAMPLE_TICKER } from "./narratives";
+import { ADAPTATION, BENEISH_COEFFICIENTS, BENEISH_CONSTANT, WHY_IT_WORKS, WORKED_EXAMPLE_TICKER } from "./narratives";
 import { ReverseDcfMethodology, type ReverseDcfMethodologyPayload } from "./ReverseDcfMethodology";
 import { SourceSelection } from "./SourceSelection";
 
@@ -174,6 +174,18 @@ export default async function MethodologyPage({ params }: { params: Promise<{ mo
                 </li>
               ))}
             </ul>
+          </Card>
+        </section>
+      ) : null}
+
+      {ADAPTATION[model] ? (
+        // The report links here at its first mention of the model (Ops 39b).
+        <section id="adaptation" className="scroll-mt-6 space-y-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--color-ink-faint)]">
+            {ADAPTATION[model].heading}
+          </h2>
+          <Card className="space-y-3 text-sm leading-relaxed text-[var(--color-ink-muted)]">
+            {ADAPTATION[model].body}
           </Card>
         </section>
       ) : null}

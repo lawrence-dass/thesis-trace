@@ -212,6 +212,88 @@ export const WHY_IT_WORKS: Record<string, ReactNode> = {
   ),
 };
 
+// Ops 39b (#244): where ThesisTrace's implementation departs from the paper's variable
+// definitions. backend/tests/test_piotroski_adaptation.py pins every claim about the
+// scorer made here (closing-asset denominators, net shares), using the ZTS figures
+// below as literals; if the scorer changes, those tests fail and this text must change
+// with them. Page numbers are the printed pages of the Chicago GSB reprint linked below.
+export const PIOTROSKI_PAPER_URL =
+  "https://oldschoolvalue.s3.amazonaws.com/email/piotroski-f-score-paper-2002.pdf";
+
+const mono = (s: string) => <span className="font-mono text-[var(--color-ink)]">{s}</span>;
+
+export const ADAPTATION: Record<string, { heading: string; body: ReactNode }> = {
+  piotroski: {
+    heading: "How ThesisTrace adapts the F-Score",
+    body: (
+      <>
+        <p>
+          The scores on this site are a ThesisTrace adaptation of the Piotroski F-Score. The
+          nine tests and the 0–9 total are Piotroski&rsquo;s. Two of his variable definitions
+          are changed, and they can change a result.
+        </p>
+        <h3 className="font-semibold text-[var(--color-ink)]">1. Closing total assets</h3>
+        <p>
+          Where a ratio divides by total assets, ThesisTrace uses total assets at the end of
+          the same fiscal year. Four ratios do this: return on assets ({mono("roa_positive")},{" "}
+          {mono("roa_increasing")}, {mono("accruals")}), cash from operations over assets
+          ({mono("accruals")}), long-term debt over assets ({mono("leverage_decreasing")}) and
+          sales over assets ({mono("asset_turnover_increasing")}).
+        </p>
+        <p>
+          Piotroski divides return on assets, cash flow and accruals by total assets at the{" "}
+          <em>beginning</em> of the year (p. 7), and long-term debt by <em>average</em> total
+          assets (p. 8). For asset turnover the paper gives two definitions: beginning-of-year
+          assets in its text (p. 8) and average assets in its Table 1 (p. 13).
+        </p>
+        <p>
+          Only three tests can come out differently: the return-on-assets trend, leverage and
+          asset turnover. The other tests compare two figures over the same total assets, so
+          which total is used cannot change their result.
+        </p>
+        <p>
+          <span className="font-semibold text-[var(--color-ink)]">Example: Zoetis FY2025.</span>{" "}
+          Net income was $2,486M in FY2024 and $2,673M in FY2025. Closing total assets were
+          $14,237M and $15,467M. Return on assets was therefore 17.46% and then 17.28%. It
+          fell, so {mono("roa_increasing")} fails. Divided by beginning-of-year assets
+          ($14,286M at the end of FY2023, then $14,237M), it would be 17.40% and then 18.78%.
+          That is a rise, and the test would pass.
+        </p>
+        <h3 className="font-semibold text-[var(--color-ink)]">2. Net shares outstanding</h3>
+        <p>
+          Piotroski&rsquo;s equity test passes when the company did not issue common equity in
+          the year (p. 8). ThesisTrace compares shares outstanding at the two year ends instead
+          ({mono("shares_not_diluted")}). A company that issued shares but bought back more
+          passes here, and would fail in the paper.
+        </p>
+        <h3 className="font-semibold text-[var(--color-ink)]">Also</h3>
+        <p>
+          The paper uses net income before extraordinary items. ThesisTrace uses net income.
+          US GAAP dropped extraordinary items for fiscal years starting after 15 December 2015
+          and IFRS does not allow them, so the two differ only in older US GAAP years that
+          reported such an item.
+        </p>
+        <p>
+          Using the paper&rsquo;s denominators would change the return-on-assets trend result in
+          20 of the 168 company-years where it can be compared, across the 13 companies this
+          site covers. That change is being
+          evaluated and is not applied. Every score on this site uses the method described
+          here.
+        </p>
+        <p className="text-xs text-[var(--color-ink-faint)]">
+          Source: Piotroski, J. (2000), &ldquo;Value Investing: The Use of Historical Financial
+          Statement Information to Separate Winners from Losers&rdquo;, <em>Journal of
+          Accounting Research</em> 38 (Supplement). Page numbers refer to the{" "}
+          <a className="underline text-[var(--color-brand-link)]" href={PIOTROSKI_PAPER_URL}>
+            University of Chicago Selected Paper 84 reprint
+          </a>
+          .
+        </p>
+      </>
+    ),
+  },
+};
+
 export const BENEISH_CONSTANT = -4.84;
 export const BENEISH_COEFFICIENTS: Record<string, number> = {
   dsri: 0.92,
