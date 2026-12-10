@@ -7999,7 +7999,7 @@ beneish_gmi_mixed_gross_margin_bases:
     beneish_v2 across all 13 filers. Page /company/CCJ shows -2.35 / -2.31 and beneish_v2.
 
 suncor_operating_cash_flow_flagged_by_tag_definition:
-  status: open  # Ops 43, #248; evidence complete (T1), mapping change pending
+  status: resolved  # Ops 43, #248; production verified 2026-12-10 (T8)
   found: 2026-12-08
   found_by: >
     v1.0 accuracy audit (docs/v1-release-accuracy-audit.md, finding 9) on FY2025;
@@ -8031,3 +8031,8 @@ suncor_operating_cash_flow_flagged_by_tag_definition:
     flag, its note carrying this evidence and the rule that any future filer reaching it
     is checked the same way. concepts_v22 changes no figure. The reverse-DCF absence
     names the unmapped input instead of "no free cash flow".
+    Production, 2026-12-10 (Ops 43 T8, deploy 6863ed8): every SU Sloan and Piotroski run
+    FY2016-2025 is `computed`; Beneish keeps only the cost-of-sales and depreciation
+    caveats; the reverse DCF reads "ThesisTrace has no mapped capital-expenditure figure
+    for this year, so it cannot calculate free cash flow". No score or band moved for any
+    filer.

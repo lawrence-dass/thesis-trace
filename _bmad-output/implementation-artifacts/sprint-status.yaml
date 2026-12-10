@@ -80,8 +80,10 @@ story_location: _bmad-output/implementation-artifacts
 
 
 development_status:
-  ops-37-piotroski-incomplete: review
-  ops-43-suncor-cash-flow: review
+  ops-37-piotroski-incomplete: done
+  ops-41-suncor-gross-profit: done
+  ops-42-cameco-gmi: done
+  ops-43-suncor-cash-flow: done
   epic-1: done
   1-1-project-scaffold-and-deployable-skeleton: done
   1-2-core-data-model-and-migrations-for-the-scoring-slice: done
