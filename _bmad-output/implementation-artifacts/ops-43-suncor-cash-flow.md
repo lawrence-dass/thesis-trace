@@ -90,9 +90,14 @@ Two messages on Suncor's report describe a condition the filing does not have.
       caveat changed; confirm aggregates unchanged (AC 4).
 - [x] T6 Dev API and browser check of SU, CCJ and BCE (AC 7); golden page check.
 - [x] T7 Checks after the last edit, mutations, PR closing #248, Codex one-liner (AC 8).
+- [x] T7b Review round 1 fixes (see "Review round 1"): `make prod-brands` and
+      `make prod-segments`, rebuilt and compared on dev; stored-row tests for every
+      missing input; the filing-check script compares only a figure from the same filing.
 - [ ] T8 After merge, with a yes for each step: production deploy, `make prod-recanonicalize`,
-      `make prod-rescore`, `make prod-reverse-dcf`, then verify SU on the production API
-      and page (wake the API first, then load twice; see the 2026-12-10 learning).
+      `make prod-brands`, `make prod-segments`, `make prod-rescore`, `make prod-reverse-dcf`,
+      then verify on the production API and page (wake the API first, then load twice; see
+      the 2026-12-10 learning): SU's valuation reason and Sloan caveat, and Acquired Brands
+      still populated on QSR (4 brands), CPB (10) and ZTS (1).
 
 ## Verification
 
@@ -136,6 +141,44 @@ Dev, 2026-12-10:
   6. prod `reverse-dcf` runs `scoring.rescore` -> `test_reverse_dcf_materializes_from_stored_facts_on_production`.
   7. `reverse-dcf` dropped from WRITES -> `test_a_write_refuses_without_yes_before_reading_any_credential[reverse-dcf]`.
 
+## Review round 1
+
+Codex (Astra model), 2026-12-10, at e28a975: two blocking findings and one gap. All three
+were confirmed against the code and fixed on the branch.
+
+1. **Blocking: brands and segments vanish after the mapping bump.** `brand_figures` and
+   `segment_payloads` are stamped with the mapping version and served only for the current
+   one (`api/acquired_brands.py`, `segments/store.py`); nothing rebuilt them on production.
+   Reproduced on dev before the fix: no concepts_v22 rows, and the QSR overview's Acquired
+   Brands read `insufficient_data` / `not_reviewed`, "Nobody has reviewed this company's
+   filings for brand-level figures yet", which is false. T6 missed it because SU, CCJ and
+   BCE have no brands. Every other version-filtered read is on `canonical_facts`, which
+   prod-recanonicalize already rebuilds (grep of `mapping_version ==` across backend).
+   Fix: `make prod-brands` / `make prod-segments` (`prod_db.py`, YES=1 guard), in T8.
+   Dev after `make brands` + `make segments`: brand_figures v22 178 rows, segment_payloads
+   v22 48; v21 vs v22 on every key: 0 only-v21, 0 only-v22, **0 differ**, 178 and 48 matched
+   (value, status, reason, period end, unit, caveats, axis; segments also accession and
+   member as filed). v21's other 88 brand rows are the superseded `brand_impairment_v1`.
+   API: QSR ok/4 brands, CPB ok/10, ZTS ok/1 (KO is genuinely not_reviewed in every
+   version). Browser: /company/QSR and /company/CPB render Acquired Brands in full.
+2. **Should-fix: caller-level tests for every missing input.** The stored-row test covered
+   only missing capex; it is now parametrized over capex, operating cash flow, and both,
+   with literal expected reasons.
+3. **Gap: the filing-check script matched by year, not filing.** It now reads the stored
+   figure's accession and refuses to compare one selected from another filing; a missing
+   figure no longer crashes the format string. `__main__` guard added so it can be tested.
+   Dev: SU FY2017, FY2021 and FY2025 figures come from their own year's filing, so T1's
+   evidence stands.
+
+Checks after the last edit: backend **1404 passed** (+9), ruff clean; frontend unchanged.
+Mutations, all caught:
+
+- A. overview mislabels only the cash-flow input -> store test `[operating-cash-flow]` and
+  `[both]` (the old capex-only case passed, which is the gap).
+- B. prod `brands`/`segments` run `valuation` -> `test_brands_and_segments_materialize_from_stored_facts_on_production[brands, segments]`.
+- C. `brands`/`segments` dropped from WRITES -> `test_a_write_refuses_without_yes_before_reading_any_credential[brands, segments]`.
+- D. script compares a figure from another filing -> `test_a_statement_is_compared_only_with_a_figure_from_the_same_filing[later-filing]`.
+
 ## Review focus
 
 - The mapping change rests on Suncor's statements (T1), not on the tag. Check the
@@ -144,4 +187,6 @@ Dev, 2026-12-10:
   meeting rows concepts_v21 retained. Confirm the explanation, not just the count.
 - The reverse-DCF reason is stored; production needs `make prod-reverse-dcf` (new) after
   the rescore, or the old sentence stays until the nightly pipeline.
+- Round 1's brands/segments fix: check that no OTHER table is stamped with the mapping
+  version and served only for the current one, beyond brand_figures and segment_payloads.
 - Not verified: any IFRS filer other than Suncor reaching the CFO fallback (none today).

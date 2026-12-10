@@ -157,6 +157,14 @@ prod-reverse-dcf:  ## PRODUCTION: re-materialize every issuer's reverse DCF from
 	@$(REQUIRE_YES)
 	@$(PROD_DB) ARGS="reverse-dcf --yes"
 
+prod-brands:  ## PRODUCTION: re-materialize brand figures from stored facts, after a mapping bump (YES=1)
+	@$(REQUIRE_YES)
+	@$(PROD_DB) ARGS="brands --yes"
+
+prod-segments:  ## PRODUCTION: re-materialize segment payloads and kinds, after a mapping bump (YES=1)
+	@$(REQUIRE_YES)
+	@$(PROD_DB) ARGS="segments --yes"
+
 prod-dq-dispositions:  ## PRODUCTION data-quality dispositions (13.8b): dry run; YES=1 writes
 	@$(PROD_DB) ARGS="dq-dispositions $(if $(filter 1,$(YES)),--yes)"
 

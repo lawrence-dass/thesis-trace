@@ -11,7 +11,8 @@ the database.
     make py F=scripts/verify_operating_cash_flow_line.py ARGS="<cik> <accession> [...] --save DIR"
 
 Each accession is checked against the stored canonical `cash_from_operations` of the
-same filing. Prints, per filing: the document read, every statement line matching the
+same filing: when the stored figure was selected from another filing (a restatement or
+a later comparative column), the script says so and does not compare. Prints, per filing: the document read, every statement line matching the
 final-operating-line phrases with the numbers on it, and the stored value in millions.
 """
 import argparse
@@ -40,24 +41,52 @@ def plain(doc: str) -> str:
     return re.sub(r"\s+", " ", text)
 
 
-async def stored_millions(cik: str, accession: str) -> tuple[int, float | None]:
+async def stored_fact(cik: str, accession: str) -> tuple[int, float | None, str | None]:
+    """The filing's fiscal year, and the current canonical cash_from_operations for that
+    year with the accession it was selected from."""
     async with get_sessionmaker()() as session:
         filing = await session.get(Filing, accession)
-        value = (await session.execute(select(CanonicalFact.value).where(
+        row = (await session.execute(select(CanonicalFact.value, CanonicalFact.accession_number).where(
             CanonicalFact.issuer_cik == cik.zfill(10),
             CanonicalFact.canonical_concept == "cash_from_operations",
             CanonicalFact.fiscal_year == filing.fiscal_year,
             CanonicalFact.mapping_version == MAPPING_VERSION,
             CanonicalFact.superseded.is_(False),
-        ))).scalar_one_or_none()
-        return filing.fiscal_year, (float(value) / 1e6 if value is not None else None)
+        ))).one_or_none()
+        if row is None:
+            return filing.fiscal_year, None, None
+        return filing.fiscal_year, float(row.value) / 1e6, row.accession_number
+
+
+def comparison_header(
+    accession: str, fiscal_year: int, stored: float | None, source_accession: str | None
+) -> tuple[str, bool]:
+    """The line printed above a filing's statement lines, and whether the comparison is valid.
+
+    The stored figure is selected per fiscal year, so it can come from a LATER filing (a
+    restatement, or the next year's comparative column). Read against this filing's
+    statement, that would prove nothing about this filing (Ops 43 review), so a figure
+    from another accession is reported and not compared.
+    """
+    head = f"== {accession} FY{fiscal_year}: "
+    if stored is None:
+        return head + "no stored cash_from_operations for this year; nothing to compare", False
+    if source_accession != accession:
+        return (
+            head + f"stored cash_from_operations {stored:,.0f}M comes from {source_accession}, "
+            "not this filing; not compared",
+            False,
+        )
+    return head + f"stored cash_from_operations {stored:,.0f}M, from this filing", True
 
 
 async def check(cik: str, accession: str, save: Path | None) -> None:
     acc = accession.replace("-", "")
     base = ARCHIVE.format(cik=int(cik), acc=acc)
-    fiscal_year, stored = await stored_millions(cik, accession)
-    print(f"\n== {accession} FY{fiscal_year}: stored cash_from_operations {stored:,.0f}M")
+    header, comparable = comparison_header(accession, *(await stored_fact(cik, accession)))
+    print("\n" + header)
+    if not comparable:
+        return
     items = (await _fetch_json(base + "index.json"))["directory"]["item"]
     names = [i["name"] for i in items if i["name"].lower().endswith((".htm", ".html"))]
     # Exhibits first (Suncor files its statements as an exhibit to the 40-F).
@@ -92,4 +121,5 @@ async def main() -> None:
         await check(args.cik, accession, args.save)
 
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())

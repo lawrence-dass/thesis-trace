@@ -469,6 +469,15 @@
   background refresh of the overview did not land. **After a rescore: GET the API's
   `/companies/<T>/overview` first, then load the page twice, and read the chart and the
   versions list, not only the explanation text.** [Source: Ops 42 T8, 2026-12-10]
+- **A mapping-version bump must rebuild every table stamped with it, not only canonical
+  facts.** `brand_figures` and `segment_payloads` carry `mapping_version` and are served
+  only for the current one, so after `concepts_v22` + recanonicalize, dev's QSR Acquired
+  Brands fell back to "Nobody has reviewed this company's filings", which is false, until
+  `make brands` / `make segments` ran. **Production order after a mapping bump:
+  prod-recanonicalize, prod-brands, prod-segments, prod-rescore, prod-reverse-dcf.** When
+  adding a table stamped with the mapping version, add its `prod-*` rebuild too, and in
+  the dev check render a company that HAS that data (QSR, CPB, ZTS for brands), not only
+  the story's subject. [Source: Ops 43 review round 1, 2026-12-10]
 - **Render the pages a change reaches, not only the ones its tests cover.** Ops 37's tests
   checked the comparison's grouping key, the what-changed text and the verdict logic, but
   Codex found the comparison's visible cell, the methodology worked example and cached
