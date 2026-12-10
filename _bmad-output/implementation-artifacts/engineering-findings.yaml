@@ -7931,3 +7931,51 @@ fundamentals_derived_gross_profit_from_a_flagged_cost:
     its functional-expense reason and 72.5 / 27.5. Browser :3001 rendered SU's card and
     breakdown with the reason text and CPB, BCE, CP as before. No EDGAR fetch: the
     filing figures are the audit's and the stored facts match them.
+
+beneish_gmi_mixed_gross_margin_bases:
+  status: resolved on dev  # Ops 42, #247; production pending (T8)
+  found: 2026-12-08
+  found_by: >
+    v1.0 accuracy audit (docs/v1-release-accuracy-audit.md, Ops 42), reproduced on dev.
+    The per-filer caveat gap was found while scoping Ops 42 on 2026-12-09.
+  finding: >
+    beneish_v1 rebuilt both GMI margins as (revenue - cogs) / revenue. Cameco's FY2016
+    and FY2017 CostOfSales leaves out depreciation the statement deducts above gross
+    profit (FY2017: C$330.345M; filed gross profit C$436.274M, rebuilt C$766.619M); from
+    FY2018 the two agree to the dollar. So FY2018 compared an inflated FY2017 margin with
+    a true FY2018 one: GMI 2.513784, M -1.781360, a hair under the -1.78 flag. Second gap:
+    the gross-margin caveat validated a filer if it filed gross profit in ANY year, so
+    QSR (gross profit only in FY2012-2014, its Burger King years) showed FY2017-2020
+    franchisor margins rebuilt from a partial cost base with no caveat, although
+    beneish_v1.yaml names QSR as the case the caveat exists for.
+  scope: >
+    Dev DB 2026-12-09, every filer-year: revenue - cogs differs from a filed gross profit
+    only at CCJ FY2016-2017, plus rounding-only gaps at KO FY2017 (1M of 22.2B) and SHOP
+    FY2022 (0.1M). The only adjacent pair with gross profit in one year only is QSR
+    FY2014/2015 (FY2015 has no cogs either, so no score before or after).
+  fix: >
+    Lawrence, 2026-12-09, "per pair of years": beneish_v2 gross_margin_basis. Gross
+    profit in both years: GM = gross_profit / revenue in both. In neither: rebuilt from
+    revenue - cogs in both, with the caveat. In one only: GMI insufficient_data. v1 stays
+    reproducible from its own spec. rescore also repairs current beneish_v1 first years
+    the scoreable-year loop never reaches (the Ops 37 repair, generalized per model).
+  verification: >
+    Dev 2026-12-09, make rescore twice (second run after the stale-run repair): 229/229
+    current Beneish runs on beneish_v2. Every change against the pre-rescore snapshot:
+    CCJ FY2017 -2.295528 -> -2.308201 and FY2018 -1.781360 -> -2.353301 (GMI 2.513784 ->
+    1.430563), band unchanged, both reproduced by independent arithmetic on the stored
+    statement figures. QSR FY2017-2020 unchanged M (-2.509069, -2.796048, -2.403422,
+    -2.510602), now computed_with_caveat. CPB FY2018-2025 and ZTS FY2013-2025: unchanged
+    M, caveat text reworded only. KO FY2017 -2.818448 -> -2.818424 and FY2018 -2.527021 ->
+    -2.527045 (filed gross profit instead of a 1M rounding gap). Newly scored, gross
+    profit filed but cogs unmapped in those years: NKE FY2012-2017 (-2.275392, -2.791877,
+    -2.416339, -2.796501, -2.318291, -2.232818; NKE revenue - cogs equals its gross
+    profit exactly in FY2011 and FY2017) and QSR FY2014 (-1.054485, "Manipulation risk
+    flagged"). Lawrence, 2026-12-09: keep them. QSR FY2014's flag is acquisition-driven,
+    not a margin effect: Tim Hortons closed in December 2014, so year-end receivables
+    (180M -> 440M) and total assets (5.8B -> 21.2B) consolidated without the year's
+    revenue, giving DSRI 2.343699 and DEPI 2.718893 while GMI is 0.939095. An
+    acquisition-year caveat for Beneish is backlog, not v1.0. Golden page check against
+    the dev API: 188 scores read, 0 failed. API :8001 and browser :3001: CCJ FY2018 -2.35
+    and FY2017 -2.31, GMI sources "Gross profit · FY 2018 / FY 2017"; QSR's Beneish card
+    (FY2020 -2.51) shows the caveat. No EDGAR fetch.

@@ -65,10 +65,13 @@ def compute_beneish(
                                    _ratio(g("receivables", p), g("revenue", p), spec), spec))
     # GMI = GM_{t-1} / GM_t, GM = (Sales - COGS)/Sales. Under beneish_v2's
     # `gross_margin_basis` both margins share one basis (see the spec): filed gross
-    # profit in both years, else revenue - cogs in both, never one of each.
+    # profit in both years, else revenue - cogs in both, never one of each. With gross
+    # profit in only one year the filed path reads the missing one, so GMI is
+    # insufficient_data rather than a mixed-basis ratio.
     basis = spec.raw.get("gross_margin_basis")
-    has_gp = (facts.get("gross_profit", y) is not None, facts.get("gross_profit", p) is not None)
-    rebuilt_margin = basis is None or not any(has_gp)
+    rebuilt_margin = basis is None or (
+        facts.get("gross_profit", y) is None and facts.get("gross_profit", p) is None
+    )
 
     def margin(year):
         if rebuilt_margin:
@@ -76,8 +79,6 @@ def compute_beneish(
         return _ratio(g("gross_profit", year), g("revenue", year), spec)
 
     def gmi():
-        if basis is not None and has_gp[0] != has_gp[1]:
-            raise InsufficientData("gross profit in only one of the two years")
         gm_y = margin(y)
         gm_p = margin(p)
         return _ratio(gm_p, gm_y, spec)
