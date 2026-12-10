@@ -85,8 +85,8 @@ Two messages on Suncor's report describe a condition the filing does not have.
 - [x] T3 Reverse-DCF reason names the unmapped input; tests with literal strings (AC 5, 6).
       The reason is STORED (`reverse_dcf_runs`), so the store test pins it through the
       real materialize path, and `make prod-reverse-dcf` is added for T8.
-- [ ] T4 Dev re-canonicalize; row-for-row no-change comparison (AC 3).
-- [ ] T5 Dev rescore and `make reverse-dcf`; list every Suncor run whose applicability or
+- [x] T4 Dev re-canonicalize; row-for-row no-change comparison (AC 3).
+- [x] T5 Dev rescore and `make reverse-dcf`; list every Suncor run whose applicability or
       caveat changed; confirm aggregates unchanged (AC 4).
 - [ ] T6 Dev API and browser check of SU, CCJ and BCE (AC 7); golden page check.
 - [ ] T7 Checks after the last edit, mutations, PR closing #248, Codex one-liner (AC 8).
@@ -96,7 +96,23 @@ Two messages on Suncor's report describe a condition the filing does not have.
 
 ## Verification
 
-(filled in as tasks complete)
+Dev, 2026-12-10:
+
+- **T4 re-canonicalize (concepts_v22).** Member facts: 144 = 144, IDENTICAL. Canonical
+  facts: 5,619 = 5,619 rows and **no value differs**. 93 rows cite a different source
+  filing for the SAME value: AAPL FY2006-08, NVDA FY2011-13, OTEX FY2010-11, SHOP FY2023,
+  all us-gaap, none Suncor. Cause: within one mapping version "an equal re-filed figure
+  does not rewrite history" (`canonicalize.py`, retain_current), so concepts_v21 kept its
+  2026-11-24 provenance after Ops 32/33 changed the selection rule on 2026-12-07; a new
+  version writes every row fresh under the current rule. Not caused by ifrs-full_v5; the
+  visible effect is that those years' citation chips point at the rule's filing.
+- **T5 rescore + reverse DCF.** `score_snapshot.py compare`: 902 runs before and after,
+  30 differences, all Suncor, no aggregate or band changed. Sloan FY2016-2025 and
+  Piotroski FY2016-2025 lose the caveat and become `computed`; Beneish FY2016-2025 drops
+  the cash-flow sentence and keeps its cost-of-sales and depreciation caveats. No other
+  filer changed. Stored reverse DCF (reverse_dcf_v2, the served version): SU FY2025
+  "ThesisTrace has no mapped capital-expenditure figure for this year, so it cannot
+  calculate free cash flow"; CCJ and BCE still resolve.
 
 ## Review focus
 
