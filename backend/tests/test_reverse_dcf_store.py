@@ -447,12 +447,38 @@ async def test_the_stored_row_round_trips_to_the_computed_result(db_session) -> 
 
 
 @requires_db
-async def test_a_filer_whose_model_does_not_apply_still_stores_a_row(db_session) -> None:
+@pytest.mark.parametrize(
+    ("omitted", "expected_start"),
+    [
+        # The real Suncor shape: no capex tag in any year.
+        (
+            {"capex"},
+            "ThesisTrace has no mapped capital-expenditure figure for this year, so it cannot "
+            "calculate free cash flow",
+        ),
+        (
+            {"cash_from_operations"},
+            "ThesisTrace has no mapped operating cash-flow figure for this year, so it cannot "
+            "calculate free cash flow",
+        ),
+        (
+            {"cash_from_operations", "capex"},
+            "ThesisTrace has no mapped operating cash-flow or capital-expenditure figure for this "
+            "year, so it cannot calculate free cash flow",
+        ),
+    ],
+    ids=["capex", "operating-cash-flow", "both"],
+)
+async def test_a_filer_whose_model_does_not_apply_still_stores_a_row(
+    db_session, omitted: set[str], expected_start: str
+) -> None:
     """AD-16: absence explains itself.
 
     A missing row and an unresolvable filer must not look the same — otherwise
     Suncor, which genuinely has no capex tag in any year, would be indistinguishable
-    from a filer the pipeline failed on.
+    from a filer the pipeline failed on. Every missing-input case goes through the
+    overview caller, which is what names the input (Ops 43 review): the solver's own
+    tests are handed the names and cannot catch a caller that mislabels one.
     """
     db_session.add(Issuer(cik=CIK, ticker=TICKER, name="No Capex Co"))
     db_session.add(
@@ -466,9 +492,9 @@ async def test_a_filer_whose_model_does_not_apply_still_stores_a_row(db_session)
         )
     )
     await db_session.flush()
-    # Everything the DCF needs EXCEPT capex — the real Suncor shape.
+    # Everything the DCF needs EXCEPT the omitted inputs.
     for concept, value in FACTS.items():
-        if concept == "capex":
+        if concept in omitted:
             continue
         db_session.add(
             CanonicalFact(
@@ -491,6 +517,10 @@ async def test_a_filer_whose_model_does_not_apply_still_stores_a_row(db_session)
     run = (await db_session.execute(select(ReverseDcfRun))).scalar_one()
     assert run.insufficient_data is True
     assert run.reason, "an unresolvable filer must say why, not just be absent"
+    # Ops 43: the overview tells the solver WHICH input is unmapped, so the stored
+    # reason names it rather than claiming the company has no free cash flow.
+    assert run.reason.startswith(expected_start), run.reason
+    assert "no free cash flow" not in run.reason
     assert run.implied_growth is None
     # No grid: `grid_for` returns None when the operands are unavailable, and that
     # is distinct from a grid in which no cell resolved.

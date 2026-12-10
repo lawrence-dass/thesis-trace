@@ -168,11 +168,12 @@ async def test_suncor_resolves_its_by_nature_variant_tags(db_session) -> None:
     fallbacks actually fire — if a future spec edit drops one as "unused", Suncor
     loses the concept outright.
 
-    These variants are NOT like-for-like with a by-function filer's — pre-interest
-    operating cash flow, impairment-inclusive D&A, inventories-only cost of sales.
-    That is not a mapping error but a consequence of IAS 1 by-nature presentation,
-    and it surfaces as a run caveat (see the comparability test below), never as an
-    altered or suppressed number.
+    Two of these variants are NOT like-for-like with a by-function filer's —
+    impairment-inclusive D&A, inventories-only cost of sales. That is not a mapping
+    error but a consequence of IAS 1 by-nature presentation, and it surfaces as a run
+    caveat (see the comparability test below), never as an altered or suppressed
+    number. The operating-cash-flow variant IS like-for-like for Suncor (Ops 43): it
+    is the statement's final operating line, despite the tag's pre-interest definition.
     """
     payload = json.loads(SUNCOR_FIXTURE.read_text())
     await run_issuer(db_session, payload, ticker="SU", is_capital_intensive=True)
@@ -186,30 +187,38 @@ async def test_suncor_resolves_its_by_nature_variant_tags(db_session) -> None:
 
 
 @requires_db
-async def test_suncor_runs_are_caveated_for_non_comparable_inputs(db_session) -> None:
-    """Suncor's CFO, cogs and D&A all come from by-nature variant tags that measure
-    something different from a by-function filer's equivalents. The values are
-    correct and are NOT altered — the run is annotated so the comparison view can
-    say the inputs aren't like-for-like.
+async def test_suncor_runs_are_caveated_only_for_non_comparable_inputs(db_session) -> None:
+    """Suncor's cogs and D&A come from by-nature variant tags that measure something
+    different from a by-function filer's equivalents. The values are correct and are
+    NOT altered — the run is annotated so the comparison view can say the inputs
+    aren't like-for-like. Beneish consumes both, so it carries both caveats.
 
-    Sloan consumes cash_from_operations, so it must carry the caveat.
+    Its operating cash flow does NOT differ (Ops 43): the fallback tag is Suncor's
+    final operating line, verified against its statements, so Sloan, which consumes
+    only that, is not caveated and no run cites "before interest and taxes".
     """
     payload = json.loads(SUNCOR_FIXTURE.read_text())
     await run_issuer(db_session, payload, ticker="SU", is_capital_intensive=True)
 
-    sloan = (
-        await db_session.execute(
-            select(ScoreRun).where(ScoreRun.issuer_cik == SUNCOR_CIK, ScoreRun.model == Model.sloan)
-        )
-    ).scalars().all()
-    assert sloan, "no Sloan runs for Suncor"
-    caveated = [r for r in sloan if r.applicability is Applicability.computed_with_caveat]
-    assert caveated, "Suncor's Sloan should be caveated for its pre-interest CFO"
-    assert all(r.caveat_reason for r in caveated), "a caveat must say what differs"
-    assert any("interest" in r.caveat_reason.lower() for r in caveated)
+    async def runs(model: Model) -> list[ScoreRun]:
+        return (await db_session.execute(
+            select(ScoreRun).where(ScoreRun.issuer_cik == SUNCOR_CIK, ScoreRun.model == model)
+        )).scalars().all()
 
-    # The caveat annotates; it must never blank the number out.
-    assert any(r.aggregate_value is not None for r in caveated)
+    sloan = await runs(Model.sloan)
+    assert sloan, "no Sloan runs for Suncor"
+    assert all(r.applicability is not Applicability.computed_with_caveat for r in sloan), (
+        "Suncor's operating cash flow is its final operating line; Sloan has nothing to caveat"
+    )
+    assert any(r.aggregate_value is not None for r in sloan)
+
+    beneish = await runs(Model.beneish)
+    caveated = [r for r in beneish if r.applicability is Applicability.computed_with_caveat]
+    assert caveated, "Suncor's Beneish should be caveated for its by-nature cogs and D&A"
+    assert all("inventories" in r.caveat_reason and "impairment" in r.caveat_reason for r in caveated)
+
+    every_reason = " ".join(r.caveat_reason or "" for r in [*sloan, *beneish, *await runs(Model.piotroski)])
+    assert "before interest and taxes" not in every_reason
 
 
 @requires_db

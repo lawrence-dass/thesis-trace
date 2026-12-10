@@ -79,6 +79,29 @@ def test_suncor_has_no_capex_source_and_that_is_not_a_coverage_bug() -> None:
     )
 
 
+def test_suncor_operating_cash_flow_fallback_is_like_for_like_from_v5() -> None:
+    """Ops 43: Suncor's `CashFlowsFromUsedInOperations` is its FINAL operating line
+    (filed statements, FY2016/2017/2020/2021/2025), so ifrs-full_v5 drops the flag v4
+    put on it from the tag's IFRS definition. v4 stays as written (AD-2), and the
+    other two flagged Suncor sources keep their flag."""
+    from canonicalization.mappings import SOURCE_MISMATCH
+    from canonicalization.mappings.engine import _load_taxonomy_rules
+
+    def flagged(version: str) -> set[tuple[str, str]]:
+        return {(r.canonical_concept, r.source_concept)
+                for r in _load_taxonomy_rules(version) if not r.like_for_like}
+
+    cfo = ("cash_from_operations", "CashFlowsFromUsedInOperations")
+    assert cfo in flagged("ifrs-full_v4")
+    assert flagged("ifrs-full_v5") == flagged("ifrs-full_v4") - {cfo}
+    assert ("ifrs-full", "CashFlowsFromUsedInOperations") not in SOURCE_MISMATCH
+    assert ("ifrs-full", "CostOfInventoriesRecognisedAsExpenseDuringPeriod") in SOURCE_MISMATCH
+    # Still the fallback, in the same place: no figure moves.
+    assert _sources("cash_from_operations", "ifrs-full") == [
+        "CashFlowsFromUsedInOperatingActivities", "CashFlowsFromUsedInOperations",
+    ]
+
+
 def test_bce_cash_comes_from_a_derivation_not_a_fallback() -> None:
     """BCE tags `Cash` and `CashEquivalents` separately and the combined concept
     never, so its cash figure is COMPUTED. The rule must be an identity — cash and
@@ -151,12 +174,12 @@ def test_mapping_version_bumped_for_a_real_mapping_change() -> None:
     above; a spec silently deleted is an AD-2 failure this test exists to catch.
     """
     registry = yaml.safe_load((SPECS / "registry.yaml").read_text())
-    # concepts_v21 (2026-11-24, Ops 5): sga stops falling back to G&A alone and is
-    # derived as G&A + selling and marketing where no total is filed. CHANGES
-    # FIGURES: sga for CPB, OTEX, SHOP, MSFT; QSR FY2021-25 becomes insufficient.
-    assert registry["mapping_version"] == "concepts_v21"
+    # concepts_v22 (2026-12-10, Ops 43): ifrs-full_v5 drops the like_for_like flag
+    # from Suncor's operating-cash-flow fallback, verified as its final operating
+    # line. Changes NO figure, only which Suncor runs carry a caveat.
+    assert registry["mapping_version"] == "concepts_v22"
     assert registry["taxonomies"]["us-gaap"] == "us-gaap_v20"
-    assert registry["taxonomies"]["ifrs-full"] == "ifrs-full_v4"
+    assert registry["taxonomies"]["ifrs-full"] == "ifrs-full_v5"
     assert registry["derivations"] == "derivations_v6"
 
     # Superseded specs must stay on disk: stored canonical_facts rows carry the
@@ -185,6 +208,7 @@ def test_mapping_version_bumped_for_a_real_mapping_change() -> None:
         "ifrs-full_v1.yaml",
         "ifrs-full_v2.yaml",
         "ifrs-full_v3.yaml",
+        "ifrs-full_v4.yaml",
         "derivations_v1.yaml",
         "derivations_v2.yaml",
         "derivations_v3.yaml",

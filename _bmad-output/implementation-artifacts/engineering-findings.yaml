@@ -7933,7 +7933,7 @@ fundamentals_derived_gross_profit_from_a_flagged_cost:
     filing figures are the audit's and the stored facts match them.
 
 beneish_gmi_mixed_gross_margin_bases:
-  status: resolved on dev  # Ops 42, #247; production pending (T8)
+  status: resolved  # Ops 42, #247; production verified 2026-12-10 (T8)
   found: 2026-12-08
   found_by: >
     v1.0 accuracy audit (docs/v1-release-accuracy-audit.md, Ops 42), reproduced on dev.
@@ -7993,3 +7993,41 @@ beneish_gmi_mixed_gross_margin_bases:
     FY2019/FY2018. The isolated review API was :8012 and browser :3011; CCJ FY2017
     and FY2018 were also expanded and checked against their exact score titles and
     gross-profit/revenue source chips. No EDGAR fetch.
+    Production 2026-12-10: deploy dep-dcd1nbp42hec738p7n9g (3c5798a), make prod-rescore
+    801 runs, the seven stale first years re-scored. API: CCJ FY2018 -2.353301, FY2017
+    -2.308201; QSR FY2019 -2.403422 computed_with_caveat; 233/233 Beneish rows on
+    beneish_v2 across all 13 filers. Page /company/CCJ shows -2.35 / -2.31 and beneish_v2.
+
+suncor_operating_cash_flow_flagged_by_tag_definition:
+  status: open  # Ops 43, #248; evidence complete (T1), mapping change pending
+  found: 2026-12-08
+  found_by: >
+    v1.0 accuracy audit (docs/v1-release-accuracy-audit.md, finding 9) on FY2025;
+    extended to FY2016-2017 and FY2020-2021 during Ops 43 T1 on 2026-12-10.
+  finding: >
+    ifrs-full_v4 flags the cash_from_operations fallback CashFlowsFromUsedInOperations
+    like_for_like: false, "reported before interest and taxes paid ... it flatters cash
+    flow", because that is the IFRS definition of the tag. Suncor is the only filer that
+    reaches the fallback (dev DB, FY2016-2025), and it uses the tag for its FINAL
+    operating line, so every Suncor run citing that reason carries a false caveat. The
+    stored data already pointed this way: Suncor also tags
+    CashFlowsFromUsedInOperationsBeforeChangesInWorkingCapital (FY2016-2025) for the
+    earlier subtotal and never tags CashFlowsFromUsedInOperatingActivities.
+  verification: >
+    Filed statements, read 2026-12-10 with scripts/verify_operating_cash_flow_line.py
+    (www.sec.gov, CIK 311337, read-only). "Cash flow provided by operating activities",
+    immediately followed by "Investing Activities", equals the stored value in every
+    year read: FY2017 8 966 and FY2016 5 680 (0001047469-18-001219, a2234284zex-99_1.htm);
+    FY2021 11 764 and FY2020 2 675 (0001558370-22-002013, su-20211231xex99d2.htm);
+    FY2025 12 781 (audit, 0001104659-26-020411, su-20251231xex99d2.htm). C$ millions.
+    FY2017 statement: https://www.sec.gov/Archives/edgar/data/311337/000104746918001219/a2234284zex-99_1.htm
+    FY2021 statement: https://www.sec.gov/Archives/edgar/data/311337/000155837022002013/su-20211231xex99d2.htm
+    FY2025 statement: https://www.sec.gov/Archives/edgar/data/311337/000110465926020411/su-20251231xex99d2.htm
+    The same statements show "Capital and exploration expenditures" of 6 551 (FY2017)
+    and 4 555 (FY2021), untagged by any PP&E-purchase concept: mapping Suncor's capex
+    stays backlog.
+  fix: >
+    Lawrence, 2026-12-10: drop the warning. ifrs-full_v5 keeps the fallback without the
+    flag, its note carrying this evidence and the rule that any future filer reaching it
+    is checked the same way. concepts_v22 changes no figure. The reverse-DCF absence
+    names the unmapped input instead of "no free cash flow".

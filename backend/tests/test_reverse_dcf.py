@@ -132,6 +132,69 @@ def test_a_missing_operand_is_insufficient_data_naming_it(kwargs, expect) -> Non
     assert expect in result.reason
 
 
+_NO_CASH_FLOW = dict(
+    fiscal_year=2025,
+    free_cash_flow=None,
+    market_cap=Decimal("2000"),
+    total_debt=Decimal("0"),
+    cash_and_equivalents=Decimal("0"),
+)
+
+
+@pytest.mark.parametrize(
+    "missing_inputs, kwargs, expect",
+    [
+        (  # Suncor FY2025: operating cash flow filed, capex not mapped.
+            ("capital-expenditure",),
+            {},
+            "ThesisTrace has no mapped capital-expenditure figure for this year, so it "
+            "cannot calculate free cash flow",
+        ),
+        (
+            ("operating cash-flow",),
+            {},
+            "ThesisTrace has no mapped operating cash-flow figure for this year, so it "
+            "cannot calculate free cash flow",
+        ),
+        (
+            ("operating cash-flow", "capital-expenditure"),
+            {},
+            "ThesisTrace has no mapped operating cash-flow or capital-expenditure figure for "
+            "this year, so it cannot calculate free cash flow",
+        ),
+        (  # Another operand missing too: it keeps its own wording, after the first.
+            ("capital-expenditure",),
+            {"market_cap": None},
+            "ThesisTrace has no mapped capital-expenditure figure for this year, so it "
+            "cannot calculate free cash flow; no market capitalisation for this fiscal year",
+        ),
+        (  # Caller names no inputs: the message is exactly as before Ops 43.
+            (),
+            {},
+            "no free cash flow for this fiscal year",
+        ),
+    ],
+)
+def test_missing_free_cash_flow_names_the_unmapped_input(missing_inputs, kwargs, expect) -> None:
+    """Ops 43: free cash flow is operating cash flow less capex, never filed itself.
+    "No free cash flow" read as a claim about Suncor's cash generation; the missing
+    thing was a mapped capex figure. Whole strings, so a reworded clause fails."""
+    result = compute(**{**_NO_CASH_FLOW, **kwargs}, free_cash_flow_missing=missing_inputs)
+    assert result.insufficient_data
+    assert result.implied_growth is None
+    assert result.reason == expect
+
+
+def test_named_inputs_do_not_reword_a_known_non_positive_free_cash_flow() -> None:
+    """A free cash flow that exists and is <= 0 is a different condition from a
+    missing input, and keeps its own message even if a caller passes inputs."""
+    result = _solve(fcf="0", ev="1000", free_cash_flow_missing=("capital-expenditure",))
+    assert result.reason == (
+        "free cash flow is zero or negative, so there is no positive stream to grow "
+        "and no growth rate justifies the price"
+    )
+
+
 def test_non_positive_free_cash_flow_has_no_answer() -> None:
     """Reachable: SHOP ran negative free cash flow for several years. Growing a
     negative number produces no positive stream, so "what growth justifies this

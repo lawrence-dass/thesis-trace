@@ -1,6 +1,6 @@
 # Ops 42: Beneish's gross-margin index compares like with like
 
-Status: review
+Status: done
 Date: 2026-12-09
 Issue: closes #247 (M3: v1.0 released, due 2027-01-15). Release blocker for #194.
 
@@ -83,8 +83,17 @@ no cogs, so that pair is unavailable either way.
 - [x] T5 Golden data and the page check (AC 7).
 - [x] T6 Dev API and browser check of CCJ and QSR; record the finding (AC 8).
 - [x] T7 Checks after the last edit, mutations, PR closing #247, Codex one-liner (AC 9).
-- [ ] T8 After merge, with a yes for each step: production deploy, `make prod-rescore`,
+- [x] T8 After merge, with a yes for each step: production deploy, `make prod-rescore`,
       verify CCJ FY2018 and QSR FY2019 on the production API and page.
+      Done 2026-12-10: merged main 3c5798a re-checked first (backend 1386 passed, ruff
+      clean). Render deploy dep-dcd1nbp42hec738p7n9g live 03:26:48Z. `make prod-rescore
+      YES=1`: 801 runs; stale beneish re-scored for exactly BCE/CCJ/SU 2015, CP 2007,
+      OTEX 2006, QSR 2011, SHOP 2014. Production API: CCJ FY2018 -2.353301 and FY2017
+      -2.308201; QSR FY2019 -2.403422, computed_with_caveat with the gross-margin reason;
+      all 233 Beneish rows across the 13 filers on beneish_v2. Page /company/CCJ: FY2018
+      -2.35, FY2017 -2.31, versions list beneish_v2, last pipeline run 03:32Z, with no
+      purge, but only on the fourth load (see the 2026-12-10 learning in
+      project-context.md).
 
 ## Verification
 
