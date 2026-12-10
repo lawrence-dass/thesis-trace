@@ -478,6 +478,16 @@
   adding a table stamped with the mapping version, add its `prod-*` rebuild too, and in
   the dev check render a company that HAS that data (QSR, CPB, ZTS for brands), not only
   the story's subject. [Source: Ops 43 review round 1, 2026-12-10]
+- **With no migration, run a mapping bump's data steps BEFORE the deploy, and save a copy of
+  the site before each step.** The new code reads every canonical figure under the new mapping
+  version, so deploying first would have left all 13 pages without fundamentals and citations
+  until prod-recanonicalize finished. The data steps only ADD new-version rows (supersede
+  lookups are scoped to one mapping version), so the live code keeps serving the old version
+  while they run. Order used for Ops 43: prod-recanonicalize → prod-brands → prod-segments →
+  deploy → prod-rescore → prod-reverse-dcf. Saving all 13 API overviews before each step
+  separated the effects: deploy = version label only, rescore = Suncor's caveats plus
+  same-value citations, reverse DCF = one message. A story WITH a migration may need the
+  deploy first; check before reusing this order. [Source: Ops 43 T8, 2026-12-10]
 - **Render the pages a change reaches, not only the ones its tests cover.** Ops 37's tests
   checked the comparison's grouping key, the what-changed text and the verdict logic, but
   Codex found the comparison's visible cell, the methodology worked example and cached
