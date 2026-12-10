@@ -110,3 +110,21 @@ Dev, 2026-12-09 (full list in `engineering-findings.yaml`,
 - `rescore.py`: the Ops 37 repair generalized per model; only the named old version.
 - Not verified: production (T8), and a mixed pair on live data (none exists today).
 - QSR FY2014's new flag is accepted as model output; check the wording you would want.
+
+### Review findings — 2026-12-09
+
+- [x] **Blocking, AC 1:** `docs/diagrams/03-data-pipeline.md:65` named
+  `beneish_v1` as the active scorer spec. `/architecture` renders this source;
+  corrected to `beneish_v2`.
+- [ ] **Should-fix:** `backend/formulas/specs/beneish_v2.yaml:21` publishes two
+  possible margin bases without the neither-year fallback condition, the mixed-pair
+  withholding rule or its caveat. The full policy block is not returned by the
+  methodology API, so the public explanation is incomplete.
+- [ ] **Should-fix:** `backend/scoring/rescore.py:89` has no command-level regression
+  for its new stale-Beneish repair call. The direct helper test remains green when
+  that call is deleted, and the existing command test seeds no stale run.
+- [ ] **Blocking, AC 5:** the verification identifies SHOP FY2022's rounding gap
+  without reporting its before/after result; the story also describes both KO
+  changes as negative although FY2017 increases by 0.000024.
+- [ ] **Blocking, AC 8:** the recorded QSR browser check uses FY2020, while the
+  criterion requires FY2019. Verify the requested year and record its score and caveat.
