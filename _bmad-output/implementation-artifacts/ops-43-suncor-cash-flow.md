@@ -88,8 +88,8 @@ Two messages on Suncor's report describe a condition the filing does not have.
 - [x] T4 Dev re-canonicalize; row-for-row no-change comparison (AC 3).
 - [x] T5 Dev rescore and `make reverse-dcf`; list every Suncor run whose applicability or
       caveat changed; confirm aggregates unchanged (AC 4).
-- [ ] T6 Dev API and browser check of SU, CCJ and BCE (AC 7); golden page check.
-- [ ] T7 Checks after the last edit, mutations, PR closing #248, Codex one-liner (AC 8).
+- [x] T6 Dev API and browser check of SU, CCJ and BCE (AC 7); golden page check.
+- [x] T7 Checks after the last edit, mutations, PR closing #248, Codex one-liner (AC 8).
 - [ ] T8 After merge, with a yes for each step: production deploy, `make prod-recanonicalize`,
       `make prod-rescore`, `make prod-reverse-dcf`, then verify SU on the production API
       and page (wake the API first, then load twice; see the 2026-12-10 learning).
@@ -112,8 +112,36 @@ Dev, 2026-12-10:
   the cash-flow sentence and keeps its cost-of-sales and depreciation caveats. No other
   filer changed. Stored reverse DCF (reverse_dcf_v2, the served version): SU FY2025
   "ThesisTrace has no mapped capital-expenditure figure for this year, so it cannot
-  calculate free cash flow"; CCJ and BCE still resolve.
+  calculate free cash flow"; CCJ and BCE still resolve. The superseded reverse_dcf_v1
+  row keeps the old wording and is not served (`load_reverse_dcf` filters on the spec).
+- **T6 rendered.** API :8001 and browser :3001 from this worktree. /company/SU: the
+  valuation card reads "There is no answer for FY2025: ThesisTrace has no mapped
+  capital-expenditure figure for this year, so it cannot calculate free cash flow."; the
+  Sloan card (-0.08, Low accruals) shows no caveat; the Beneish card keeps only the
+  cost-of-sales and depreciation caveats; versions list concepts_v22. /company/CCJ
+  (x1.9, 14.1%/yr) and /company/BCE still solve the reverse DCF with the 35-setting
+  grid. Golden page check against the dev API: 188 scores read, 0 failed.
+- **T7 checks after the last edit.** Backend 1395 passed, ruff clean; web 426 passed,
+  eslint clean, tsc clean. `test_ifrs_degradation`'s Suncor test pinned the old caveat on
+  Sloan; it now pins the new truth both ways (Sloan not caveated, Beneish still caveated
+  for inventories and impairment, no run cites "before interest and taxes").
+- **Mutations, all caught:**
+  1. v5 flag restored on the CFO fallback -> `test_suncor_operating_cash_flow_fallback_is_like_for_like_from_v5`,
+     `test_suncor_runs_are_caveated_only_for_non_comparable_inputs`.
+  2. overview passes no missing inputs -> `test_a_filer_whose_model_does_not_apply_still_stores_a_row`.
+  3. overview swaps the two labels' operands -> the same store test.
+  4. solver keeps "free cash flow" among the other operands -> 4 parametrized
+     `test_missing_free_cash_flow_names_the_unmapped_input` cases + the store test.
+  5. " or " join becomes " and " -> the both-missing case.
+  6. prod `reverse-dcf` runs `scoring.rescore` -> `test_reverse_dcf_materializes_from_stored_facts_on_production`.
+  7. `reverse-dcf` dropped from WRITES -> `test_a_write_refuses_without_yes_before_reading_any_credential[reverse-dcf]`.
 
 ## Review focus
 
-(filled in before review)
+- The mapping change rests on Suncor's statements (T1), not on the tag. Check the
+  evidence in the finding and that ifrs-full_v5 differs from v4 only in the CFO fallback.
+- T4's 93 provenance-only differences: values identical, explained by Ops 32/33 rules
+  meeting rows concepts_v21 retained. Confirm the explanation, not just the count.
+- The reverse-DCF reason is stored; production needs `make prod-reverse-dcf` (new) after
+  the rescore, or the old sentence stays until the nightly pipeline.
+- Not verified: any IFRS filer other than Suncor reaching the CFO fallback (none today).
