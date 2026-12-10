@@ -1,6 +1,6 @@
 # Ops 42: Beneish's gross-margin index compares like with like
 
-Status: in-progress
+Status: review
 Date: 2026-12-09
 Issue: closes #247 (M3: v1.0 released, due 2027-01-15). Release blocker for #194.
 
@@ -39,6 +39,9 @@ no cogs, so that pair is unavailable either way.
 - No mapping or derivation change. No EDGAR fetch: stored facts and the audit's statement
   figures suffice.
 - Other Beneish indices are untouched. The Ops 41 flagged-cost caveat path is unchanged.
+- Years that become computable because gross profit was filed while cogs is unmapped
+  (NKE FY2012-2017, QSR FY2014) are kept (Lawrence, 2026-12-09). QSR FY2014's flag is
+  acquisition-driven; an acquisition-year caveat is backlog, not this story.
 
 ## Acceptance criteria
 
@@ -59,9 +62,11 @@ no cogs, so that pair is unavailable either way.
 6. **Rescore on dev.** Every current Beneish run is on beneish_v2 afterwards (including
    first years a normal rescore skips, if any); every changed M and caveat is listed in
    the finding with its before/after values.
-7. **Golden and page checks.** Golden entries affected by the change are updated to
-   literals reproduced from the statements, and the page check passes. CCJ FY2017 and
-   FY2018 are pinned to the statements.
+7. **Golden and page checks.** The golden page check passes against the dev API, and
+   CCJ FY2017 and FY2018 are pinned to the statement figures in unit tests (literals
+   from independent arithmetic). A `render_checks` entry needs all four models'
+   independently derived values, which is more than this story's figure; none of the
+   existing golden years changes.
 8. **Live verification.** Dev API and browser: CCJ FY2018 and QSR FY2019 show the new
    score and caveat. Recorded in `engineering-findings.yaml`.
 9. **Checks after the last edit** (`make test`, `make lint`, `make web-test`), with each
@@ -69,14 +74,39 @@ no cogs, so that pair is unavailable either way.
 
 ## Tasks
 
-- [ ] T1 `beneish_v2.yaml` (rule, caveat text, version); runner and methodology on v2 (AC 1).
-- [ ] T2 Engine: per-pair GMI basis and per-pair caveat (AC 2-4).
-- [ ] T3 Unit tests with literal values: CCJ FY2018 filed pair, QSR-shaped rebuilt pair,
+- [x] T1 `beneish_v2.yaml` (rule, caveat text, version); runner and methodology on v2 (AC 1).
+- [x] T2 Engine: per-pair GMI basis and per-pair caveat (AC 2-4).
+- [x] T3 Unit tests with literal values: CCJ FY2018 filed pair, QSR-shaped rebuilt pair,
       mixed pair, zero denominator, unchanged control (AC 2-5).
-- [ ] T4 Dev rescore; confirm no beneish_v1 run is still current; list every changed
+- [x] T4 Dev rescore; confirm no beneish_v1 run is still current; list every changed
       run (AC 6).
-- [ ] T5 Golden data and the page check (AC 7).
-- [ ] T6 Dev API and browser check of CCJ and QSR; record the finding (AC 8).
-- [ ] T7 Checks after the last edit, mutations, PR closing #247, Codex one-liner (AC 9).
+- [x] T5 Golden data and the page check (AC 7).
+- [x] T6 Dev API and browser check of CCJ and QSR; record the finding (AC 8).
+- [x] T7 Checks after the last edit, mutations, PR closing #247, Codex one-liner (AC 9).
 - [ ] T8 After merge, with a yes for each step: production deploy, `make prod-rescore`,
       verify CCJ FY2018 and QSR FY2019 on the production API and page.
+
+## Verification
+
+Dev, 2026-12-09 (full list in `engineering-findings.yaml`,
+`beneish_gmi_mixed_gross_margin_bases`):
+
+- `make rescore` twice; the second after the stale-run repair. 229/229 current Beneish
+  runs on beneish_v2 (7 first years had stayed on v1 after the first pass).
+- CCJ FY2018 -1.781360 -> **-2.353301** (GMI 2.513784 -> 1.430563); FY2017 -2.295528 ->
+  -2.308201. Both reproduced by independent arithmetic on the stored statement figures,
+  which also reproduces the stored v1 values exactly.
+- QSR FY2017-2020: M unchanged, now `computed_with_caveat`. CPB and ZTS: M unchanged,
+  caveat reworded. KO FY2017/2018: rounding-only changes (-0.000024).
+- Newly scored, kept: NKE FY2012-2017; QSR FY2014 at -1.054485 (flagged; acquisition).
+- Golden page check (CPB, QSR, ZTS): 188 scores read, 0 failed.
+- API :8001 and browser :3001: CCJ FY2018 -2.35 / FY2017 -2.31 with GMI sources "Gross
+  profit"; QSR's Beneish card shows the caveat.
+
+## Review focus
+
+- `beneish.py`: `rebuilt_margin` and the per-pair caveat. A mixed pair relies on the
+  filed path reading the missing gross profit (no explicit raise; M2 covers it).
+- `rescore.py`: the Ops 37 repair generalized per model; only the named old version.
+- Not verified: production (T8), and a mixed pair on live data (none exists today).
+- QSR FY2014's new flag is accepted as model output; check the wording you would want.
