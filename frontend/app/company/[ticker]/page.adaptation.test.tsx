@@ -21,7 +21,11 @@ function overview(models: string[], range = false) {
     verdict: models.map((model) => range && model === "piotroski"
       ? {
           ...verdict(model), aggregate_value: null, applicability: "insufficient_data",
-          missing_signals: ["roa_increasing"], score_range: { low: 7, high: 8 },
+          missing_signals: ["roa_increasing"],
+          score_range: {
+            low: 7, high: 8, passed: 7, failed: 1, unavailable: 1,
+            unavailable_signals: ["roa_increasing"],
+          },
         }
       : verdict(model)),
     scores: [],
@@ -63,7 +67,7 @@ describe("the report says the F-Score is adapted (Ops 39b)", () => {
     const { container } = await renderReport();
     const note = screen.getByTestId("piotroski-adaptation");
     expect(note.textContent).toBe(
-      "The Piotroski score is a ThesisTrace adaptation of the Piotroski F-Score: two of its variable definitions differ from the paper.",
+      "This report uses the ThesisTrace adaptation of the Piotroski F-Score.",
     );
     const link = screen.getByRole("link", { name: "ThesisTrace adaptation of the Piotroski F-Score" });
     expect(link.getAttribute("href")).toBe("/methodology/piotroski#adaptation");

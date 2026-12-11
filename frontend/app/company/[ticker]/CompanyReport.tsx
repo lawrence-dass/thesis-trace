@@ -517,11 +517,11 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
             {/* Introduce the adaptation before the verdict names the model (Ops 39b). */}
             {data.verdict.some((v) => v.model === "piotroski") ? (
               <p className="text-sm text-[var(--color-ink-faint)]" data-testid="piotroski-adaptation">
-                The Piotroski score is a{" "}
+                This report uses the{" "}
                 <a className="underline text-[var(--color-brand-link)]" href="/methodology/piotroski#adaptation">
                   ThesisTrace adaptation of the Piotroski F-Score
                 </a>
-                : two of its variable definitions differ from the paper.
+                .
               </p>
             ) : null}
             {/* Story 10.2: the at-a-glance hero — four independent axes,

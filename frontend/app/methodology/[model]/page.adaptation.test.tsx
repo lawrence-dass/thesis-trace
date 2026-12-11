@@ -39,7 +39,7 @@ describe("the Piotroski adaptation section (Ops 39b)", () => {
     expect(section).not.toBeNull();
     expect(section!.querySelector("h2")?.textContent).toBe("How ThesisTrace adapts the F-Score");
     const text = section!.textContent ?? "";
-    expect(text).toContain("a ThesisTrace adaptation of the Piotroski F-Score");
+    expect(text).toContain("Its adaptation uses closing total assets, the net change in shares outstanding and reported net income.");
     for (const key of [
       "roa_positive", "roa_increasing", "accruals", "leverage_decreasing",
       "asset_turnover_increasing", "shares_not_diluted",

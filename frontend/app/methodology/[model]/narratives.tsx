@@ -228,9 +228,9 @@ export const ADAPTATION: Record<string, { heading: string; body: ReactNode }> = 
     body: (
       <>
         <p>
-          The scores on this site are a ThesisTrace adaptation of the Piotroski F-Score. The
-          nine tests and the 0–9 total are Piotroski&rsquo;s. Two of his variable definitions
-          are changed, and they can change a result.
+          ThesisTrace uses the Piotroski F-Score&rsquo;s nine-test structure and 0–9 scale.
+          Its adaptation uses closing total assets, the net change in shares outstanding and
+          reported net income.
         </p>
         <h3 className="font-semibold text-[var(--color-ink)]">1. Closing total assets</h3>
         <p>
@@ -247,9 +247,8 @@ export const ADAPTATION: Record<string, { heading: string; body: ReactNode }> = 
           assets in its text (p. 8) and average assets in its Table 1 (p. 13).
         </p>
         <p>
-          Only three tests can come out differently: the return-on-assets trend, leverage and
-          asset turnover. The other tests compare two figures over the same total assets, so
-          which total is used cannot change their result.
+          When the asset figures are available and positive, changing the denominator can
+          reverse the return-on-assets trend, leverage and asset turnover tests.
         </p>
         <p>
           <span className="font-semibold text-[var(--color-ink)]">Example: Zoetis FY2025.</span>{" "}
@@ -266,19 +265,16 @@ export const ADAPTATION: Record<string, { heading: string; body: ReactNode }> = 
           ({mono("shares_not_diluted")}). A company that issued shares but bought back more
           passes here, and would fail in the paper.
         </p>
-        <h3 className="font-semibold text-[var(--color-ink)]">Also</h3>
+        <h3 className="font-semibold text-[var(--color-ink)]">Reported net income</h3>
         <p>
-          The paper uses net income before extraordinary items. ThesisTrace uses net income.
-          US GAAP dropped extraordinary items for fiscal years starting after 15 December 2015
-          and IFRS does not allow them, so the two differ only in older US GAAP years that
-          reported such an item.
+          Piotroski uses net income before extraordinary items (p. 7). ThesisTrace uses
+          reported net income.
         </p>
         <p>
-          Using the paper&rsquo;s denominators would change the return-on-assets trend result in
-          20 of the 168 company-years where it can be compared, across the 13 companies this
-          site covers. That change is being
-          evaluated and is not applied. Every score on this site uses the method described
-          here.
+          A December 2026 comparison across 13 companies found that switching to
+          beginning-of-year assets for return on assets would change the trend result in
+          20 of the 168 company-years with comparable data. That switch is under evaluation.
+          The published scores use closing total assets.
         </p>
         <p className="text-xs text-[var(--color-ink-faint)]">
           Source: Piotroski, J. (2000), &ldquo;Value Investing: The Use of Historical Financial
