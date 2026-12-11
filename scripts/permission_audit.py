@@ -49,8 +49,8 @@ def _main_checkout() -> Path:
 TRANSCRIPTS = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(_main_checkout()))
 
 
-def _guard_shapes() -> tuple[tuple[str, re.Pattern[str]], ...]:
-    """The shapes the PreToolUse hook refuses, read from the hook itself (2026-12-10).
+def _load_guard():
+    """Load the PreToolUse hook so measurement uses exactly the same matching rules.
 
     Measured and refused from ONE definition: the 2026-10-08 table had no row for the
     `VAR=` prefix that replaced `cd`, so 60% of later prompts hid inside "3+-segments".
@@ -59,10 +59,11 @@ def _guard_shapes() -> tuple[tuple[str, re.Pattern[str]], ...]:
     spec = importlib.util.spec_from_file_location("command_shape_guard", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return tuple((label, pattern) for label, pattern, _why, _instead in module.SHAPES)
+    return module
 
 
-SHAPES: tuple[tuple[str, re.Pattern[str]], ...] = _guard_shapes() + (
+GUARD = _load_guard()
+AUDIT_SHAPES: tuple[tuple[str, re.Pattern[str]], ...] = (
     # `../`, a sibling checkout such as /…/ThesisTrace-bmad-upgrade, temp dirs, and
     # Claude's own transcript store.
     ("path-outside-project", re.compile(r"\.\./|/ThesisTrace-|/private/tmp|/\.claude/projects/")),
@@ -136,7 +137,8 @@ def main(argv: list[str]) -> int:
         if name != "Bash":
             continue
         totals[group] += 1
-        for label, pattern in SHAPES:
+        shape_counts[group].update(label for label, _, _ in GUARD.matching_shapes(text))
+        for label, pattern in AUDIT_SHAPES:
             if pattern.search(text):
                 shape_counts[group][label] += 1
 
@@ -144,7 +146,8 @@ def main(argv: list[str]) -> int:
           f"({sum(1 for n, _ in manual_calls if n == 'AskUserQuestion')} were questions, not permissions)")
     print(f"bash calls: {totals['manual']} manual, {totals['auto']} auto-approved\n")
     print(f"{'shape':24} {'manual':>8} {'auto':>8}")
-    for label, _ in SHAPES:
+    labels = [label for label, *_ in GUARD.SHAPES] + [label for label, _ in AUDIT_SHAPES]
+    for label in labels:
         m = shape_counts["manual"][label]
         a = shape_counts["auto"][label]
         print(f"{label:24} {100 * m // max(totals['manual'], 1):7}% {100 * a // max(totals['auto'], 1):7}%")

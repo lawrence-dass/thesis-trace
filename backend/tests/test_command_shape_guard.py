@@ -67,6 +67,8 @@ def test_refuses_shapes_that_need_a_manual_approval(command, label):
         "ls -la /Users/x/ThesisTrace/.claude/hooks/",
         # Words that only CONTAIN the refused shapes are fine.
         "grep -n 'for t in' /Users/x/script.sh",
+        "rg -F '$(cat <<' CLAUDE.md",
+        r'rg -F "\$(cat <<" CLAUDE.md',
         "echo cd-prefix",
         "make py F=scripts/x.py",
         "forecast --help",

@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from collections.abc import Iterator
 
 # (label, pattern, why it is refused, what to do instead)
 SHAPES: tuple[tuple[str, re.Pattern[str], str, str], ...] = (
@@ -54,17 +55,49 @@ SHAPES: tuple[tuple[str, re.Pattern[str], str, str], ...] = (
 )
 
 
+def _has_heredoc_substitution(command: str, pattern: re.Pattern[str]) -> bool:
+    """Find the substitution opener without treating quoted search text as shell code."""
+    quote = None
+    index = 0
+    while index < len(command):
+        char = command[index]
+        if char == "\\" and quote != "'":
+            index += 2
+            continue
+        if char == quote:
+            quote = None
+        elif quote is None and char in ("'", '"'):
+            quote = char
+        elif char == "$" and quote != "'" and pattern.match(command, index):
+            return True
+        index += 1
+    return False
+
+
+def matching_shapes(command: str) -> Iterator[tuple[str, str, str]]:
+    """Yield the definitions of the shapes this command would be refused for."""
+    for label, pattern, why, instead in SHAPES:
+        matched = (
+            _has_heredoc_substitution(command, pattern)
+            if label == "heredoc-substitution"
+            else pattern.search(command) is not None
+        )
+        if matched:
+            yield label, why, instead
+
+
 def refusal(command: str) -> str | None:
     """The message for a refused command, or None when its shape is fine."""
-    for label, pattern, why, instead in SHAPES:
-        if pattern.search(command):
-            return (
-                f"Refused by .claude/hooks/command_shape_guard.py ({label}): this command {why}. "
-                "A permission rule matches from the start of a command, so this shape would need "
-                f"Lawrence to approve it by hand. {instead} "
-                "See CLAUDE.md, 'Command shapes that defeat auto mode'."
-            )
-    return None
+    match = next(matching_shapes(command), None)
+    if match is None:
+        return None
+    label, why, instead = match
+    return (
+        f"Refused by .claude/hooks/command_shape_guard.py ({label}): this command {why}. "
+        "A permission rule matches from the start of a command, so this shape would need "
+        f"Lawrence to approve it by hand. {instead} "
+        "See CLAUDE.md, 'Command shapes that defeat auto mode'."
+    )
 
 
 def main() -> int:
