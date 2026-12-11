@@ -8069,14 +8069,16 @@ piotroski_adaptation_disclosed:
     13 production filers, matching the audit. Per filer: AAPL 2, BCE 1, CCJ 0, CP 2,
     CPB 2, KO 0, MSFT 2, NVDA 1, OTEX 3, QSR 2, SHOP 1, SU 0, ZTS 4.
     Browser, 2026-12-10 (worktree servers :8001/:3001): ZTS (range year 5-6) and QSR
-    (range 6-7) and KO (complete, 7, dark theme) each show the adaptation note once,
-    above the model cards and before any Piotroski figure; the glyph's axis label and the
-    rewards-risks rule sentence name Piotroski earlier only in passing. The link lands on
+    (range 6-7) and KO (complete, 7, dark theme) each show the adaptation note once.
+    The first version placed it below the verdict glyph, whose axis label named Piotroski
+    first; Codex's review moved it above the glyph (ed8f64f), and a re-render of ZTS at
+    2ad5c35 confirmed it is now the report's first text naming Piotroski. The link lands on
     /methodology/piotroski#adaptation with the heading below the sticky header (needed
     scroll-mt-20; scroll-mt-6 hid it). Section read in light and dark.
   fix: >
-    Disclosure only (Lawrence's #244 scope): report note at the first sentence naming the
-    models, methodology section "How ThesisTrace adapts the F-Score".
+    Disclosure only (Lawrence's #244 scope): a report note above the verdict glyph, the
+    first mention of the model, and the methodology section "How ThesisTrace adapts the
+    F-Score".
     backend/tests/test_piotroski_adaptation.py pins the closing-asset and net-share
     behaviour the section describes. No score, spec or mapping changed. Moving to the
     paper's denominators is deferred to a backlog issue.

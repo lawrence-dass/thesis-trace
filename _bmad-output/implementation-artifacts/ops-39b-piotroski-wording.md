@@ -140,11 +140,13 @@ version changes.
 
 Recorded in `engineering-findings.yaml` (`piotroski_adaptation_disclosed`). The audit's
 "20 company-years" re-derived from the dev store: 20 of 168 across the 13 production
-filers (24 of 184 with NKE). First mention, as rendered: the glyph's axis label and the
-rewards-risks rule sentence name Piotroski in passing; the adaptation note is the first
-sentence about the score and sits above every Piotroski figure. The browser check found
-one defect, fixed: the section anchor's `scroll-mt-6` left its heading under the sticky
-header. Backlog: #261 (method change). README follow-up noted on #194. Suite counts and
+filers (24 of 184 with NKE). First mention: the first version put the note below the
+verdict glyph, whose axis label already named Piotroski. Codex's review (blocking) moved
+it above the glyph in ed8f64f, and a re-render of ZTS at 2ad5c35 confirmed the note is
+now the first text naming Piotroski. The same review counted three differences against
+the copy's "two" (248c88c) and replaced the plain anchor with Next's Link, which
+`make web-lint` requires (2ad5c35). The browser check found one defect, fixed: the
+section anchor's `scroll-mt-6` left its heading under the sticky header. Backlog: #261 (method change). README follow-up noted on #194. Suite counts and
 mutations are in the PR body.
 
 ## Dev Notes
