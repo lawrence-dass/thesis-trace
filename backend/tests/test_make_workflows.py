@@ -36,12 +36,16 @@ def stub_tools(tmp_path):
 
 @pytest.fixture
 def repo(tmp_path):
+    return make_repo(tmp_path, BASE_ENV)
+
+
+def make_repo(tmp_path, committed_env):
     path = tmp_path / "main"
     path.mkdir()
     shutil.copyfile(ROOT / "Makefile", path / "Makefile")
     (path / "frontend").mkdir()
     (path / "backend").mkdir()
-    (path / NEXT_ENV).write_text(BASE_ENV)
+    (path / NEXT_ENV).write_text(committed_env)
     (path / "backend/file").write_text("base\n")
     (path / ".gitignore").write_text(".worktrees/\n.env\n")
     command(path, "git", "init", "-qb", "main")
@@ -100,6 +104,38 @@ def test_worktree_rm_removes_only_generated_changes_and_keeps_branch(repo, workt
 
     assert not worktree.exists()
     command(repo, "git", "show-ref", "--verify", "refs/heads/story")
+
+
+# This repository's main commits the `next dev` form, and `next build` rewrites it to the
+# `.next/types` form: the direction the fixtures above do not cover. Reproduced 2026-12-11
+# with `make web-build` in a fresh worktree, which worktree-rm then refused to remove.
+def test_worktree_rm_removes_the_build_rewrite_of_a_dev_committed_file(tmp_path):
+    repo = make_repo(tmp_path, DEV_ENV)
+    worktree = repo / ".worktrees/story"
+    command(repo, "git", "worktree", "add", "-qb", "story", str(worktree))
+    (worktree / NEXT_ENV).write_text(
+        'import "./.next/types/routes.d.ts";\nimport "./.next/types/root-params.d.ts";\n'
+    )
+
+    command(repo, "make", "worktree-rm", "NAME=story")
+
+    assert not worktree.exists()
+
+
+def test_worktree_rm_preserves_a_manual_edit_to_a_dev_committed_file(tmp_path):
+    repo = make_repo(tmp_path, DEV_ENV)
+    worktree = repo / ".worktrees/story"
+    command(repo, "git", "worktree", "add", "-qb", "story", str(worktree))
+    edited = (
+        'import "./.next/types/routes.d.ts";\nimport "./.next/types/root-params.d.ts";\n'
+        "// manual change\n"
+    )
+    (worktree / NEXT_ENV).write_text(edited)
+
+    result = command(repo, "make", "worktree-rm", "NAME=story", check=False)
+
+    assert result.returncode != 0
+    assert (worktree / NEXT_ENV).read_text() == edited
 
 
 @pytest.mark.parametrize("web_ok", [True, False])

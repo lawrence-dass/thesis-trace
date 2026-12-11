@@ -142,7 +142,9 @@ worktree:  ## New story checkout from origin/main: make worktree NAME=ops-45-dcf
 	echo "ready: $$dir on $$branch"
 
 # Discard only Next's exact generated import changes, and only in an otherwise clean
-# worktree. Git refuses to remove a checkout with any other uncommitted work.
+# worktree. Git refuses to remove a checkout with any other uncommitted work. `next dev`
+# writes the `.next/dev/types` imports and `next build` / type generation the `.next/types`
+# ones; main commits the dev form, so either direction counts as generated.
 worktree-rm:  ## Remove a merged story checkout: make worktree-rm NAME=ops-45-dcf-label (keeps the branch)
 	@$(call valid_name)
 	@$(worktree_paths); file=frontend/next-env.d.ts; \
@@ -152,10 +154,12 @@ worktree-rm:  ## Remove a merged story checkout: make worktree-rm NAME=ops-45-dc
 	  changes=$$(git -C "$$dir" status --porcelain -- . ":(exclude)$$file") && [ -z "$$changes" ] && \
 	  git -C "$$dir" diff --cached --quiet -- "$$file" && \
 	  mode_changes=$$(git -C "$$dir" diff --summary -- "$$file") && [ -z "$$mode_changes" ] && \
-	  git -C "$$dir" show "HEAD:$$file" | \
-	    sed -E 's#^import "\./\.next/types/(routes|root-params)\.d\.ts";$$#import "./.next/dev/types/\1.d.ts";#' | \
-	    cmp -s - "$$dir/$$file" && \
-	  git -C "$$dir" restore --worktree -- "$$file"; \
+	  norm='s#^import "\./\.next/dev/types/(routes|root-params)\.d\.ts";$$#import "./.next/types/\1.d.ts";#' && \
+	  generated=$$(mktemp) && sed -E "$$norm" "$$dir/$$file" > "$$generated" && \
+	  if git -C "$$dir" show "HEAD:$$file" | sed -E "$$norm" | cmp -s - "$$generated"; then \
+	    git -C "$$dir" restore --worktree -- "$$file"; \
+	  fi; \
+	  rm -f "$$generated"; \
 	fi; \
 	git -C "$$main" worktree remove "$$dir" && echo "removed: $$dir"
 
