@@ -1,6 +1,6 @@
 # Ops 39b: the report and methodology say the Piotroski score is ThesisTrace's adaptation
 
-Status: ready-for-dev
+Status: review
 Date: 2026-12-10
 Issue: closes #244 (M3: v1.0 released, due 2027-01-15). Release blocker for #194.
 
@@ -99,42 +99,53 @@ version changes.
 
 ## Tasks
 
-- [ ] T1 Ground the copy.
-  - [ ] Read Piotroski's variable definitions (paper p.15, the issue's link) and record
+- [x] T1 Ground the copy.
+  - [x] Read Piotroski's variable definitions (paper p.15, the issue's link) and record
         the denominator he uses for ROA, CFO, ΔLEVER and ΔTURN, and his EQ_OFFER
         definition, with page numbers. **Needs one web domain:
         `oldschoolvalue.s3.amazonaws.com`** (ask in the single permission request).
-  - [ ] Re-derive ZTS FY2024/FY2025 net income, total assets and both ROAs from the dev
+  - [x] Re-derive ZTS FY2024/FY2025 net income, total assets and both ROAs from the dev
         DB with a scratch script (`make py F=`), both closing- and beginning-asset, and
         confirm the audit's four percentages.
-  - [ ] Render the ZTS report and note which element is the first mention (AC 1).
-- [ ] T2 Backend behaviour tests (AC 4), literals only. Mutate: switch one denominator to
+  - [x] Render the ZTS report and note which element is the first mention (AC 1).
+- [x] T2 Backend behaviour tests (AC 4), literals only. Mutate: switch one denominator to
       the prior year's assets in `piotroski.py`, confirm the new test fails, restore.
-- [ ] T3 Methodology section (AC 2, AC 3) in `narratives.tsx` / `page.tsx`, with tests
+- [x] T3 Methodology section (AC 2, AC 3) in `narratives.tsx` / `page.tsx`, with tests
       (AC 6).
-- [ ] T4 Report first mention (AC 1), with tests (AC 6).
-- [ ] T5 Live-data DoD.
-  - [ ] (1) `engineering-findings.yaml`: check for an existing Piotroski-denominator entry
+- [x] T4 Report first mention (AC 1), with tests (AC 6).
+- [x] T5 Live-data DoD.
+  - [x] (1) `engineering-findings.yaml`: check for an existing Piotroski-denominator entry
         before writing a new one.
-  - [ ] (2) No EDGAR fetch: the story changes no mapping or figure, and the ZTS operands
+  - [x] (2) No EDGAR fetch: the story changes no mapping or figure, and the ZTS operands
         come from the dev store's already-ingested facts (T1). State this in the record.
-  - [ ] (3)-(4) Not applicable: no coverage gap is being fixed and no golden entry is
+  - [x] (3)-(4) Not applicable: no coverage gap is being fixed and no golden entry is
         written.
-  - [ ] (5) Browser: ZTS report (range year, Ops 37 path) and QSR report (complete year,
+  - [x] (5) Browser: ZTS report (range year, Ops 37 path) and QSR report (complete year,
         the methodology worked example's subject), plus `/methodology/piotroski`, in
         light and dark themes. Confirm the link lands on the new section.
-  - [ ] (6) Record the verification in `engineering-findings.yaml`
+  - [x] (6) Record the verification in `engineering-findings.yaml`
         (`piotroski_adaptation_disclosed`), including the paper's definitions from T1.
-  - [ ] (7) Triage anything found: blocking only if it contradicts these ACs or is a
+  - [x] (7) Triage anything found: blocking only if it contradicts these ACs or is a
         wrong figure already on a page.
-- [ ] T6 File the deferred method change as a backlog issue (`enhancement`, no milestone):
+- [x] T6 File the deferred method change as a backlog issue (`enhancement`, no milestone):
       "Evaluate Piotroski's beginning/average-asset denominators and a filed issuance
       measure", citing the 20 company-years and ZTS. Link it from the methodology
       section's AC 2(d) sentence only if that sentence doesn't then promise a date.
-- [ ] T7 `sprint-status.yaml`: add `ops-39b-piotroski-wording: review` when the PR opens.
+- [x] T7 `sprint-status.yaml`: add `ops-39b-piotroski-wording: review` when the PR opens.
 - [ ] T8 Checks after the last edit (AC 7), PR closing #244 with suite counts and
       mutations, Codex one-liner. After merge: frontend-only deploy (no data step), then
       check the production report and methodology page.
+
+## Verification
+
+Recorded in `engineering-findings.yaml` (`piotroski_adaptation_disclosed`). The audit's
+"20 company-years" re-derived from the dev store: 20 of 168 across the 13 production
+filers (24 of 184 with NKE). First mention, as rendered: the glyph's axis label and the
+rewards-risks rule sentence name Piotroski in passing; the adaptation note is the first
+sentence about the score and sits above every Piotroski figure. The browser check found
+one defect, fixed: the section anchor's `scroll-mt-6` left its heading under the sticky
+header. Backlog: #261 (method change). README follow-up noted on #194. Suite counts and
+mutations are in the PR body.
 
 ## Dev Notes
 
