@@ -3,6 +3,7 @@
 // explanation. Presentation only — renders exactly what the read API returns,
 // no scoring logic (AD-8).
 
+import Link from "next/link";
 import AddToCompare from "../../components/AddToCompare";
 import { ReportNav, type ReportSection } from "../../components/ReportNav";
 import { WhatChanged, type Changes } from "../../components/WhatChanged";
@@ -518,9 +519,9 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
             {data.verdict.some((v) => v.model === "piotroski") ? (
               <p className="text-sm text-[var(--color-ink-faint)]" data-testid="piotroski-adaptation">
                 This report uses the{" "}
-                <a className="underline text-[var(--color-brand-link)]" href="/methodology/piotroski#adaptation">
+                <Link className="underline text-[var(--color-brand-link)]" href="/methodology/piotroski#adaptation">
                   ThesisTrace adaptation of the Piotroski F-Score
-                </a>
+                </Link>
                 .
               </p>
             ) : null}
