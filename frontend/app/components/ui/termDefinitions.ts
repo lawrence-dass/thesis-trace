@@ -36,7 +36,7 @@
 //
 // v5 (Ops 45, #250) rewords two: "implied-growth-rate" no longer calls the model a
 // standard DCF (accuracy audit finding 5), and "free-cash-flow" says the measure is
-// ThesisTrace's simplified one, after lenders where interest sits in operating cash flow.
+// ThesisTrace's simplified one, reduced by interest when it sits in operating cash flow.
 export const TERM_DEFINITIONS_VERSION = "v5";
 
 export const TERM_DEFINITIONS = {
@@ -81,7 +81,7 @@ export const TERM_DEFINITIONS = {
   "terminal-growth": "The growth rate cash flows are assumed to keep compounding at forever, past the modeled horizon. Small changes here move the answer a lot — which is why it's shown as a labelled assumption, not hidden inside the figure.",
   "reverse-dcf-horizon": "How many years of explicit growth the model solves for before switching to the terminal growth rate.",
   "sensitivity-range": "How much the implied growth rate moves across a grid of alternative discount-rate and terminal-growth assumptions. The range is the honest answer — a single number here would claim a precision the exercise doesn't have.",
-  "free-cash-flow": "Here, cash from operations minus capital expenditure — ThesisTrace's simplified measure of the cash a company generates after reinvesting in itself. Where operating cash flow already includes interest paid, it is the cash left after lenders are paid.",
+  "free-cash-flow": "Cash from operations minus capital expenditure. This is ThesisTrace's simplified measure for the reverse DCF. If operating cash flow includes interest payments, those payments have already reduced this measure.",
   "enterprise-value": "Market capitalisation plus total debt minus cash and equivalents — what it would cost to acquire the whole business, not just its equity.",
 
   // Acquired-brands jargon (Story 13.7b). Accounting terms a filer's own intangible-asset

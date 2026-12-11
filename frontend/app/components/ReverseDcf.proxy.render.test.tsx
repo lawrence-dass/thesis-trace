@@ -118,8 +118,11 @@ describe("hover definitions (Ops 45)", () => {
     );
   });
 
-  it("calls free cash flow ThesisTrace's simplified measure, after lenders where interest is inside", () => {
-    expect(TERM_DEFINITIONS["free-cash-flow"]).toContain("ThesisTrace's simplified measure");
-    expect(TERM_DEFINITIONS["free-cash-flow"]).toContain("the cash left after lenders are paid");
+  it("explains that interest payments can reduce ThesisTrace's simplified measure", () => {
+    expect(TERM_DEFINITIONS["free-cash-flow"]).toBe(
+      "Cash from operations minus capital expenditure. This is ThesisTrace's simplified measure " +
+      "for the reverse DCF. If operating cash flow includes interest payments, those payments " +
+      "have already reduced this measure.",
+    );
   });
 });
