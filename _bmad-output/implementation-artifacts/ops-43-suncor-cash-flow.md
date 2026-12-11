@@ -1,6 +1,6 @@
 # Ops 43: Suncor's cash-flow messages name the actual evidence
 
-Status: review
+Status: done
 Date: 2026-12-10
 Issue: #248 (M3, blocks #194). Accuracy audit finding 9.
 
@@ -93,11 +93,46 @@ Two messages on Suncor's report describe a condition the filing does not have.
 - [x] T7b Review round 1 fixes (see "Review round 1"): `make prod-brands` and
       `make prod-segments`, rebuilt and compared on dev; stored-row tests for every
       missing input; the filing-check script compares only a figure from the same filing.
-- [ ] T8 After merge, with a yes for each step: production deploy, `make prod-recanonicalize`,
+- [x] T8 After merge, with a yes for each step: production deploy, `make prod-recanonicalize`,
       `make prod-brands`, `make prod-segments`, `make prod-rescore`, `make prod-reverse-dcf`,
       then verify on the production API and page (wake the API first, then load twice; see
       the 2026-12-10 learning): SU's valuation reason and Sloan caveat, and Acquired Brands
-      still populated on QSR (4 brands), CPB (10) and ZTS (1).
+      still populated on QSR (4 brands), CPB (10) and ZTS (1). Done 2026-12-10, data steps
+      BEFORE the deploy; see "Production".
+
+## Production
+
+2026-12-10, merge 6863ed8 (#256). **Order changed from the plan: the three data steps ran
+before the deploy.** The new code reads every canonical figure under concepts_v22, so
+deploying first would have left all 13 pages without fundamentals and citations until
+recanonicalize. The data steps only ADD v22 rows (both supersede lookups are scoped to one
+mapping version, `canonicalize.py`), so the live Ops 42 code kept serving v21 throughout,
+and Ops 43 has no migration. Each step had its own yes.
+
+1. `make prod-recanonicalize`: v22 rows for all 13 filers; member facts v21 vs v22
+   IDENTICAL (162 = 162).
+2. `make prod-brands`: CPB, QSR, ZTS written, 0 removed, 0 unresolved. CPB has more rows
+   than dev (57 carrying value vs 48): production holds its FY2026 10-K (Kettle Brand
+   written down $60.0M), which dev does not.
+3. `make prod-segments`: CPB 54 payloads, 0 removed; every segment kind unchanged.
+4. Snapshot of all 13 production overviews (read-only), then deploy
+   `dep-dcddvqmq1p3s73ehh120`, live 17:23:54Z. Before vs after: **2 differences per filer,
+   `footer.mapping_version` v21 -> v22 and the `generation` id**; no figure, band or
+   brand changed.
+5. `make prod-rescore`: 794 runs (Ops 42's 801 included 7 first-year repairs). After-deploy
+   vs after-rescore: SU 20 runs `computed_with_caveat` -> `computed` (Sloan and Piotroski
+   FY2016-2025), Beneish drops the cash-flow sentence, the rewards text drops "(with a
+   caveat)"; AAPL 11, NVDA 171 and SHOP 54 provenance links now cite the year's own filing
+   for the same value (T4's provenance-only rows); every footer's last run. No aggregate or
+   band moved for any filer.
+6. `make prod-reverse-dcf`: 13 filers on reverse_dcf_v2. After-rescore vs after: **one
+   difference, SU's reason**, now "ThesisTrace has no mapped capital-expenditure figure for
+   this year, so it cannot calculate free cash flow".
+
+Pages (thesis-trace.vercel.app, each loaded twice after the API was awake): /company/SU
+shows the new valuation sentence, Sloan -0.08 with no caveat, Beneish with only the
+cost-of-sales and depreciation caveats, versions list concepts_v22 and a 17:40 UTC run;
+/company/QSR and /company/CPB render Acquired Brands in full (CPB with the FY2026 write-down).
 
 ## Verification
 

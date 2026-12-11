@@ -1,6 +1,6 @@
 # Ops 37: an incomplete Piotroski score never shows a definite number
 
-Status: review
+Status: done
 Date: 2026-12-08
 Issue: closes #241 (M3: v1.0 released, due 2027-01-15). Release blocker for #194.
 

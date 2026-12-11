@@ -212,6 +212,84 @@ export const WHY_IT_WORKS: Record<string, ReactNode> = {
   ),
 };
 
+// Ops 39b (#244): where ThesisTrace's implementation departs from the paper's variable
+// definitions. backend/tests/test_piotroski_adaptation.py pins every claim about the
+// scorer made here (closing-asset denominators, net shares), using the ZTS figures
+// below as literals; if the scorer changes, those tests fail and this text must change
+// with them. Page numbers are the printed pages of the Chicago GSB reprint linked below.
+export const PIOTROSKI_PAPER_URL =
+  "https://oldschoolvalue.s3.amazonaws.com/email/piotroski-f-score-paper-2002.pdf";
+
+const mono = (s: string) => <span className="font-mono text-[var(--color-ink)]">{s}</span>;
+
+export const ADAPTATION: Record<string, { heading: string; body: ReactNode }> = {
+  piotroski: {
+    heading: "How ThesisTrace adapts the F-Score",
+    body: (
+      <>
+        <p>
+          ThesisTrace uses the Piotroski F-Score&rsquo;s nine-test structure and 0–9 scale.
+          Its adaptation uses closing total assets, the net change in shares outstanding and
+          reported net income.
+        </p>
+        <h3 className="font-semibold text-[var(--color-ink)]">1. Closing total assets</h3>
+        <p>
+          Where a ratio divides by total assets, ThesisTrace uses total assets at the end of
+          the same fiscal year. Four ratios do this: return on assets ({mono("roa_positive")},{" "}
+          {mono("roa_increasing")}, {mono("accruals")}), cash from operations over assets
+          ({mono("accruals")}), long-term debt over assets ({mono("leverage_decreasing")}) and
+          sales over assets ({mono("asset_turnover_increasing")}).
+        </p>
+        <p>
+          Piotroski divides return on assets, cash flow and accruals by total assets at the{" "}
+          <em>beginning</em> of the year (p. 7), and long-term debt by <em>average</em> total
+          assets (p. 8). For asset turnover the paper gives two definitions: beginning-of-year
+          assets in its text (p. 8) and average assets in its Table 1 (p. 13).
+        </p>
+        <p>
+          When the asset figures are available and positive, changing the denominator can
+          reverse the return-on-assets trend, leverage and asset turnover tests.
+        </p>
+        <p>
+          <span className="font-semibold text-[var(--color-ink)]">Example: Zoetis FY2025.</span>{" "}
+          Net income was $2,486M in FY2024 and $2,673M in FY2025. Closing total assets were
+          $14,237M and $15,467M. Return on assets was therefore 17.46% and then 17.28%. It
+          fell, so {mono("roa_increasing")} fails. Divided by beginning-of-year assets
+          ($14,286M at the end of FY2023, then $14,237M), it would be 17.40% and then 18.78%.
+          That is a rise, and the test would pass.
+        </p>
+        <h3 className="font-semibold text-[var(--color-ink)]">2. Net shares outstanding</h3>
+        <p>
+          Piotroski&rsquo;s equity test passes when the company did not issue common equity in
+          the year (p. 8). ThesisTrace compares shares outstanding at the two year ends instead
+          ({mono("shares_not_diluted")}). A company that issued shares but bought back more
+          passes here, and would fail in the paper.
+        </p>
+        <h3 className="font-semibold text-[var(--color-ink)]">Reported net income</h3>
+        <p>
+          Piotroski uses net income before extraordinary items (p. 7). ThesisTrace uses
+          reported net income.
+        </p>
+        <p>
+          A December 2026 comparison across 13 companies found that switching to
+          beginning-of-year assets for return on assets would change the trend result in
+          20 of the 168 company-years with comparable data. That switch is under evaluation.
+          The published scores use closing total assets.
+        </p>
+        <p className="text-xs text-[var(--color-ink-faint)]">
+          Source: Piotroski, J. (2000), &ldquo;Value Investing: The Use of Historical Financial
+          Statement Information to Separate Winners from Losers&rdquo;, <em>Journal of
+          Accounting Research</em> 38 (Supplement). Page numbers refer to the{" "}
+          <a className="underline text-[var(--color-brand-link)]" href={PIOTROSKI_PAPER_URL}>
+            University of Chicago Selected Paper 84 reprint
+          </a>
+          .
+        </p>
+      </>
+    ),
+  },
+};
+
 export const BENEISH_CONSTANT = -4.84;
 export const BENEISH_COEFFICIENTS: Record<string, number> = {
   dsri: 0.92,

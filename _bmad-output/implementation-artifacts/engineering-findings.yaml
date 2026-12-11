@@ -7999,7 +7999,7 @@ beneish_gmi_mixed_gross_margin_bases:
     beneish_v2 across all 13 filers. Page /company/CCJ shows -2.35 / -2.31 and beneish_v2.
 
 suncor_operating_cash_flow_flagged_by_tag_definition:
-  status: open  # Ops 43, #248; evidence complete (T1), mapping change pending
+  status: resolved  # Ops 43, #248; production verified 2026-12-10 (T8)
   found: 2026-12-08
   found_by: >
     v1.0 accuracy audit (docs/v1-release-accuracy-audit.md, finding 9) on FY2025;
@@ -8031,3 +8031,54 @@ suncor_operating_cash_flow_flagged_by_tag_definition:
     flag, its note carrying this evidence and the rule that any future filer reaching it
     is checked the same way. concepts_v22 changes no figure. The reverse-DCF absence
     names the unmapped input instead of "no free cash flow".
+    Production, 2026-12-10 (Ops 43 T8, deploy 6863ed8): every SU Sloan and Piotroski run
+    FY2016-2025 is `computed`; Beneish keeps only the cost-of-sales and depreciation
+    caveats; the reverse DCF reads "ThesisTrace has no mapped capital-expenditure figure
+    for this year, so it cannot calculate free cash flow". No score or band moved for any
+    filer.
+
+piotroski_adaptation_disclosed:
+  status: resolved  # Ops 39b, #244: disclosed, method unchanged
+  found: 2026-12-08
+  found_by: >
+    v1.0 accuracy audit (docs/v1-release-accuracy-audit.md, line 28). Extended during
+    Ops 39b T1 on 2026-12-10: the audit and #244 name three closing-asset ratios; the
+    scorer has four (accruals' CFO/assets is the fourth).
+  finding: >
+    scoring/piotroski.py divides by CLOSING total assets in ROA, CFO/assets, long-term
+    debt/assets and revenue/assets, and scores dilution on the net change in shares
+    outstanding. The page called the result "Piotroski F-Score" without qualification.
+  paper: >
+    Read 2026-12-10 from the Chicago GSB Selected Paper 84 reprint
+    (https://oldschoolvalue.s3.amazonaws.com/email/piotroski-f-score-paper-2002.pdf),
+    printed pages. ROA, CFO and ACCRUAL: scaled by beginning-of-year total assets
+    (s2.3.1 p.7; Table 1 p.13). DELTA-LEVER: long-term debt to AVERAGE total assets (s2.3.2
+    p.8; Table 1 p.13). DELTA-TURN: the paper disagrees with itself, beginning-of-year
+    assets in s2.3.3 (p.8) and average assets in Table 1 (p.13). EQ_OFFER: 1 if the firm
+    did not issue common equity in the year (p.8). Net income is "before extraordinary
+    items". roa_positive, cfo_positive and accruals compare over one shared positive
+    denominator, so only roa_increasing, leverage_decreasing and asset_turnover_increasing
+    can change outcome with the denominator.
+  verification: >
+    Dev store, 2026-12-10, current mapping version per issuer (concepts_v22 for ZTS).
+    ZTS FY2025 reproduces the audit exactly: closing ROA 2486/14237 = 17.46% ->
+    2673/15467 = 17.28% (falls); beginning ROA 2486/14286 = 17.40% -> 2673/14237 = 18.78%
+    (rises). ZTS FY2025 asset turnover also flips (closing 0.6501 -> 0.6121, beginning
+    0.6479 -> 0.6650). ROA-trend flips, closing vs beginning, all 14 dev issuers: 24 of
+    184 comparable company-years; excluding NKE (dev-only, 4 flips) 20 of 168 across the
+    13 production filers, matching the audit. Per filer: AAPL 2, BCE 1, CCJ 0, CP 2,
+    CPB 2, KO 0, MSFT 2, NVDA 1, OTEX 3, QSR 2, SHOP 1, SU 0, ZTS 4.
+    Browser, 2026-12-10 (worktree servers :8001/:3001): ZTS (range year 5-6) and QSR
+    (range 6-7) and KO (complete, 7, dark theme) each show the adaptation note once.
+    The first version placed it below the verdict glyph, whose axis label named Piotroski
+    first; Codex's review moved it above the glyph (ed8f64f), and a re-render of ZTS at
+    2ad5c35 confirmed it is now the report's first text naming Piotroski. The link lands on
+    /methodology/piotroski#adaptation with the heading below the sticky header (needed
+    scroll-mt-20; scroll-mt-6 hid it). Section read in light and dark.
+  fix: >
+    Disclosure only (Lawrence's #244 scope): a report note above the verdict glyph, the
+    first mention of the model, and the methodology section "How ThesisTrace adapts the
+    F-Score".
+    backend/tests/test_piotroski_adaptation.py pins the closing-asset and net-share
+    behaviour the section describes. No score, spec or mapping changed. Moving to the
+    paper's denominators is deferred to a backlog issue.
