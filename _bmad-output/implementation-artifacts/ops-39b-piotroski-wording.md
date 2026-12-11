@@ -1,6 +1,6 @@
 # Ops 39b: the report and methodology say the Piotroski score is ThesisTrace's adaptation
 
-Status: review
+Status: done
 Date: 2026-12-10
 Issue: closes #244 (M3: v1.0 released, due 2027-01-15). Release blocker for #194.
 
@@ -132,9 +132,11 @@ version changes.
       measure", citing the 20 company-years and ZTS. Link it from the methodology
       section's AC 2(d) sentence only if that sentence doesn't then promise a date.
 - [x] T7 `sprint-status.yaml`: add `ops-39b-piotroski-wording: review` when the PR opens.
-- [ ] T8 Checks after the last edit (AC 7), PR closing #244 with suite counts and
+- [x] T8 Checks after the last edit (AC 7), PR closing #244 with suite counts and
       mutations, Codex one-liner. After merge: frontend-only deploy (no data step), then
-      check the production report and methodology page.
+      check the production report and methodology page. Done 2026-12-10: PR #262 merged
+      as 965265b; Vercel production deployment succeeded; production checks in
+      `engineering-findings.yaml` (`piotroski_adaptation_disclosed.production`).
 
 ## Verification
 
@@ -178,4 +180,4 @@ mutations are in the PR body.
 - AC 4's tests are the only thing keeping the methodology text true. Check that each one
   fails if the denominator moves to prior-year assets.
 - The "first mention" element was chosen by rendering. A layout change could move it.
-- Not verified: production (T8, after merge).
+- Production verified 2026-12-10 after merge (T8).

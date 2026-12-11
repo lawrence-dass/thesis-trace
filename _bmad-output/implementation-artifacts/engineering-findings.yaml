@@ -8081,4 +8081,14 @@ piotroski_adaptation_disclosed:
     F-Score".
     backend/tests/test_piotroski_adaptation.py pins the closing-asset and net-share
     behaviour the section describes. No score, spec or mapping changed. Moving to the
-    paper's denominators is deferred to a backlog issue.
+    paper's denominators is deferred to a backlog issue (#261).
+  production: >
+    2026-12-10, after PR #262 merged as 965265b. Vercel production deployment of 965265b
+    succeeded (GitHub deployment 8461662180); no backend deploy or data step needed, the
+    backend changes being tests and records only. thesis-trace.vercel.app: ZTS shows
+    "This report uses the ThesisTrace adaptation of the Piotroski F-Score." once, as the
+    report's first text naming Piotroski, with the Piotroski card unchanged at 5-6, Middle,
+    1 test unavailable; KO the same, card unchanged at 7, Middle. Following the link lands
+    on /methodology/piotroski#adaptation with the heading at 80px, below the 65px header,
+    and the section carries the ZTS figures (17.46%, 17.28%, 17.40%, 18.78%), "20 of the
+    168", shares_not_diluted and the reported-net-income difference.
