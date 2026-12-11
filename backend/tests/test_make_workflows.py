@@ -1,5 +1,6 @@
 """Run workflow targets in disposable repositories with no external services."""
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -16,6 +17,21 @@ def command(cwd, *args, check=True, env=None):
     return subprocess.run(
         args, cwd=cwd, check=check, env=env, capture_output=True, text=True, timeout=15,
     )
+
+
+@pytest.fixture
+def stub_tools(tmp_path):
+    directory = tmp_path / "bin"
+    directory.mkdir()
+
+    def install(**tools):
+        for name, body in tools.items():
+            path = directory / name
+            path.write_text("#!/bin/sh\n" + body + "\n")
+            path.chmod(0o755)
+        return {**os.environ, "PATH": f"{directory}{os.pathsep}{os.environ['PATH']}"}
+
+    return install
 
 
 @pytest.fixture
@@ -84,3 +100,38 @@ def test_worktree_rm_removes_only_generated_changes_and_keeps_branch(repo, workt
 
     assert not worktree.exists()
     command(repo, "git", "show-ref", "--verify", "refs/heads/story")
+
+
+@pytest.mark.parametrize("web_ok", [True, False])
+def test_wait_up_requires_a_successful_bounded_web_probe(repo, stub_tools, web_ok):
+    env = stub_tools(
+        date='if [ -f probed-web ]; then echo 1120; else echo 1000; fi',
+        curl=(
+            'echo "$*" >> probe-log\n'
+            'case "$*" in */health) exit 0;; esac\n'
+            'touch probed-web\n'
+            'case "$*" in *--fail*) exit "$WEB_STATUS";; esac'
+        ),
+        sleep="exit 0",
+    )
+    env["WEB_STATUS"] = "0" if web_ok else "22"
+
+    result = command(repo, "make", "wait-up", check=False, env=env)
+
+    assert (result.returncode == 0) is web_ok
+    assert ("up: api" in result.stdout) is web_ok
+    assert ("not up after 120s" in result.stdout) is not web_ok
+    assert (repo / "probe-log").read_text().splitlines() == [
+        "--noproxy localhost --fail --silent --max-time 3 -o /dev/null http://localhost:8001/health",
+        "--noproxy localhost --fail --silent --max-time 3 -o /dev/null http://localhost:3001/",
+    ]
+
+
+def test_wait_up_rejects_invalid_ports_before_probing(repo, stub_tools):
+    env = stub_tools(curl="touch unexpected-probe")
+
+    result = command(repo, "make", "wait-up", "WEB_PORT=65536", check=False, env=env)
+
+    assert result.returncode != 0
+    assert "valid TCP ports" in result.stdout
+    assert not (repo / "unexpected-probe").exists()

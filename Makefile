@@ -142,12 +142,24 @@ worktree-rm:  ## Remove a merged story checkout: make worktree-rm NAME=ops-45-dc
 # Start `make api` and `make web` in the background first; this replaces an `until curl`
 # loop typed by hand, which auto mode always escalates to a manual approval.
 wait-up:  ## Wait up to 2 min for make api (API_PORT) and make web (WEB_PORT) to answer
-	@i=0; while [ $$i -lt 120 ]; do \
-	  if curl -sf -o /dev/null "http://localhost:$$API_PORT/health" && \
-	     curl -s -o /dev/null "http://localhost:$$WEB_PORT/"; then \
+	@for port in "$$API_PORT" "$$WEB_PORT"; do \
+	  case "$$port" in ''|*[!0-9]*|??????*) echo "API_PORT and WEB_PORT must be valid TCP ports"; exit 1;; esac; \
+	  if [ "$$port" -lt 1 ] || [ "$$port" -gt 65535 ]; then \
+	    echo "API_PORT and WEB_PORT must be valid TCP ports"; exit 1; \
+	  fi; \
+	done; \
+	deadline=$$(($$(date +%s) + 120)); \
+	probe() { \
+	  remaining=$$((deadline - $$(date +%s))); \
+	  [ "$$remaining" -gt 0 ] || return 1; \
+	  if [ "$$remaining" -gt 3 ]; then remaining=3; fi; \
+	  curl --noproxy localhost --fail --silent --max-time "$$remaining" -o /dev/null "$$1"; \
+	}; \
+	while [ "$$(date +%s)" -lt "$$deadline" ]; do \
+	  if probe "http://localhost:$$API_PORT/health" && probe "http://localhost:$$WEB_PORT/"; then \
 	    echo "up: api :$$API_PORT, web :$$WEB_PORT"; exit 0; \
 	  fi; \
-	  i=$$((i + 1)); sleep 1; \
+	  if [ "$$(date +%s)" -lt "$$deadline" ]; then sleep 1; fi; \
 	done; \
 	echo "not up after 120s: api :$$API_PORT, web :$$WEB_PORT"; exit 1
 
