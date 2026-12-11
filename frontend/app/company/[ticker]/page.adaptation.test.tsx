@@ -15,10 +15,16 @@ function verdict(model: string) {
   };
 }
 
-function overview(models: string[]) {
+function overview(models: string[], range = false) {
   return {
     state: "ok", generation: "g", cik: "0000021344", ticker: "KO", name: "Coca-Cola",
-    verdict: models.map(verdict), scores: [],
+    verdict: models.map((model) => range && model === "piotroski"
+      ? {
+          ...verdict(model), aggregate_value: null, applicability: "insufficient_data",
+          missing_signals: ["roa_increasing"], score_range: { low: 7, high: 8 },
+        }
+      : verdict(model)),
+    scores: [],
   };
 }
 
@@ -49,8 +55,11 @@ async function renderReport() {
 }
 
 describe("the report says the F-Score is adapted (Ops 39b)", () => {
-  it("names the adaptation once, linked to the methodology section", async () => {
-    stubApi(overview(["piotroski", "altman"]));
+  it.each([
+    { year: "complete", range: false },
+    { year: "range", range: true },
+  ])("introduces the adaptation before the verdict for a $year year", async ({ range }) => {
+    stubApi(overview(["piotroski", "altman"], range));
     const { container } = await renderReport();
     const note = screen.getByTestId("piotroski-adaptation");
     expect(note.textContent).toBe(
@@ -58,6 +67,9 @@ describe("the report says the F-Score is adapted (Ops 39b)", () => {
     );
     const link = screen.getByRole("link", { name: "ThesisTrace adaptation of the Piotroski F-Score" });
     expect(link.getAttribute("href")).toBe("/methodology/piotroski#adaptation");
+    const axis = screen.getByRole("link", { name: /^Piotroski:/ });
+    expect(note.compareDocumentPosition(axis) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByText("Piotroski F-Score", { exact: true })).toBeTruthy();
     expect(container.textContent?.match(/ThesisTrace adaptation/g)).toHaveLength(1);
   });
 

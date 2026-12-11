@@ -514,6 +514,16 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
         {/* Verdict: each live model's own cited classification, side by side (FR-9, AD-12). */}
         {data.verdict && data.verdict.length > 0 ? (
           <>
+            {/* Introduce the adaptation before the verdict names the model (Ops 39b). */}
+            {data.verdict.some((v) => v.model === "piotroski") ? (
+              <p className="text-sm text-[var(--color-ink-faint)]" data-testid="piotroski-adaptation">
+                The Piotroski score is a{" "}
+                <a className="underline text-[var(--color-brand-link)]" href="/methodology/piotroski#adaptation">
+                  ThesisTrace adaptation of the Piotroski F-Score
+                </a>
+                : two of its variable definitions differ from the paper.
+              </p>
+            ) : null}
             {/* Story 10.2: the at-a-glance hero — four independent axes,
                 never blended. Sits above the detail cards below, which are
                 unchanged and still the place for the full per-model read. */}
@@ -527,17 +537,6 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
               buy/sell recommendation. Not blended into one score — see{" "}
               <Term id="why-not-blended">why not</Term>
             </p>
-            {/* Ops 39b (#244): the report's first sentence naming the models says the
-                F-Score is adapted. Later mentions keep the short name. */}
-            {data.verdict.some((v) => v.model === "piotroski") ? (
-              <p className="text-sm text-[var(--color-ink-faint)]" data-testid="piotroski-adaptation">
-                The Piotroski score is a{" "}
-                <a className="underline text-[var(--color-brand-link)]" href="/methodology/piotroski#adaptation">
-                  ThesisTrace adaptation of the Piotroski F-Score
-                </a>
-                : two of its variable definitions differ from the paper.
-              </p>
-            ) : null}
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               {data.verdict.map((v) => (
                 <CompactVerdictCard
