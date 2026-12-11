@@ -33,7 +33,11 @@
 //
 // v4 (Story 13.7b) adds the acquired-brands vocabulary: carrying value, impairment and
 // trade name, which the section's bars, statuses and the filer's 10%-or-less statement use.
-export const TERM_DEFINITIONS_VERSION = "v4";
+//
+// v5 (Ops 45, #250) rewords two: "implied-growth-rate" no longer calls the model a
+// standard DCF (accuracy audit finding 5), and "free-cash-flow" says the measure is
+// ThesisTrace's simplified one, reduced by interest when it sits in operating cash flow.
+export const TERM_DEFINITIONS_VERSION = "v5";
 
 export const TERM_DEFINITIONS = {
   // Piotroski F-Score's 9 binary signals (piotroski_v1.yaml).
@@ -72,12 +76,12 @@ export const TERM_DEFINITIONS = {
 
   // Reverse-DCF jargon (Story 11.6) — ThesisTrace's own assumption-driven
   // exercise (Story 6.6), distinct from the four published models above.
-  "implied-growth-rate": "The constant annual revenue growth rate that would make a standard discounted cash flow model land on the market price at the fiscal year end. Not a forecast — it's what the price is already assuming.",
+  "implied-growth-rate": "The constant annual revenue growth rate that would make ThesisTrace's simplified discounted cash flow land on the market price at the fiscal year end. Not a forecast — it's what the price is already assuming, under ThesisTrace's assumptions.",
   "discount-rate": "The annual rate future cash flows are reduced by to express them in today's money. A higher rate values cash further in the future less.",
   "terminal-growth": "The growth rate cash flows are assumed to keep compounding at forever, past the modeled horizon. Small changes here move the answer a lot — which is why it's shown as a labelled assumption, not hidden inside the figure.",
   "reverse-dcf-horizon": "How many years of explicit growth the model solves for before switching to the terminal growth rate.",
   "sensitivity-range": "How much the implied growth rate moves across a grid of alternative discount-rate and terminal-growth assumptions. The range is the honest answer — a single number here would claim a precision the exercise doesn't have.",
-  "free-cash-flow": "Cash from operations minus capital expenditure — the cash a company generates after reinvesting in itself, available to return to owners or grow the business.",
+  "free-cash-flow": "Cash from operations minus capital expenditure. This is ThesisTrace's simplified measure for the reverse DCF. If operating cash flow includes interest payments, those payments have already reduced this measure.",
   "enterprise-value": "Market capitalisation plus total debt minus cash and equivalents — what it would cost to acquire the whole business, not just its equity.",
 
   // Acquired-brands jargon (Story 13.7b). Accounting terms a filer's own intangible-asset

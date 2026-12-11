@@ -7,6 +7,21 @@
 
 import { compactAmount } from "./ui/format";
 
+/** What the solve discounts, and which way that biases the answer (Ops 45, #250).
+ *
+ *  Enterprise value is the claim of lenders AND shareholders, so it pairs with cash
+ *  flow before lenders are paid. Operating cash flow less capex is a proxy for that:
+ *  under US GAAP interest paid sits inside operating cash flow, so the stream has
+ *  already paid lenders and the required growth reads high. Phrased conditionally
+ *  because an IFRS filer may report interest in financing (Cameco does).
+ *
+ *  ONE string for the card, its analyst section and the methodology page, so the
+ *  three cannot drift. Presentation only: the solver is unchanged. */
+export const CASH_FLOW_PROXY_NOTE =
+  "Simplified estimate using operating cash flow less capital spending. If interest " +
+  "payments have already reduced operating cash flow, the growth needed to support the " +
+  "year-end price can look higher.";
+
 /** The figures this module reads. A structural subset of `ReverseDcf`. */
 export type CardFigures = {
   fiscal_year: number;

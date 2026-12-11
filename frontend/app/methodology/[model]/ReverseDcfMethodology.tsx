@@ -6,6 +6,7 @@
 // payload. The only text authored here is headings, row labels and the "our choice"
 // cells, and those are built from published fields alone (AD-8).
 
+import { CASH_FLOW_PROXY_NOTE } from "../../components/reverseDcfCard";
 import { Card } from "../../components/ui/Card";
 
 type Assumption = { id?: string; rationale?: string } & Record<string, unknown>;
@@ -248,6 +249,13 @@ export function ReverseDcfMethodology({ m }: { m: ReverseDcfMethodologyPayload }
           {m.free_cash_flow ? (
             <p className="break-words font-mono text-sm text-[var(--color-ink-muted)]">
               free_cash_flow = {m.free_cash_flow.expression}
+            </p>
+          ) : null}
+          {m.free_cash_flow ? (
+            <p data-testid="cash-flow-proxy" className="text-sm text-[var(--color-ink-muted)]">
+              {CASH_FLOW_PROXY_NOTE} Enterprise value includes what lenders are owed, so it
+              strictly pairs with cash flow before interest; this figure is not adjusted for
+              that.
             </p>
           ) : null}
           {lowerBound && upperBound ? (

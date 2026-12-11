@@ -8092,3 +8092,37 @@ piotroski_adaptation_disclosed:
     on /methodology/piotroski#adaptation with the heading at 80px, below the 65px header,
     and the section carries the ZTS figures (17.46%, 17.28%, 17.40%, 18.78%), "20 of the
     168", shares_not_diluted and the reported-net-income difference.
+
+reverse_dcf_cash_flow_proxy_disclosed:
+  status: resolved  # Ops 45, #250: disclosed, solver unchanged; FCFF basis deferred (#266)
+  found: 2026-12-08
+  found_by: >
+    v1.0 accuracy audit, finding 5 (docs/v1-release-accuracy-audit.md, lines 46-48).
+  finding: >
+    The reverse DCF equates enterprise value (market_cap + total_debt - cash) with the
+    present value of cash_from_operations - capex. Enterprise value is the claim of
+    lenders and shareholders, so it pairs with cash flow before lenders are paid; under US
+    GAAP interest paid is inside operating cash flow, so the stream has already paid them
+    and the implied growth reads high for a borrower. Nothing a reader saw said so, and the
+    "implied-growth-rate" hover definition called the model "a standard discounted cash
+    flow model". The existing interest_classification caveat covers only the cross-regime
+    comparison (Cameco reports interest in financing), not the basis mismatch.
+  verification: >
+    Dev store and worktree servers (:8001/:3001), 2026-12-11. Stored figures before and
+    after the change: QSR FY2025 17.0% (implied_growth 0.1702800542, no caveats), CCJ
+    FY2025 36.8% (0.3675890714, interest_classification and capital_intensity caveats),
+    SU FY2025 insufficient_data (no mapped capex). Browser: QSR (light) and CCJ (dark) show
+    the proxy line once, directly under the headline figure, with the price date beside it
+    ("FY2025 · price 68.23 USD on 2025-12-31"; "125.40 CAD"); CCJ's classification caveat
+    reads consistently with it, since the line is conditional on interest being inside
+    operating cash flow. SU shows neither the line nor the analyst copy. The first version
+    still printed the note in SU's analyst section, which renders without a figure; it is
+    now gated the same way, with a test. /methodology/reverse_dcf shows the definition
+    under free_cash_flow = cash_from_operations - capex.
+    Not verified: the size of the bias for any filer. The canonical model carries no
+    interest-paid concept; that measurement belongs to #266.
+  fix: >
+    Presentation only: one exported string (CASH_FLOW_PROXY_NOTE, reverseDcfCard.ts) on the
+    card under the figure, in the analyst section, and on the methodology page; both hover
+    definitions reworded (termDefinitions v5). No spec, solver, mapping or stored run
+    changed. The free-cash-flow-to-the-firm basis is backlog issue #266.

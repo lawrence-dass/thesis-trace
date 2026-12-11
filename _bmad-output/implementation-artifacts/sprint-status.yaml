@@ -82,6 +82,7 @@ story_location: _bmad-output/implementation-artifacts
 development_status:
   ops-37-piotroski-incomplete: done
   ops-39b-piotroski-wording: done
+  ops-45-reverse-dcf-proxy: review
   ops-41-suncor-gross-profit: done
   ops-42-cameco-gmi: done
   ops-43-suncor-cash-flow: done
