@@ -19,17 +19,56 @@ check the fix held rather than trusting it.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
+from types import ModuleType
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-TRANSCRIPTS = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(PROJECT_ROOT))
 
-SHAPES: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("cd-prefix", re.compile(r"^\s*cd ")),
+
+def _main_checkout() -> Path:
+    """The main checkout, also when this runs from a `.worktrees/<task>` checkout."""
+    try:
+        common = subprocess.run(
+            ["git", "-C", str(PROJECT_ROOT), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        return Path(common).parent
+    except (OSError, subprocess.CalledProcessError):
+        return PROJECT_ROOT
+
+
+TRANSCRIPT_ROOT = Path.home() / ".claude" / "projects"
+
+
+def _transcript_dirs() -> list[Path]:
+    """A session can be started in either checkout, then run the audit in the worktree."""
+    return [
+        TRANSCRIPT_ROOT / re.sub(r"[^A-Za-z0-9]", "-", str(checkout))
+        for checkout in dict.fromkeys((PROJECT_ROOT, _main_checkout()))
+    ]
+
+
+def _load_guard() -> ModuleType:
+    """Load the PreToolUse hook so measurement uses exactly the same matching rules.
+
+    Measured and refused from ONE definition: the 2026-10-08 table had no row for the
+    `VAR=` prefix that replaced `cd`, so 60% of later prompts hid inside "3+-segments".
+    """
+    path = PROJECT_ROOT / ".claude" / "hooks" / "command_shape_guard.py"
+    spec = importlib.util.spec_from_file_location("command_shape_guard", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+GUARD = _load_guard()
+AUDIT_SHAPES: tuple[tuple[str, re.Pattern[str]], ...] = (
     # `../`, a sibling checkout such as /…/ThesisTrace-bmad-upgrade, temp dirs, and
     # Claude's own transcript store.
     ("path-outside-project", re.compile(r"\.\./|/ThesisTrace-|/private/tmp|/\.claude/projects/")),
@@ -74,11 +113,12 @@ def _tool_calls_and_decisions(path: Path) -> tuple[dict[str, tuple[str, str]], l
 def main(argv: list[str]) -> int:
     paths = [Path(a) for a in argv if not a.startswith("--")]
     if not paths:
-        candidates = sorted(TRANSCRIPTS.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)
+        directories = _transcript_dirs()
+        candidates = [path for directory in directories for path in directory.glob("*.jsonl")]
         if not candidates:
-            print(f"no transcripts under {TRANSCRIPTS}")
+            print("no transcripts under " + " or ".join(map(str, directories)))
             return 1
-        paths = [candidates[-1]]
+        paths = [max(candidates, key=lambda path: path.stat().st_mtime)]
     path = paths[0]
     calls, decisions = _tool_calls_and_decisions(path)
 
@@ -103,7 +143,8 @@ def main(argv: list[str]) -> int:
         if name != "Bash":
             continue
         totals[group] += 1
-        for label, pattern in SHAPES:
+        shape_counts[group].update(label for label, _, _ in GUARD.matching_shapes(text))
+        for label, pattern in AUDIT_SHAPES:
             if pattern.search(text):
                 shape_counts[group][label] += 1
 
@@ -111,7 +152,8 @@ def main(argv: list[str]) -> int:
           f"({sum(1 for n, _ in manual_calls if n == 'AskUserQuestion')} were questions, not permissions)")
     print(f"bash calls: {totals['manual']} manual, {totals['auto']} auto-approved\n")
     print(f"{'shape':24} {'manual':>8} {'auto':>8}")
-    for label, _ in SHAPES:
+    labels = [label for label, *_ in GUARD.SHAPES] + [label for label, _ in AUDIT_SHAPES]
+    for label in labels:
         m = shape_counts["manual"][label]
         a = shape_counts["auto"][label]
         print(f"{label:24} {100 * m // max(totals['manual'], 1):7}% {100 * a // max(totals['auto'], 1):7}%")

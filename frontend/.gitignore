@@ -3,5 +3,8 @@
 /out
 /build
 next-env.d.ts.timestamp
+# Written by `next dev` on every run (nextjs-agent-rules); left untracked it blocks
+# `make worktree-rm` and shows in every status.
+/AGENTS.md
 .DS_Store
 *.tsbuildinfo
