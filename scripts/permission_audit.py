@@ -26,16 +26,13 @@ import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
+from types import ModuleType
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
 def _main_checkout() -> Path:
-    """The main checkout, also when this runs from a `.worktrees/<task>` checkout.
-
-    Claude Code files transcripts under the directory a session STARTED in, which is the
-    main checkout; keyed on a worktree's own path the audit found no transcripts at all.
-    """
+    """The main checkout, also when this runs from a `.worktrees/<task>` checkout."""
     try:
         common = subprocess.run(
             ["git", "-C", str(PROJECT_ROOT), "rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -46,10 +43,18 @@ def _main_checkout() -> Path:
         return PROJECT_ROOT
 
 
-TRANSCRIPTS = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(_main_checkout()))
+TRANSCRIPT_ROOT = Path.home() / ".claude" / "projects"
 
 
-def _load_guard():
+def _transcript_dirs() -> list[Path]:
+    """A session can be started in either checkout, then run the audit in the worktree."""
+    return [
+        TRANSCRIPT_ROOT / re.sub(r"[^A-Za-z0-9]", "-", str(checkout))
+        for checkout in dict.fromkeys((PROJECT_ROOT, _main_checkout()))
+    ]
+
+
+def _load_guard() -> ModuleType:
     """Load the PreToolUse hook so measurement uses exactly the same matching rules.
 
     Measured and refused from ONE definition: the 2026-10-08 table had no row for the
@@ -108,11 +113,12 @@ def _tool_calls_and_decisions(path: Path) -> tuple[dict[str, tuple[str, str]], l
 def main(argv: list[str]) -> int:
     paths = [Path(a) for a in argv if not a.startswith("--")]
     if not paths:
-        candidates = sorted(TRANSCRIPTS.glob("*.jsonl"), key=lambda p: p.stat().st_mtime)
+        directories = _transcript_dirs()
+        candidates = [path for directory in directories for path in directory.glob("*.jsonl")]
         if not candidates:
-            print(f"no transcripts under {TRANSCRIPTS}")
+            print("no transcripts under " + " or ".join(map(str, directories)))
             return 1
-        paths = [candidates[-1]]
+        paths = [max(candidates, key=lambda path: path.stat().st_mtime)]
     path = paths[0]
     calls, decisions = _tool_calls_and_decisions(path)
 
