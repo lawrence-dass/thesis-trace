@@ -19,6 +19,7 @@ import {
   barRows,
   barsCaption,
   barsAriaLabel,
+  CASH_FLOW_PROXY_NOTE,
   formatMultiple,
   pct,
   priceSentence,
@@ -284,6 +285,17 @@ export function ReverseDcfCard({
           <InsufficientData dcf={dcf} />
         )}
 
+        {/* Ops 45: directly under the figure it qualifies, and only when there is one —
+            the same gate as the caveats, for the same reason (hasNoFigure). */}
+        {hasNoFigure(dcf) ? null : (
+          <p
+            data-testid="cash-flow-proxy"
+            className="max-w-[62ch] text-caption leading-relaxed text-[var(--color-ink-muted)]"
+          >
+            {CASH_FLOW_PROXY_NOTE}
+          </p>
+        )}
+
         {rows.length > 0 ? (
           <div className="space-y-3">
             <p className="text-caption text-[var(--color-ink-muted)]">
@@ -326,7 +338,8 @@ export function ReverseDcfCard({
           ) : null}
           <p className="text-caption leading-relaxed text-[var(--color-ink-faint)]">
             Not a valuation and not a price target. Free cash flow is held at its FY{dcf.fiscal_year}{" "}
-            share of revenue, so revenue growth and cash-flow growth are the same number.
+            share of revenue, so revenue growth and cash-flow growth are the same number.{" "}
+            <span data-testid="cash-flow-proxy-analyst">{CASH_FLOW_PROXY_NOTE}</span>
           </p>
         </SensitivityDetails>
       </Card>
