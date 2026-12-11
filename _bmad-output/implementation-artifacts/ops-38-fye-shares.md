@@ -63,8 +63,20 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
 
 ## Tasks
 
-- [ ] T1 Read the engine's source and derivation paths; confirm where the exception and
+- [x] T1 Read the engine's source and derivation paths; confirm where the exception and
       the issued - treasury derivation belong. Split if it needs a second mapping version.
+      **Found:** the exception goes at rule 0, `canonicalize.py:455`, today an
+      unconditional `if rf.dimensions: dimensioned.append(rf); continue`. It must admit
+      only a fact whose dimensions are exactly one `StatementEquityComponentsAxis`
+      member from a declared list, for a declared source, ranked AFTER the
+      undimensioned source of the same concept. That needs a mapping-schema field
+      (e.g. `equity_component: us-gaap:CommonStockMember` on a source), so the loader in
+      `mappings/engine.py` changes too. issued - treasury is a derivation over
+      canonical operands (`derivations_v6.yaml` style), so it needs two new canonical
+      concepts, `shares_issued` and `treasury_shares` (sign-normalised: CPB files
+      treasury negative), and a `derivations_v7`. One new version per artifact
+      (us-gaap v21, ifrs-full v6, derivations v7), none a second version of the same
+      artifact, so no split trigger fires.
 - [ ] T2 Mapping bump (us-gaap v21, ifrs-full v6, derivations if needed) with the sources
       of AC 2; weighted fallback removed.
 - [ ] T3 The AD-3 exception, narrow and tested (AC 5).
