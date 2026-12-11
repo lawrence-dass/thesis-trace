@@ -83,6 +83,14 @@ describe("cash-flow proxy on the reverse DCF card (Ops 45)", () => {
     expect(queryByTestId("cash-flow-proxy")).toBeNull();
   });
 
+  // Found rendering Suncor FY2025: the analyst section renders without a figure, and
+  // its copy of the note described a bias in a number the card does not show.
+  it("leaves the note out of the analyst section too when there is no figure", () => {
+    const { queryByTestId, container } = render(<ReverseDcfCard dcf={insufficient} />);
+    expect(queryByTestId("cash-flow-proxy-analyst")).toBeNull();
+    expect(squash(container.textContent)).not.toContain("Simplified estimate");
+  });
+
   it("repeats the definition in the analyst section", () => {
     const { getByTestId } = render(<ReverseDcfCard dcf={resolved} />);
     expect(squash(getByTestId("cash-flow-proxy-analyst").textContent)).toBe(PROXY);

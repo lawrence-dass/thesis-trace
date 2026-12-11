@@ -151,6 +151,7 @@ CURATED_SECTIONS = (
     "beneish_gmi_mixed_gross_margin_bases",
     "suncor_operating_cash_flow_flagged_by_tag_definition",
     "piotroski_adaptation_disclosed",
+    "reverse_dcf_cash_flow_proxy_disclosed",
     "story_13_5a_cpb_segment_concepts_mapped",
     "story_13_5b_segment_payloads_materialized",
     "story_13_5c_segment_kinds_recorded",

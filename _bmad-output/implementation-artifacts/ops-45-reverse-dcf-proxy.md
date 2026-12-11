@@ -1,6 +1,6 @@
 # Ops 45: the valuation card says its cash flow is a simplified proxy
 
-Status: in-progress
+Status: review
 Date: 2026-12-11
 Issue: closes #250 (M3: v1.0 released, due 2027-01-15). Release blocker for #194.
 
@@ -40,9 +40,10 @@ figure on every page, is unchanged.
    directly under it says the estimate uses operating cash flow less capital spending, and
    that if interest payments have already reduced operating cash flow, the growth needed to
    support the year-end price can look higher. It names the direction of the bias.
-2. **Only with a figure.** An insufficient-data card does not show the line: it would
+2. **Only with a figure.** An insufficient-data card shows the note nowhere, neither under
+   the result nor in the analyst section (which renders without a figure): it would
    describe a distortion in a number that is not there (the rule `showsCaveats` already
-   applies, `ReverseDcf.tsx:186-204`).
+   applies, `ReverseDcf.tsx:186-204`). The analyst half was found rendering Suncor (T5).
 3. **Same definition everywhere it is explained.** The analyst section ("How sensitive is
    this?") and the methodology page's "Inputs and arithmetic" state the same definition.
    The text comes from ONE exported constant, so the three places cannot drift.
@@ -57,19 +58,19 @@ figure on every page, is unchanged.
 
 ## Tasks
 
-- [ ] T1 One constant for the proxy text (AC 3), in `reverseDcfCard.ts`.
-- [ ] T2 Card: the line under the result, gated on a figure (AC 1, AC 2). Analyst section
+- [x] T1 One constant for the proxy text (AC 3), in `reverseDcfCard.ts`.
+- [x] T2 Card: the line under the result, gated on a figure (AC 1, AC 2). Analyst section
       sentence (AC 3). Tests.
-- [ ] T3 Methodology: the definition under `free_cash_flow = …` (AC 3). Test.
-- [ ] T4 Hover definitions (AC 4). Test.
-- [ ] T5 Live-data DoD: render QSR (leveraged, US GAAP, interest inside operating cash flow)
+- [x] T3 Methodology: the definition under `free_cash_flow = …` (AC 3). Test.
+- [x] T4 Hover definitions (AC 4), `TERM_DEFINITIONS_VERSION` v5. Test.
+- [x] T5 Live-data DoD: render QSR (leveraged, US GAAP, interest inside operating cash flow)
       and Cameco (IFRS, interest in financing, so the classification caveat also shows) in
       a browser, light and dark. Confirm the proxy line, the price date and the direction
       are visible where the figure is, and that both implied figures match `main`. Record
-      in `engineering-findings.yaml`.
-- [ ] T6 Backlog issue (`enhancement`, no milestone): a free-cash-flow-to-the-firm basis
-      with after-tax interest and the filer's classification.
-- [ ] T7 `sprint-status.yaml`: `ops-45-reverse-dcf-proxy: review` when the PR opens.
+      in `engineering-findings.yaml` (`reverse_dcf_cash_flow_proxy_disclosed`).
+- [x] T6 Backlog issue (`enhancement`, no milestone): a free-cash-flow-to-the-firm basis
+      with after-tax interest and the filer's classification. Filed as #266.
+- [x] T7 `sprint-status.yaml`: `ops-45-reverse-dcf-proxy: review` when the PR opens.
 - [ ] T8 Checks after the last edit (AC 7); PR closing #250 with suite counts and the
       mutation table.
 

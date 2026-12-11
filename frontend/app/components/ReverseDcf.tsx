@@ -338,8 +338,13 @@ export function ReverseDcfCard({
           ) : null}
           <p className="text-caption leading-relaxed text-[var(--color-ink-faint)]">
             Not a valuation and not a price target. Free cash flow is held at its FY{dcf.fiscal_year}{" "}
-            share of revenue, so revenue growth and cash-flow growth are the same number.{" "}
-            <span data-testid="cash-flow-proxy-analyst">{CASH_FLOW_PROXY_NOTE}</span>
+            share of revenue, so revenue growth and cash-flow growth are the same number.
+            {hasNoFigure(dcf) ? null : (
+              <>
+                {" "}
+                <span data-testid="cash-flow-proxy-analyst">{CASH_FLOW_PROXY_NOTE}</span>
+              </>
+            )}
           </p>
         </SensitivityDetails>
       </Card>
