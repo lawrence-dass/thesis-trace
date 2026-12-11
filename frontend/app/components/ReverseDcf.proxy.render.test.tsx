@@ -62,15 +62,12 @@ const insufficient: ReverseDcf = {
 
 describe("cash-flow proxy on the reverse DCF card (Ops 45)", () => {
   it("states the proxy and its direction directly under the figure", () => {
-    const { getByTestId, container } = render(
+    const { getByTestId } = render(
       <ReverseDcfCard dcf={resolved} companyName="Restaurant Brands" />,
     );
     const line = getByTestId("cash-flow-proxy");
     expect(squash(line.textContent)).toBe(PROXY);
-    // Under the headline figure: the sentence carrying 17.0% comes first in the card.
-    const text = squash(container.textContent);
-    expect(text.indexOf("17.0%")).toBeGreaterThanOrEqual(0);
-    expect(text.indexOf("17.0%")).toBeLessThan(text.indexOf("Simplified estimate"));
+    expect(squash(line.previousElementSibling?.textContent)).toContain("17.0% a year");
   });
 
   it("keeps the price date visible beside the figure", () => {
@@ -83,29 +80,34 @@ describe("cash-flow proxy on the reverse DCF card (Ops 45)", () => {
     expect(queryByTestId("cash-flow-proxy")).toBeNull();
   });
 
-  // Found rendering Suncor FY2025: the analyst section renders without a figure, and
-  // its copy of the note described a bias in a number the card does not show.
-  it("leaves the note out of the analyst section too when there is no figure", () => {
-    const { queryByTestId, container } = render(<ReverseDcfCard dcf={insufficient} />);
+  // Each missing-result condition must suppress the note in both parts of the card.
+  it.each([
+    { label: "the normal insufficient-data payload", dcf: insufficient },
+    { label: "a null rate alone", dcf: { ...insufficient, insufficient_data: false } },
+    { label: "the insufficient-data flag alone", dcf: { ...insufficient, implied_growth: 0.17 } },
+  ])("leaves the note out of both sections for $label", ({ dcf }) => {
+    const { queryByTestId, container } = render(<ReverseDcfCard dcf={dcf} />);
     expect(queryByTestId("cash-flow-proxy-analyst")).toBeNull();
     expect(squash(container.textContent)).not.toContain("Simplified estimate");
   });
 
   it("repeats the definition in the analyst section", () => {
     const { getByTestId } = render(<ReverseDcfCard dcf={resolved} />);
-    expect(squash(getByTestId("cash-flow-proxy-analyst").textContent)).toBe(PROXY);
+    const line = getByTestId("cash-flow-proxy-analyst");
+    expect(squash(line.textContent)).toBe(PROXY);
+    expect(squash(line.closest("details")?.querySelector("summary")?.textContent)).toContain("How sensitive is this?");
   });
 });
 
 describe("cash-flow proxy on the methodology page (Ops 45)", () => {
   it("states the same definition under the free cash flow expression", () => {
-    const { getByTestId, container } = render(<ReverseDcfMethodology m={fixture} />);
-    const line = squash(getByTestId("cash-flow-proxy").textContent);
+    const { getByTestId } = render(<ReverseDcfMethodology m={fixture} />);
+    const note = getByTestId("cash-flow-proxy");
+    const line = squash(note.textContent);
     expect(line.startsWith(PROXY)).toBe(true);
     expect(line).toContain("this figure is not adjusted for that");
-    const text = squash(container.textContent);
-    expect(text.indexOf("free_cash_flow = cash_from_operations - capex")).toBeLessThan(
-      text.indexOf("Simplified estimate"),
+    expect(squash(note.previousElementSibling?.textContent)).toBe(
+      "free_cash_flow = cash_from_operations - capex",
     );
   });
 });
