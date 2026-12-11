@@ -103,7 +103,10 @@ permissions-audit:  ## Manual approvals in the newest session, by command shape 
 # --- worktrees (CLAUDE.md Git rule 5) ----------------------------------------
 # One target per story checkout, so setting one up is never a chain of prompts. Always
 # under the MAIN checkout's .worktrees/, also when run from inside another worktree.
-MAIN_ROOT = $$(dirname "$$(git rev-parse --path-format=absolute --git-common-dir)")
+define worktree_paths
+	common=$$(git rev-parse --path-format=absolute --git-common-dir) || exit 1; \
+	main=$$(dirname "$$common"); dir="$$main/.worktrees/$$NAME"
+endef
 define valid_name
 	case "$$NAME" in \
 	  ''|-*|*[![:lower:][:digit:]-]*) echo "usage: make $@ NAME=<lowercase-words-and-dashes>, e.g. NAME=ops-45-dcf-label"; exit 1;; \
@@ -112,20 +115,37 @@ endef
 
 worktree:  ## New story checkout from origin/main: make worktree NAME=ops-45-dcf-label (branch, .env link, npm ci, uv sync)
 	@$(call valid_name)
-	@main=$(MAIN_ROOT); dir="$$main/.worktrees/$$NAME"; \
-	git -C "$$main" fetch -q origin && \
-	git -C "$$main" worktree add -q "$$dir" -b "claude/$$NAME-$$(date +%Y-%m-%d)" origin/main && \
-	ln -s ../../.env "$$dir/.env" && \
+	@$(worktree_paths); prefix="claude/$$NAME-"; \
+	if [ -e "$$dir" ] || [ -L "$$dir" ]; then \
+	  if [ "$$(git -C "$$dir" rev-parse --show-toplevel 2>/dev/null)" != "$$dir" ] || \
+	     [ "$$(git -C "$$dir" rev-parse --path-format=absolute --git-common-dir)" != "$$common" ]; then \
+	    echo "refusing to reuse $$dir: it is not a worktree of this repository"; exit 1; \
+	  fi; \
+	  branch=$$(git -C "$$dir" branch --show-current) || exit 1; \
+	  case "$$branch" in \
+	    "$$prefix"[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;; \
+	    *) echo "refusing to reuse $$dir: unexpected branch $$branch"; exit 1;; \
+	  esac; \
+	else \
+	  branch="$$prefix$$(date +%Y-%m-%d)"; \
+	  git -C "$$main" fetch -q origin && \
+	  git -C "$$main" worktree add -q "$$dir" -b "$$branch" origin/main || exit 1; \
+	fi; \
+	if [ "$$(readlink "$$dir/.env")" != "../../.env" ]; then \
+	  if [ -e "$$dir/.env" ] || [ -L "$$dir/.env" ]; then \
+	    echo "refusing to replace $$dir/.env"; exit 1; \
+	  fi; \
+	  ln -s ../../.env "$$dir/.env" || exit 1; \
+	fi; \
 	(cd "$$dir/frontend" && npm ci --no-audit --no-fund --loglevel=error) && \
 	(cd "$$dir/backend" && uv sync -q) && \
-	echo "ready: $$dir on claude/$$NAME-$$(date +%Y-%m-%d)"
+	echo "ready: $$dir on $$branch"
 
 # Discard only Next's exact generated import changes, and only in an otherwise clean
 # worktree. Git refuses to remove a checkout with any other uncommitted work.
 worktree-rm:  ## Remove a merged story checkout: make worktree-rm NAME=ops-45-dcf-label (keeps the branch)
 	@$(call valid_name)
-	@common=$$(git rev-parse --path-format=absolute --git-common-dir) || exit 1; \
-	main=$$(dirname "$$common"); dir="$$main/.worktrees/$$NAME"; file=frontend/next-env.d.ts; \
+	@$(worktree_paths); file=frontend/next-env.d.ts; \
 	if [ "$$(git -C "$$dir" rev-parse --show-toplevel 2>/dev/null)" = "$$dir" ] && \
 	   [ "$$(git -C "$$dir" rev-parse --path-format=absolute --git-common-dir)" = "$$common" ] && \
 	   [ -f "$$dir/$$file" ] && [ ! -L "$$dir/$$file" ]; then \

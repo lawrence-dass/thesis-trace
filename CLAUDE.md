@@ -279,7 +279,8 @@ Lawrence runs multiple sessions on this repo (desktop and cloud, sometimes overl
    Read tool refuses it outright (`blockReadsOutsideWorkingDirectories`) — the BMad upgrade's
    sibling worktree cost ~20 manual approvals in one session. `.worktrees/` is gitignored;
    a worktree there still needs its own `.env` and `node_modules` (both gitignored), which
-   `make worktree` provides. Created by hand, a worktree lacks both: on 2026-12-10 `make web`
+   `make worktree` provides. If dependency setup fails, rerun the same target and name to
+   resume setup. Created by hand, a worktree lacks both: on 2026-12-10 `make web`
    failed with `next: command not found` in one made before the target existed.
 
    **This has happened, on 2026-08-15.** Session A committed session B's handover, switched the shared checkout to a new branch and opened PR #76. Session B — still believing it was on its own branch — found five files whose contents were *older* than `HEAD`: committing them would have silently reverted two already-merged PRs (#74's `compactAmount` fix, and #76's own `Badge.test.ts`, which showed as a deletion) inside a commit labelled "session handover". This is the same class of divergence as the 2026-07-29 incident above, reached by a different route.

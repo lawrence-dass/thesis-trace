@@ -135,3 +135,39 @@ def test_wait_up_rejects_invalid_ports_before_probing(repo, stub_tools):
     assert result.returncode != 0
     assert "valid TCP ports" in result.stdout
     assert not (repo / "unexpected-probe").exists()
+
+
+def test_worktree_retries_setup_in_the_same_checkout_after_a_failed_install(repo, worktree, stub_tools):
+    command(repo, "git", "remote", "add", "origin", str(repo))
+    env = stub_tools(
+        date="echo 2026-12-10",
+        npm="test -f ../retry-ready",
+        uv="touch ../backend-ready",
+    )
+
+    failed = command(worktree, "make", "worktree", "NAME=retry", check=False, env=env)
+
+    target = repo / ".worktrees/retry"
+    assert failed.returncode != 0
+    assert (target / ".env").readlink() == Path("../../.env")
+    before = command(target, "git", "rev-parse", "HEAD").stdout
+    (target / "retry-ready").touch()
+    env = stub_tools(date="echo 2026-12-11")
+
+    result = command(worktree, "make", "worktree", "NAME=retry", env=env)
+
+    assert "claude/retry-2026-12-10" in result.stdout
+    assert command(target, "git", "rev-parse", "HEAD").stdout == before
+    assert (target / "backend-ready").is_file()
+
+
+def test_worktree_does_not_install_in_an_unregistered_directory(repo, stub_tools):
+    directory = repo / ".worktrees/unregistered/frontend"
+    directory.mkdir(parents=True)
+    env = stub_tools(npm="touch unexpected-install")
+
+    result = command(repo, "make", "worktree", "NAME=unregistered", check=False, env=env)
+
+    assert result.returncode != 0
+    assert "not a worktree of this repository" in result.stdout
+    assert not (directory / "unexpected-install").exists()
