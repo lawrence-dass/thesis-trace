@@ -8126,3 +8126,12 @@ reverse_dcf_cash_flow_proxy_disclosed:
     card under the figure, in the analyst section, and on the methodology page; both hover
     definitions reworded (termDefinitions v5). No spec, solver, mapping or stored run
     changed. The free-cash-flow-to-the-firm basis is backlog issue #266.
+  production: >
+    2026-12-11, after PR #267 merged as 07b83af. Vercel production deploy of 07b83af
+    succeeded; frontend-only, so no backend deploy or data step. thesis-trace.vercel.app:
+    QSR shows the note once, as the element directly after "... about 17.0% a year ...",
+    with "FY2025 · price 68.23 USD on 2025-12-31"; CCJ the same under 36.8%, price 125.40
+    CAD, with its interest-classification caveat; SU (no answer for FY2025) carries no
+    "Simplified estimate" text anywhere; /methodology/reverse_dcf shows it directly after
+    "free_cash_flow = cash_from_operations - capex". Figures unchanged from the pre-merge
+    dev values.

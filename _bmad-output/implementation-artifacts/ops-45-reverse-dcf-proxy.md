@@ -1,6 +1,6 @@
 # Ops 45: the valuation card says its cash flow is a simplified proxy
 
-Status: review
+Status: done
 Date: 2026-12-11
 Issue: closes #250 (M3: v1.0 released, due 2027-01-15). Release blocker for #194.
 
