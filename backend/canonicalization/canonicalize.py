@@ -311,6 +311,22 @@ def _equity_component_source(rf: RawFact) -> tuple[str, int] | None:
     return EQUITY_COMPONENT_SOURCES.get((rf.taxonomy, rf.concept, member))
 
 
+def _at_fiscal_year_end(period_end: date, fye_dates: frozenset[date], fye_day: int | None) -> bool:
+    """True when an instant is dated exactly at a fiscal year end (Ops 38).
+
+    A year with an original annual filing in the store has its declared date, and
+    nothing else qualifies, so a 52/53-week filer's next-year opening balance (one
+    day after the close) stays out. A year with NO stored original, typically the
+    earliest comparative, falls back to the issuer's usual year-end day, matched
+    exactly rather than within `_FYE_DAY_TOLERANCE`.
+    """
+    if period_end in fye_dates:
+        return True
+    if any(d.year == period_end.year for d in fye_dates):
+        return False
+    return fye_day is not None and _day_of_year(period_end.month, period_end.day) == fye_day
+
+
 def _source_priority(rf: RawFact) -> int:
     """The fact's place in its concept's fallback chain (AD-3 rule 2)."""
     if rf.dimensions:
@@ -507,7 +523,7 @@ async def canonicalize_issuer(
             continue
         if not _matches_fiscal_year_end(rf, fye_day):
             continue
-        if exact_fye and rf.period_end not in fye_dates:
+        if exact_fye and not _at_fiscal_year_end(rf.period_end, fye_dates, fye_day):
             continue
         if only_forms and filings[rf.accession_number].form_type not in only_forms:
             continue

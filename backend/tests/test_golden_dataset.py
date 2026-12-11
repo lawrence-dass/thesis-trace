@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import json
 import warnings
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_EVEN, Decimal
 from pathlib import Path
 
 import yaml
 
-from app.models import CanonicalFact, Model, ScoreResult, ScoreRun, SignalStatus
+from app.models import CanonicalFact, Model, RawFact, ScoreResult, ScoreRun, SignalStatus
 from canonicalization.canonicalize import canonicalize_issuer
 from canonicalization.mappings import MAPPING_VERSION, seed_concept_mappings
 from debt.engine import compute
@@ -58,10 +58,40 @@ def test_universe_fully_partitioned() -> None:
         warnings.warn(f"Golden coverage pending for: {', '.join(pending)} (need fixtures + OQ1 values).")
 
 
+YEAR_END_SHARES = json.loads((FIXTURES_DIR / "golden_year_end_shares.json").read_text())
+
+
+async def _persist_year_end_shares(db_session, ticker: str) -> None:
+    """Ops 38: the year-end share facts a company-facts fixture cannot carry.
+
+    Real rows from the dev store (see the file's `_about`), so a golden figure
+    built on them is still a figure the filings support, not a fixture artifact.
+    """
+    rows = YEAR_END_SHARES.get(ticker, [])
+    db_session.add_all(
+        RawFact(
+            accession_number=row["accession"],
+            taxonomy=row["taxonomy"],
+            concept=row["concept"],
+            unit="shares",
+            period_start=None,
+            period_end=date.fromisoformat(row["period_end"]),
+            value=row["value"],
+            dimensions=row["dimensions"],
+            source=row["source"],
+            content_hash=f"golden-shares-{ticker}-{index}",
+            fetched_at=datetime(2026, 12, 11, tzinfo=timezone.utc),
+        )
+        for index, row in enumerate(rows)
+    )
+    await db_session.flush()
+
+
 async def _run_pipeline(db_session, company: dict) -> str:
     fiscal_year = company["fiscal_year"]
     parsed = parse_company_facts(json.loads((FIXTURES_DIR / company["fixture"]).read_text()))
     await persist_company_facts(db_session, parsed, ticker=parsed.entity_name[:8])
+    await _persist_year_end_shares(db_session, company["ticker"])
     await seed_concept_mappings(db_session)
     await canonicalize_issuer(db_session, parsed.cik)
     await score_piotroski(db_session, parsed.cik, fiscal_year)

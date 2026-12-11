@@ -1,0 +1,15 @@
+{
+  "_about": "Ops 38 (#242). Year-end share facts the company-facts golden fixtures cannot carry, copied row for row from the dev store's raw_facts on 2026-12-11 (same accessions as the fixtures). SHOP's count exists only on the statement of equity (Inline XBRL, StatementEquityComponentsAxis = CommonStockMember); CPB's treasury count likewise, tagged negative. CPB's issued count is undimensioned company facts the trimmed fixture omitted. test_golden_dataset.py persists these beside each fixture.",
+  "SHOP": [
+    {"accession": "0001594805-25-000012", "taxonomy": "us-gaap", "concept": "CommonStockSharesOutstanding", "period_end": "2024-12-31", "value": 1294580140, "source": "inline_xbrl", "dimensions": {"us-gaap:StatementEquityComponentsAxis": "us-gaap:CommonStockMember"}},
+    {"accession": "0001594805-25-000012", "taxonomy": "us-gaap", "concept": "CommonStockSharesOutstanding", "period_end": "2023-12-31", "value": 1286570294, "source": "inline_xbrl", "dimensions": {"us-gaap:StatementEquityComponentsAxis": "us-gaap:CommonStockMember"}}
+  ],
+  "CPB": [
+    {"accession": "0000016732-25-000112", "taxonomy": "us-gaap", "concept": "CommonStockSharesIssued", "period_end": "2025-08-03", "value": 323000000, "source": "company_facts", "dimensions": null},
+    {"accession": "0000016732-25-000112", "taxonomy": "us-gaap", "concept": "CommonStockSharesIssued", "period_end": "2024-07-28", "value": 323000000, "source": "company_facts", "dimensions": null},
+    {"accession": "0000016732-24-000130", "taxonomy": "us-gaap", "concept": "CommonStockSharesIssued", "period_end": "2024-07-28", "value": 323000000, "source": "company_facts", "dimensions": null},
+    {"accession": "0000016732-25-000112", "taxonomy": "us-gaap", "concept": "TreasuryStockCommonShares", "period_end": "2025-08-03", "value": -25000000, "source": "inline_xbrl", "dimensions": {"us-gaap:StatementEquityComponentsAxis": "us-gaap:TreasuryStockCommonMember"}},
+    {"accession": "0000016732-25-000112", "taxonomy": "us-gaap", "concept": "TreasuryStockCommonShares", "period_end": "2024-07-28", "value": -25000000, "source": "inline_xbrl", "dimensions": {"us-gaap:StatementEquityComponentsAxis": "us-gaap:TreasuryStockCommonMember"}},
+    {"accession": "0000016732-24-000130", "taxonomy": "us-gaap", "concept": "TreasuryStockCommonShares", "period_end": "2024-07-28", "value": -25000000, "source": "inline_xbrl", "dimensions": {"us-gaap:StatementEquityComponentsAxis": "us-gaap:TreasuryStockCommonMember"}}
+  ]
+}

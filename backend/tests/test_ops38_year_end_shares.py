@@ -275,6 +275,29 @@ async def test_an_equity_member_one_day_off_the_year_end_is_out(db_session) -> N
 
 
 @requires_db
+async def test_an_earliest_comparative_year_admits_the_usual_year_end_day_only(db_session) -> None:
+    """No stored filing declares FY2023's year end, so it falls back to SHOP's usual
+    day, exactly: the comparative dated December 31 is in, one a day later is out."""
+    await _issuer(db_session, SHOP, "SHOP")
+    accn, fye = "0001594805-25-000012", date(2024, 12, 31)
+    await _filing(db_session, SHOP, accn, fye)
+    db_session.add_all(
+        [
+            _fact(accn, OUTSTANDING, fye, 1_294_580_140, "y24", dimensions={EQUITY: COMMON}),
+            _fact(accn, OUTSTANDING, date(2023, 12, 31), 1_286_570_294, "y23", dimensions={EQUITY: COMMON}),
+            _fact(accn, OUTSTANDING, date(2023, 1, 1), 1_275_128_567, "y22-open", dimensions={EQUITY: COMMON}),
+        ]
+    )
+
+    rows = await _canonical(db_session, SHOP)
+
+    assert {year: Decimal(str(r.value)) for year, r in rows.items()} == {
+        2024: Decimal("1294580140"),
+        2023: Decimal("1286570294"),
+    }
+
+
+@requires_db
 async def test_the_audit_projection_holds_both_rows_for_one_tag(db_session) -> None:
     await seed_concept_mappings(db_session)
     rows = (
