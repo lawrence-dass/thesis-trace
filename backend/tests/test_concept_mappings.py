@@ -27,7 +27,9 @@ from canonicalization.taxonomies import FINANCIAL_TAXONOMIES
 def _by_taxonomy_concept() -> dict[tuple[str, str], list[mappings.MappingRule]]:
     grouped: dict[tuple[str, str], list[mappings.MappingRule]] = defaultdict(list)
     for rule in mappings.MAPPING_RULES:
-        grouped[(rule.source_taxonomy, rule.canonical_concept)].append(rule)
+        # The spec's chain, not the fact's taxonomy: ifrs-full_v6's dei cover count
+        # is priority 2 of the ifrs-full shares_outstanding chain (Ops 38).
+        grouped[(rule.spec_taxonomy, rule.canonical_concept)].append(rule)
     return grouped
 
 
@@ -85,6 +87,11 @@ NON_MODEL_CONCEPTS = {
     # MSFT). Never SG&A on their own: G&A alone is what v19 got wrong.
     "general_and_administrative",
     "selling_and_marketing",
+    # Ops 38: operand-only, us-gaap only. Subtracted by shares_issued_minus_treasury
+    # for filers that tag no year-end outstanding count (KO FY2008-15, CPB). The
+    # IFRS filers' NumberOfSharesIssued already maps to shares_outstanding itself.
+    "shares_issued",
+    "treasury_shares",
 }
 
 
@@ -98,7 +105,7 @@ def test_both_taxonomies_cover_every_model_consumed_concept() -> None:
     by moving a number."""
     concepts: dict[str, set[str]] = defaultdict(set)
     for rule in mappings.MAPPING_RULES:
-        concepts[rule.source_taxonomy].add(rule.canonical_concept)
+        concepts[rule.spec_taxonomy].add(rule.canonical_concept)
 
     model_consumed = concepts["us-gaap"] - NON_MODEL_CONCEPTS
     assert len(model_consumed) == 18
@@ -144,14 +151,23 @@ def test_source_concept_maps_to_exactly_one_canonical_concept() -> None:
         key = (rule.source_taxonomy, rule.source_concept)
         assert seen.get(key, rule.canonical_concept) == rule.canonical_concept
         seen[key] = rule.canonical_concept
-    assert len(seen) == len(mappings.MAPPING_RULES)
+    # An equity-component source (Ops 38) reuses its plain sibling's tag for the
+    # same concept, so it is the one legitimate repeat of a key; nothing else repeats.
+    plain = [r for r in mappings.MAPPING_RULES if r.equity_component is None]
+    assert len(seen) == len(plain)
 
 
 def test_lookup_tables_agree_with_the_rules() -> None:
     for rule in mappings.MAPPING_RULES:
         key = (rule.source_taxonomy, rule.source_concept)
         assert mappings.SOURCE_TO_CANONICAL[key] == rule.canonical_concept
-        assert mappings.SOURCE_PRIORITY[key] == rule.priority
+        if rule.equity_component is None:
+            assert mappings.SOURCE_PRIORITY[key] == rule.priority
+        else:
+            assert mappings.EQUITY_COMPONENT_SOURCES[(*key, rule.equity_component)] == (
+                rule.canonical_concept,
+                rule.priority,
+            )
 
 
 @pytest.mark.parametrize(
@@ -161,11 +177,6 @@ def test_lookup_tables_agree_with_the_rules() -> None:
         # insufficient_data (or to a wrong value) without it — verified live against
         # data.sec.gov. Reordering one silently breaks that filer, so the order is
         # pinned here as well as in the spec. See the `note` on each for the story.
-        (
-            "us-gaap",
-            "shares_outstanding",
-            ["CommonStockSharesOutstanding", "WeightedAverageNumberOfSharesOutstandingBasic"],
-        ),
         (
             "us-gaap",
             "receivables",
@@ -189,11 +200,6 @@ def test_lookup_tables_agree_with_the_rules() -> None:
             ["DepreciationDepletionAndAmortization", "DepreciationAndAmortization", "Depreciation"],
         ),
         ("ifrs-full", "revenue", ["Revenue", "RevenueFromContractsWithCustomers"]),
-        (
-            "ifrs-full",
-            "shares_outstanding",
-            ["NumberOfSharesOutstanding", "NumberOfSharesIssued", "WeightedAverageShares"],
-        ),
     ],
 )
 def test_hard_won_fallback_chains_keep_their_order(
@@ -201,6 +207,67 @@ def test_hard_won_fallback_chains_keep_their_order(
 ) -> None:
     rules = sorted(_by_taxonomy_concept()[(taxonomy, concept)], key=lambda r: r.priority)
     assert [r.source_concept for r in rules] == expected
+
+
+@pytest.mark.parametrize(
+    ("taxonomy", "concept", "expected"),
+    [
+        # Ops 38: year-end counts only, plain before the statement-of-equity member,
+        # and no weighted-average source in either taxonomy.
+        (
+            "us-gaap",
+            "shares_outstanding",
+            [
+                ("us-gaap", "CommonStockSharesOutstanding", None),
+                ("us-gaap", "CommonStockSharesOutstanding", "us-gaap:CommonStockMember"),
+            ],
+        ),
+        (
+            "us-gaap",
+            "treasury_shares",
+            [
+                ("us-gaap", "TreasuryStockShares", None),
+                ("us-gaap", "TreasuryStockCommonShares", None),
+                ("us-gaap", "TreasuryStockShares", "us-gaap:TreasuryStockMember"),
+                ("us-gaap", "TreasuryStockCommonShares", "us-gaap:TreasuryStockCommonMember"),
+            ],
+        ),
+        (
+            "ifrs-full",
+            "shares_outstanding",
+            [
+                ("ifrs-full", "NumberOfSharesOutstanding", None),
+                ("ifrs-full", "NumberOfSharesIssued", None),
+                ("dei", "EntityCommonStockSharesOutstanding", None),
+            ],
+        ),
+    ],
+)
+def test_share_count_chains_are_year_end_counts_only(
+    taxonomy: str, concept: str, expected: list[tuple[str, str, str | None]]
+) -> None:
+    rules = sorted(_by_taxonomy_concept()[(taxonomy, concept)], key=lambda r: r.priority)
+    assert [(r.source_taxonomy, r.source_concept, r.equity_component) for r in rules] == expected
+
+
+def test_no_share_count_reads_a_weighted_average() -> None:
+    """AC 1: a weighted average is the EPS denominator, not a count at the price date."""
+    shares = [
+        r for r in mappings.MAPPING_RULES
+        if r.canonical_concept in {"shares_outstanding", "shares_issued", "treasury_shares"}
+    ]
+    assert shares
+    assert not [r.source_concept for r in shares if "WeightedAverage" in r.source_concept]
+
+
+def test_cover_count_is_limited_to_a_40f_dated_at_year_end() -> None:
+    (cover,) = [r for r in mappings.MAPPING_RULES if r.source_taxonomy == "dei"]
+    assert cover.source_concept == "EntityCommonStockSharesOutstanding"
+    assert cover.only_forms == ("40-F", "40-F/A")
+    assert cover.exact_fiscal_year_end is True
+    constraint = mappings.SOURCE_CONSTRAINTS[("dei", "EntityCommonStockSharesOutstanding")]
+    assert constraint.only_forms == frozenset({"40-F", "40-F/A"})
+    assert constraint.exact_fiscal_year_end is True
 
 
 def test_every_rule_carries_its_verification_note() -> None:

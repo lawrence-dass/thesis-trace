@@ -214,10 +214,21 @@
 #                 reproduce every concepts_v21 row identically; only Suncor runs that
 #                 cited that flag lose the caveat on rescore.
 
-mapping_version: concepts_v22
+#
+#   concepts_v23  us-gaap_v21 + ifrs-full_v6 + derivations_v7. Ops 38. CHANGES
+#                 shares_outstanding: the count at the fiscal year end, or none. The
+#                 weighted-average fallback leaves both taxonomies; the statement of
+#                 equity's CommonStockMember count is admitted (AD-3 rule 0's one
+#                 exception, engine.py EQUITY_COMPONENTS_AXIS); issued - treasury is
+#                 derived (new operand concepts shares_issued and treasury_shares);
+#                 a Form 40-F's cover count dated at the year end is the last source.
+#                 Years with none of these lose their share count, so market value,
+#                 Altman and the reverse DCF become unavailable there.
+
+mapping_version: concepts_v23
 
 taxonomies:
-  us-gaap: us-gaap_v20
-  ifrs-full: ifrs-full_v5
+  us-gaap: us-gaap_v21
+  ifrs-full: ifrs-full_v6
 
-derivations: derivations_v6
+derivations: derivations_v7

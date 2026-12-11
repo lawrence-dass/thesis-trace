@@ -41,6 +41,19 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
 2. **No year-end count means unavailable**: market value, X4 and the reverse DCF show as
    missing with the reason. The weighted-average fallback is removed.
 3. **BCE fetched** (above): its 40-F cover count is used only when dated at fiscal year end.
+4. (T2, same day) **`concept_mappings`' unique key gains `axis`** (nulls not distinct), so
+   the equity-component rule, which reuses the plain tag, can be projected. One additive
+   migration; production runs `prod-migrate` first.
+5. (T2, same day) **The cover count applies to any Form 40-F**, not only IFRS filers: the
+   basis is the form's instruction, so CP's and OTEX's US-GAAP 40-F years reach it too,
+   behind both us-gaap counts within a filing tier.
+6. (T4, same day) **Golden SHOP FY2024 and CPB FY2025 keep a real figure**: their
+   year-end share facts are copied from the dev store's raw_facts (same accessions) into
+   the golden fixtures, the harness ingests them, and Z and the reverse DCF are
+   hand-recomputed without importing scoring code. BCE FY2024 becomes unavailable.
+7. (T4, same day) **Piotroski's shares-not-diluted signal follows**: it compares year-end
+   counts, and a year with none reads insufficient data. Added to AC 4; T5 lists every
+   changed Piotroski year.
 
 ## Acceptance criteria
 
@@ -54,7 +67,8 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
    FY2010 2,292,000,000 (3,520,000,000 - 1,228,000,000); CPB FY2025 298,000,000
    (323,000,000 - 25,000,000); BCE FY2023 912,274,545. Each pinned by a test.
 4. A year with no source has no `shares_outstanding`, and market value, Altman (X4 and the
-   Z-score) and the reverse DCF render as unavailable with a reason, not a figure.
+   Z-score), the reverse DCF and Piotroski's shares-not-diluted signal (decision 7) render
+   as unavailable with a reason, not a figure.
 5. The AD-3 exception is written into the architecture doc with its limits, and a test
    proves any other dimensioned fact is still never a candidate.
 6. `make` production order recorded for the mapping bump; the dev store is

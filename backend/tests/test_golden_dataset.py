@@ -107,6 +107,7 @@ async def test_active_companies_match_golden(db_session) -> None:
     assert active, "expected at least one active golden company"
     # Collected, not asserted in the loop, so one run reports every company.
     piotroski_mismatches: list[str] = []
+    altman_mismatches: list[str] = []
 
     for company in active:
         cik = await _run_pipeline(db_session, company)
@@ -186,10 +187,15 @@ async def test_active_companies_match_golden(db_session) -> None:
                 )
             ).scalars().all()
             assert not no_band, f"{company['ticker']} Altman banded an unresolved Z"
-        else:
-            assert abs(float(altman_run.aggregate_value) - expected["altman"]["z_score"]) < 1e-3, (
-                f"{company['ticker']} Altman Z"
+        elif altman_run.aggregate_value is None or (
+            abs(float(altman_run.aggregate_value) - expected["altman"]["z_score"]) >= 1e-3
+        ):
+            # Collected like Piotroski's (Ops 38): a share-count change moves Z for
+            # several filers at once, and one run should name every one of them.
+            altman_mismatches.append(
+                f"{company['ticker']}: got {altman_run.aggregate_value}, golden {expected['altman']['z_score']}"
             )
+        else:
             altman_band_result = (
                 await db_session.execute(
                     select(ScoreResult).where(
@@ -247,6 +253,7 @@ async def test_active_companies_match_golden(db_session) -> None:
         await _assert_maturity_profile(db_session, cik, company)
         await _assert_reverse_dcf(db_session, cik, company)
 
+    assert not altman_mismatches, "Altman Z:\n" + "\n".join(altman_mismatches)
     assert not piotroski_mismatches, "Piotroski (passed, unavailable, stored aggregate):\n" + "\n".join(
         piotroski_mismatches
     )

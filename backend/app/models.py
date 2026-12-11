@@ -144,9 +144,13 @@ class RawFact(Base):
 class ConceptMapping(Base):
     __tablename__ = "concept_mappings"
     __table_args__ = (
+        # The axis is part of the key (Ops 38): one tag can source one concept both
+        # plain and on the statement-of-equity axis. NULLS NOT DISTINCT keeps two
+        # plain rows for one tag a violation.
         UniqueConstraint(
-            "mapping_version", "canonical_concept", "source_taxonomy", "source_concept",
+            "mapping_version", "canonical_concept", "source_taxonomy", "source_concept", "axis",
             name="uq_concept_mappings_version_key",
+            postgresql_nulls_not_distinct=True,
         ),
     )
 

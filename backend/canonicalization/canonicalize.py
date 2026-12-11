@@ -56,11 +56,14 @@ from app.models import (
 from canonicalization.mappings import (
     DERIVATION_RULES,
     DIMENSIONED_RULES,
+    EQUITY_COMPONENT_SOURCES,
+    EQUITY_COMPONENTS_AXIS,
     MAPPING_VERSION,
     MEMBER_PERIOD_POLICIES,
     MEMBER_RESOLUTION,
     MEMBER_SOURCE_PRIORITY,
     NON_NEGATIVE_CONCEPTS,
+    SOURCE_CONSTRAINTS,
     SOURCE_EXCLUDED_ACCESSIONS,
     SOURCE_EXCLUDED_ISSUERS,
     SOURCE_PRIORITY,
@@ -291,6 +294,32 @@ def _effective_value(canonical_concept: str, value) -> Decimal:
     return abs(decimal_value) if canonical_concept in NON_NEGATIVE_CONCEPTS else decimal_value
 
 
+def _equity_component_source(rf: RawFact) -> tuple[str, int] | None:
+    """(canonical concept, priority) when this dimensioned fact falls under AD-3
+    rule 0's one exception, else None.
+
+    Admitted only when the fact's dimensions are EXACTLY one pair, the
+    equity-components axis with a member declared for this tag. A second axis
+    (NKE's per-class counts also carry StatementClassOfStockAxis) makes it a
+    part of the company, not the whole, and it stays out.
+    """
+    if not rf.dimensions or len(rf.dimensions) != 1:
+        return None
+    ((axis, member),) = rf.dimensions.items()
+    if axis != EQUITY_COMPONENTS_AXIS:
+        return None
+    return EQUITY_COMPONENT_SOURCES.get((rf.taxonomy, rf.concept, member))
+
+
+def _source_priority(rf: RawFact) -> int:
+    """The fact's place in its concept's fallback chain (AD-3 rule 2)."""
+    if rf.dimensions:
+        equity_source = _equity_component_source(rf)
+        if equity_source is not None:
+            return equity_source[1]
+    return SOURCE_PRIORITY.get((rf.taxonomy, rf.concept), 0)
+
+
 def _dimension_identity(
     dimensions: dict | None, *, mapped_axis: str | None = None, member_key: str | None = None
 ) -> tuple[tuple[str, str], ...]:
@@ -452,15 +481,35 @@ async def canonicalize_issuer(
         # facts land in (moved there from 13.4 on 2026-09-11); this guard stays
         # exactly as it is either way, because a dimensioned fact is never a
         # candidate for an UNDIMENSIONED canonical concept.
+        #
+        # ONE exception (Ops 38, AD-3 as amended): a share count whose ONLY
+        # dimension is StatementEquityComponentsAxis with a member the spec
+        # declares as an `equity_component` source. That fact is the company's
+        # own share count in the statement of equity, and for KO FY2016-25 and
+        # SHOP FY2021-25 it is the only year-end count filed. It still goes to
+        # `dimensioned` as before; it is ALSO a candidate here, ranked after the
+        # plain tag, and only when dated exactly at a fiscal year end.
         if rf.dimensions:
             dimensioned.append(rf)
-            continue
-        canonical = SOURCE_TO_CANONICAL.get((rf.taxonomy, rf.concept))
+            equity_source = _equity_component_source(rf)
+            if equity_source is None:
+                continue
+            canonical = equity_source[0]
+            exact_fye, only_forms = True, frozenset()
+        else:
+            canonical = SOURCE_TO_CANONICAL.get((rf.taxonomy, rf.concept))
+            constraint = SOURCE_CONSTRAINTS.get((rf.taxonomy, rf.concept))
+            exact_fye = constraint is not None and constraint.exact_fiscal_year_end
+            only_forms = constraint.only_forms if constraint is not None else frozenset()
         if canonical is None or rf.period_end is None:
             continue
         if not _is_full_year_duration(rf):
             continue
         if not _matches_fiscal_year_end(rf, fye_day):
+            continue
+        if exact_fye and rf.period_end not in fye_dates:
+            continue
+        if only_forms and filings[rf.accession_number].form_type not in only_forms:
             continue
         if issuer_cik in SOURCE_EXCLUDED_ISSUERS.get((rf.taxonomy, rf.concept), frozenset()):
             continue
@@ -523,7 +572,7 @@ async def canonicalize_issuer(
             # COMPARATIVE inside a later year's filing stays in the lower tier
             # (AD-3 rule 1) regardless of that filing's form type.
             amends_this_year = originally_filed and is_amendment(filing.form_type)
-            concept_priority = SOURCE_PRIORITY.get((rf.taxonomy, rf.concept), 0)
+            concept_priority = _source_priority(rf)
             return (
                 0 if originally_filed else 1,  # originally filed first
                 0 if amends_this_year else 1,  # ...and its amendment over the original

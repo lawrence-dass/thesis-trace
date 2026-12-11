@@ -92,6 +92,54 @@ class MappingRule:
     # for these concepts at selection time. First needed for capex (v10):
     # otex_capex_sign_error_fy2007_fy2009.
     non_negative: bool = False
+    # Ops 38, the ONE exception to AD-3 rule 0 (see EQUITY_COMPONENTS_AXIS below).
+    # When set, this source admits only a fact whose dimensions are exactly
+    # {StatementEquityComponentsAxis: <this member>}. That fact is the company total
+    # for the share-count column of the statement of equity, so it can source an
+    # undimensioned share count. Every other dimensioned fact is still never a
+    # candidate. Indexed apart from the undimensioned sources (it shares their
+    # (taxonomy, concept) key), and the loader requires it to follow the
+    # undimensioned source of the same tag, so it never outranks the plain fact.
+    equity_component: str | None = None
+    # The fact must be dated EXACTLY on a fiscal year end that an original annual
+    # filing declares, not within the ±10-day window the duration path uses: an
+    # instant balance one day off is a different date's balance (2026-09-11
+    # learning). Implied by `equity_component`.
+    exact_fiscal_year_end: bool = False
+    # Only facts filed in these form types are candidates. First needed for the
+    # cover-page share count (Ops 38): Form 40-F asks for it "as of the close of the
+    # period covered by the annual report", while a 10-K's is the count at the latest
+    # practicable date before filing, which is a different date.
+    only_forms: tuple[str, ...] = ()
+    # The spec whose chain this rule belongs to. Equal to source_taxonomy except for
+    # a source that names another taxonomy (ifrs-full_v6's dei cover count), whose
+    # priority is still its position in THIS spec's list.
+    spec_taxonomy: str = ""
+
+
+# Ops 38: the axis and members whose facts may source an undimensioned share count.
+# On StatementEquityComponentsAxis the CommonStock and TreasuryStock members carry
+# the COMPANY's share count in the statement of equity (SHOP FY2025: 1,303,904,301
+# on the CommonStockMember = Class A + Class B + the founder share). A fact carrying
+# this axis AND another axis (NKE's class axis) is a per-class figure and is NOT
+# admitted. Changing either set widens AD-3's exception and needs the same review.
+EQUITY_COMPONENTS_AXIS = "us-gaap:StatementEquityComponentsAxis"
+EQUITY_COMPONENT_MEMBERS = frozenset(
+    {
+        "us-gaap:CommonStockMember",
+        "us-gaap:TreasuryStockMember",
+        "us-gaap:TreasuryStockCommonMember",
+    }
+)
+SHARE_COUNT_CONCEPTS = frozenset({"shares_outstanding", "shares_issued", "treasury_shares"})
+
+
+@dataclass(frozen=True)
+class SourceConstraint:
+    """Selection limits a source places on its facts beyond the shared filters."""
+
+    exact_fiscal_year_end: bool = False
+    only_forms: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -267,6 +315,11 @@ class MappingSpec:
     # least one of them. Consulted by canonicalize.py to abs() the value at
     # selection time, before the ambiguity check.
     non_negative_concepts: frozenset[str]
+    # (taxonomy, source concept) -> exact-date / form limits, for the sources that set any.
+    source_constraints: dict[tuple[str, str], SourceConstraint]
+    # (taxonomy, source concept, equity-component member) -> (canonical concept,
+    # priority). The only dimensioned facts an undimensioned concept may read.
+    equity_component_sources: dict[tuple[str, str, str], tuple[str, int]]
     # Dimensioned rules, and the members they resolve through.
     dimensioned_rules: tuple[DimensionedRule, ...]
     brand_members: tuple[BrandMember, ...]
@@ -301,10 +354,17 @@ def _load_taxonomy_rules(spec_version: str) -> tuple[MappingRule, ...]:
             raise ValueError(f"{path.name}: {canonical_concept} declares no sources")
         # List position is the priority — the fallback chain orders itself.
         for priority, source in enumerate(sources):
+            source_taxonomy = source.get("taxonomy", taxonomy)
+            member = source.get("equity_component")
+            if member is not None:
+                _check_equity_component(path.name, canonical_concept, source_taxonomy, source, sources[:priority])
+            only_forms = tuple(source.get("only_forms") or ())
+            if only_forms and not all(isinstance(f, str) and f for f in only_forms):
+                raise ValueError(f"{path.name}: {canonical_concept} only_forms must list form types")
             rules.append(
                 MappingRule(
                     canonical_concept=canonical_concept,
-                    source_taxonomy=taxonomy,
+                    source_taxonomy=source_taxonomy,
                     source_concept=source["concept"],
                     priority=priority,
                     note=source.get("note") or body.get("note"),
@@ -313,9 +373,46 @@ def _load_taxonomy_rules(spec_version: str) -> tuple[MappingRule, ...]:
                     excludes_issuers=tuple(source.get("excludes_issuers") or ()),
                     excludes_accessions=tuple(source.get("excludes_accessions") or ()),
                     non_negative=body.get("non_negative", False),
+                    equity_component=member,
+                    exact_fiscal_year_end=member is not None or bool(source.get("exact_fiscal_year_end", False)),
+                    only_forms=only_forms,
+                    spec_taxonomy=taxonomy,
                 )
             )
     return tuple(rules)
+
+
+def _check_equity_component(
+    spec_name: str, canonical_concept: str, source_taxonomy: str, source: dict, earlier: list[dict]
+) -> None:
+    """Reject any equity_component source outside AD-3's one exception (Ops 38).
+
+    The limits are checked here, at load, so a spec cannot widen the exception
+    by accident: a share-count concept only, a us-gaap tag only (the axis is
+    us-gaap's), a declared member only, and ranked after the undimensioned
+    source of the same tag, so the plain fact always wins when both exist.
+    """
+    member = source["equity_component"]
+    where = f"{spec_name}: {canonical_concept} equity_component {member!r}"
+    if canonical_concept not in SHARE_COUNT_CONCEPTS:
+        raise ValueError(
+            f"{where}: only share counts may read the statement-of-equity axis "
+            f"({sorted(SHARE_COUNT_CONCEPTS)}); AD-3 rule 0 still holds for every other concept"
+        )
+    if source_taxonomy != "us-gaap":
+        raise ValueError(f"{where}: the equity-components axis is a us-gaap axis")
+    if member not in EQUITY_COMPONENT_MEMBERS:
+        raise ValueError(f"{where}: not one of the admitted members {sorted(EQUITY_COMPONENT_MEMBERS)}")
+    if not any(
+        e["concept"] == source["concept"]
+        and e.get("taxonomy", source_taxonomy) == source_taxonomy
+        and e.get("equity_component") is None
+        for e in earlier
+    ):
+        raise ValueError(
+            f"{where}: must follow the undimensioned source of {source['concept']!r} in the "
+            "same list, so the plain fact outranks the equity-component one"
+        )
 
 
 def _load_derivations(spec_version: str) -> tuple[DerivationRule, ...]:
@@ -1011,10 +1108,23 @@ def load_mapping_spec() -> MappingSpec:
     _check_exclusions(members + segments, excluded, dimensioned)
     _check_brand_identity(members, segment_members, excluded, dimensioned)
 
+    # Equity-component sources share their tag's (taxonomy, concept) key with the
+    # undimensioned source, so they are indexed apart; folding them into the
+    # dicts below would overwrite the plain tag's priority with theirs.
+    plain = tuple(r for r in rules if r.equity_component is None)
+    equity_component_sources: dict[tuple[str, str, str], tuple[str, int]] = {}
+    for rule in rules:
+        if rule.equity_component is None:
+            continue
+        key = (rule.source_taxonomy, rule.source_concept, rule.equity_component)
+        if key in equity_component_sources:
+            raise ValueError(f"{key} is declared twice as an equity-component source")
+        equity_component_sources[key] = (rule.canonical_concept, rule.priority)
+
     # One source tag must not map to two canonical concepts: canonicalization looks
     # up (taxonomy, concept) and a duplicate would make the winner load-order-dependent.
     seen: dict[tuple[str, str], str] = {}
-    for rule in rules:
+    for rule in plain:
         key = (rule.source_taxonomy, rule.source_concept)
         if key in seen and seen[key] != rule.canonical_concept:
             raise ValueError(
@@ -1038,22 +1148,30 @@ def load_mapping_spec() -> MappingSpec:
         rules=rules,
         derivations=_load_derivations(registry["derivations"]),
         source_to_canonical=dict(seen),
-        source_priority={(r.source_taxonomy, r.source_concept): r.priority for r in rules},
+        source_priority={(r.source_taxonomy, r.source_concept): r.priority for r in plain},
         source_mismatch={
             (r.source_taxonomy, r.source_concept): r.mismatch_reason
-            for r in rules
+            for r in plain
             if not r.like_for_like and r.mismatch_reason
         },
         source_excluded_issuers={
             (r.source_taxonomy, r.source_concept): frozenset(r.excludes_issuers)
-            for r in rules
+            for r in plain
             if r.excludes_issuers
         },
         source_excluded_accessions={
             (r.source_taxonomy, r.source_concept): frozenset(r.excludes_accessions)
-            for r in rules
+            for r in plain
             if r.excludes_accessions
         },
+        source_constraints={
+            (r.source_taxonomy, r.source_concept): SourceConstraint(
+                exact_fiscal_year_end=r.exact_fiscal_year_end, only_forms=frozenset(r.only_forms)
+            )
+            for r in plain
+            if r.exact_fiscal_year_end or r.only_forms
+        },
+        equity_component_sources=equity_component_sources,
         # A concept-level fact, not a per-taxonomy one — the union across whichever
         # taxonomy spec(s) declared it, so a concept flagged in only one taxonomy
         # (capex, us-gaap only as of v10) still normalizes consistently everywhere
@@ -1108,6 +1226,13 @@ SOURCE_EXCLUDED_ACCESSIONS: dict[tuple[str, str], frozenset[str]] = _SPEC.source
 # outright (a lone wrong-signed candidate) or flagged as an unresolvable conflict
 # (two candidates agreeing on magnitude but disagreeing on sign).
 NON_NEGATIVE_CONCEPTS: frozenset[str] = _SPEC.non_negative_concepts
+
+# Source (taxonomy, concept) -> exact-fiscal-year-end and form-type limits (Ops 38).
+SOURCE_CONSTRAINTS: dict[tuple[str, str], SourceConstraint] = _SPEC.source_constraints
+
+# (taxonomy, concept, StatementEquityComponentsAxis member) -> (canonical concept,
+# priority). AD-3 rule 0's one exception, Ops 38: see EQUITY_COMPONENTS_AXIS.
+EQUITY_COMPONENT_SOURCES: dict[tuple[str, str, str], tuple[str, int]] = _SPEC.equity_component_sources
 
 # Dimensioned mapping (Story 13.3). These resolve facts that carry an explicit
 # XBRL member; AD-3 rule 0 keeps such facts out of the undimensioned lookups
@@ -1217,7 +1342,15 @@ async def seed_concept_mappings(session: AsyncSession, *, version: str = MAPPING
     )
     added = 0
     projected: list[tuple[str, str, str, int, str | None]] = [
-        (r.canonical_concept, r.source_taxonomy, r.source_concept, r.priority, None)
+        (
+            r.canonical_concept,
+            r.source_taxonomy,
+            r.source_concept,
+            r.priority,
+            # An equity-component source (Ops 38) shares its tag with the plain
+            # source of the same concept; the axis is what tells the rows apart.
+            EQUITY_COMPONENTS_AXIS if r.equity_component is not None else None,
+        )
         for r in MAPPING_RULES
     ] + [
         (r.canonical_concept, r.source_taxonomy, r.source_concept, r.priority, r.axis)
