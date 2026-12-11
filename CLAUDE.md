@@ -110,6 +110,9 @@ they tracked shape, not risk (`make permissions-audit` re-measures this):
 
 | Shape | Share of manual prompts | Share of auto-approved | Do instead |
 |---|---|---|---|
+| `VAR=…;` prefix (`W=/path; grep … $W/…`) | 60%* | — | the full absolute path, typed out every time |
+| shell loops (`for`, `until`, `while`) | 10%* | — | one call per item in parallel; `make wait-up` for servers |
+| `$(cat <<EOF …)` for a gh/commit body | — | — | Write the text to a file; `--body-file`, `git commit -F` |
 | `cd <dir> && …` prefix | 55% | 1% | absolute paths, `git -C <dir>`, `make` targets |
 | a path outside the project root | 36% | 7% | stay in the repo; worktrees go in `.worktrees/` (Git rule 5) |
 | editing files from the shell (`sed -i`, `>>`, heredoc, `cp`) | 28% | 3% | the Edit / Write tools |
@@ -123,6 +126,16 @@ matter; the full-text measurement above reverses that.) The `cd` case is a known
 regression since 2.1.258: read-only compounds starting with `cd DIR` lost static
 auto-approval. A `cd` prefix also defeats every prefix rule above it — `Bash(make *)` does
 not match `cd backend && make test`.
+
+\* **Re-measured 2026-12-10 over seven sessions (366 manual approvals): the `cd` ban was
+obeyed by substitution.** Agents replaced `cd DIR &&` with `W=DIR; … $W/…`, which defeats a
+prefix rule in exactly the same way: 207 of 343 prompts in the six earlier sessions began with
+a variable assignment, 36 were loops. A rule that names a symptom invites a workaround, so
+the shapes are now **refused mechanically**: `.claude/hooks/command_shape_guard.py`, a
+PreToolUse hook, rejects the first four rows of the table before they reach Lawrence, and
+the agent rewrites the command in its next call. `scripts/permission_audit.py` reads its
+shapes from that hook, so the guard and the measurement cannot disagree. A new shape that
+escalates goes into the hook's `SHAPES`, with a test, not into this prose.
 
 ## Story workflow (read before starting a story)
 
@@ -177,6 +190,8 @@ that reslint stories are BOUNDED and ThesisTrace's were not.
    second round was something the author could have caught alone:
    - **Re-run the full suite after the LAST edit**, not before it. Ops 10's new finding was
      missing from `CURATED_SECTIONS` because the suite ran before the edit that added it.
+     "Full" means all five: `make test`, `make lint`, `make web-test`, `make web-lint`,
+     `make web-types`. Ops 39b ran four, and CI caught what the fifth would have.
    - **Search by behaviour, not by name.** After removing a duplicate, grep for what it DID
      (`toFixed`, `.round(`, `Decimal(`), not what it was called. Ops 11 deleted
      `formatScore` and missed `WhatChanged` re-formatting scores under another name.
@@ -254,17 +269,18 @@ Lawrence runs multiple sessions on this repo (desktop and cloud, sometimes overl
 5. **Two local sessions must never share one checkout — give each its own `git worktree`.** Rule 1 is not sufficient on its own. A branch is per-repository but the *working directory* is shared, so a second session running `git checkout` switches the files underneath the first one, mid-task, with no warning to either.
 
    ```bash
-   git worktree add .worktrees/<task> -b claude/<short-task>-<date> origin/main
-   git worktree list                      # who currently holds what
-   git worktree remove .worktrees/<task>  # once its PR has merged
+   make worktree NAME=<task>      # branch claude/<task>-<date> from origin/main, .env link, npm ci, uv sync
+   git worktree list              # who currently holds what
+   make worktree-rm NAME=<task>   # once its PR has merged; refuses uncommitted work, keeps the branch
    ```
 
    **Inside the repo, not beside it** (changed 2026-10-08). A sibling `../ThesisTrace-<task>`
    is outside the project root, so every command touching it prompts in auto mode and the
    Read tool refuses it outright (`blockReadsOutsideWorkingDirectories`) — the BMad upgrade's
    sibling worktree cost ~20 manual approvals in one session. `.worktrees/` is gitignored;
-   a worktree there still needs its own `.env` (gitignored too): link the main one with
-   `ln -s ../../.env .worktrees/<task>/.env` before `make test`.
+   a worktree there still needs its own `.env` and `node_modules` (both gitignored), which
+   `make worktree` provides. Created by hand, a worktree lacks both: on 2026-12-10 `make web`
+   failed with `next: command not found` in one made before the target existed.
 
    **This has happened, on 2026-08-15.** Session A committed session B's handover, switched the shared checkout to a new branch and opened PR #76. Session B — still believing it was on its own branch — found five files whose contents were *older* than `HEAD`: committing them would have silently reverted two already-merged PRs (#74's `compactAmount` fix, and #76's own `Badge.test.ts`, which showed as a deletion) inside a commit labelled "session handover". This is the same class of divergence as the 2026-07-29 incident above, reached by a different route.
 

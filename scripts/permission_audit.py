@@ -19,17 +19,50 @@ check the fix held rather than trusting it.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import re
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-TRANSCRIPTS = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(PROJECT_ROOT))
 
-SHAPES: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("cd-prefix", re.compile(r"^\s*cd ")),
+
+def _main_checkout() -> Path:
+    """The main checkout, also when this runs from a `.worktrees/<task>` checkout.
+
+    Claude Code files transcripts under the directory a session STARTED in, which is the
+    main checkout; keyed on a worktree's own path the audit found no transcripts at all.
+    """
+    try:
+        common = subprocess.run(
+            ["git", "-C", str(PROJECT_ROOT), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip()
+        return Path(common).parent
+    except (OSError, subprocess.CalledProcessError):
+        return PROJECT_ROOT
+
+
+TRANSCRIPTS = Path.home() / ".claude" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(_main_checkout()))
+
+
+def _guard_shapes() -> tuple[tuple[str, re.Pattern[str]], ...]:
+    """The shapes the PreToolUse hook refuses, read from the hook itself (2026-12-10).
+
+    Measured and refused from ONE definition: the 2026-10-08 table had no row for the
+    `VAR=` prefix that replaced `cd`, so 60% of later prompts hid inside "3+-segments".
+    """
+    path = PROJECT_ROOT / ".claude" / "hooks" / "command_shape_guard.py"
+    spec = importlib.util.spec_from_file_location("command_shape_guard", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return tuple((label, pattern) for label, pattern, _why, _instead in module.SHAPES)
+
+
+SHAPES: tuple[tuple[str, re.Pattern[str]], ...] = _guard_shapes() + (
     # `../`, a sibling checkout such as /…/ThesisTrace-bmad-upgrade, temp dirs, and
     # Claude's own transcript store.
     ("path-outside-project", re.compile(r"\.\./|/ThesisTrace-|/private/tmp|/\.claude/projects/")),
