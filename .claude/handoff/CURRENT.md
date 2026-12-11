@@ -1,72 +1,55 @@
-# Handover — 2026-12-09 19:22 | Claude Code (Opus 5.5)
+# Handover — 2026-12-11 07:14 | Claude Code (Opus 5.5)
 
 ## Mode
-Task complete
+Mid-task
 
 ## Focus
-- **Task**: Ops 42 — Beneish GMI compares like with like (Cameco), #247
-- **Branch**: claude/ops-42-cameco-gmi-2026-12-09 (worktree .worktrees/ops-42-cameco-gmi), PR #254
-- **State**: complete-pending-review (Codex)
-- **Progress**: T1-T7 done; T8 (production) waits for merge
+- **Task**: Ops 38 (#242) — market value uses the year-end share count, or none
+- **Branch**: claude/ops-38-fye-shares-2026-12-11 (worktree .worktrees/ops-38-fye-shares; 4 commits, NOT pushed, no PR)
+- **State**: mid-task
+- **Progress**: T1 of 8 done (design); T2-T8 open
 
 ## Resume Point
-Wait for Codex's review of PR #254, then check each Codex commit
-(`git log HEAD..origin/<branch>`, read each diff, rerun `make test` and `make lint`)
-and tell Lawrence "safe to merge" or what is wrong. Never merge. After he merges,
-do T8 one step at a time, each with an explicit yes: deploy the backend via Render MCP
-(service srv-da8cs4ss728c73bcjlg0, Auto-Deploy OFF), then `make prod-rescore` (this IS
-needed: beneish_v2 changes stored scores), then verify on the production API
-(thesis-trace.onrender.com): CCJ FY2018 M -2.353301, QSR FY2019 caveated, all current
-Beneish runs on beneish_v2. Then load /company/CCJ on thesis-trace.vercel.app; the page
-may serve a cached copy for up to 1h, so wait rather than purge. Record the result in the
-story file's T8 and in the finding `beneish_gmi_mixed_gross_margin_bases` (status → resolved).
+T2 + T3 together, in .worktrees/ops-38-fye-shares. Read the story file's T1 "Found" note first:
+the AD-3 rule-0 exception goes at backend/canonicalization/canonicalize.py:455 (admit only a fact
+whose sole dimension is StatementEquityComponentsAxis with a declared member, ranked after the
+undimensioned source), which needs a new source field in the mapping schema loader
+(mappings/engine.py). Then us-gaap_v21 / ifrs-full_v6 / derivations_v7: remove both
+weighted-average fallbacks, add shares_issued + treasury_shares (sign-normalised; CPB files
+treasury negative) and the issued − treasury derivation, and BCE's dei cover count only when
+dated at fiscal year end.
 
 ## Uncommitted Files
-None (frontend/AGENTS.md is generated and untracked; never commit it).
+- Ops 38 worktree: none, tree clean
+- Main checkout: this handover (CURRENT.md + archive copy), left uncommitted on purpose (see Next Action)
 
 ## What Happened This Session
-- Ops 41 (#253) merged; deployed (dep-dccultrrjlhs73eotha0) and verified on production; T8 recorded on the Ops 42 branch
-- Ops 42 built: beneish_v2.yaml (gross_margin_basis), per-pair caveat, rescore repairs stale first-year v1 runs
-- Dev rescore: 229/229 on v2; every changed run listed in the finding
-- 8 mutations caught; backend 1384, web 426, lint clean
+- Ops 39b merged (#262), deployed and verified on production; #244 closed
+- Permission-friction PR #265 merged: command-shape hook (refuses VAR= prefixes, cd, loops and $(cat <<) in Bash AND Monitor), make worktree / worktree-rm / wait-up, audit fixes. Live now
+- Ops 45 merged (#267), deployed and verified on production; #250 closed. Backlog filed: #261, #263, #264, #266
+- Ops 38: coverage measured (scripts/ops38_closing_share_coverage.py); BCE company facts fetched with approval (scripts/ops38_bce_share_tags.py); story file written; T1 done
 
 ## Decisions Made
-- GMI basis per pair of years: gross profit in both → use it; in neither → revenue - cogs plus the caveat; in one only → unavailable (Lawrence)
-- Keep the newly scored NKE FY2012-17 and QSR FY2014 (-1.054, flagged by the Tim Hortons acquisition). Acquisition-year caveat → backlog (Lawrence)
-- No render_checks golden entry for CCJ (needs all 4 models); pinned in unit tests instead
+- Lawrence, 2026-12-11, all three as recommended:
+  (1) a narrow AD-3 exception for share counts on the statement-of-equity axis, plus issued − treasury;
+  (2) no year-end count means unavailable, with the reason; the weighted fallback is removed;
+  (3) BCE fetched: its 40-F cover count, dated Dec 31, is valid for FY2017-23
+- No split: one new version per artifact, so the second-version trigger doesn't fire
+- Split-basis issues (KO 2012 split, SHOP 2022 split) belong to Ops 39a; don't fix them here
 
 ## Context Needed
-- Dev servers may still be running from the Ops 42 worktree (:8001, :3001)
-- Agreed order after Ops 42: 43 → 39b → 45 → 38 → 39a → 40 → 44 → 46 → #194
+- Production order after a mapping bump: prod-recanonicalize → prod-brands → prod-segments → deploy → prod-rescore → prod-reverse-dcf. Each step needs Lawrence's explicit yes
+- Dev-store queries: order mapping_version numerically; text max() returns stale versions (v9 > v22)
+- The hook blocks shell loops even in Monitor; make py only runs repo-relative scripts
 
 ## Next Action
-Wait for Codex on PR #254 → check its commits → after merge, T8 step by step → then start Ops 43 (#248, Suncor cash-flow messages) in a fresh worktree.
+In a new window: /session-start. Copy this handover into .worktrees/ops-38-fye-shares/.claude/handoff/ and commit it there (it rides the Ops 38 PR). Then start T2/T3 per the Resume Point.
 
 ## References
-- _bmad-output/implementation-artifacts/ops-42-cameco-gmi.md
-- _bmad-output/implementation-artifacts/engineering-findings.yaml (beneish_gmi_mixed_gross_margin_bases)
-- docs/v1-release-readiness.md (Ops 43 section)
-- project-context.md: .claude/context/project-context.md
+- _bmad-output/implementation-artifacts/ops-38-fye-shares.md
+- docs/v1-release-accuracy-audit.md (line 34)
+- backend/canonicalization/canonicalize.py:420-470
+- backend/canonicalization/mappings/specs/us-gaap_v20.yaml:200-230, ifrs-full_v5.yaml:257-265
 
 ---
-*Generated by /session-end — 2026-12-09 19:22*
-
-## Review addendum — Ops 42
-
-Independent review used `.worktrees/pr-ops42-review`, leaving the author checkout
-alone. Five separate findings are fixed: `fd07853` updates the public architecture
-version; `1cdbc41` publishes the complete three-way margin rule; `d9d5b01` tests the
-rescore command's skipped-year repair; `3385e39` records exact SHOP/KO comparisons;
-`00abda0` verifies QSR FY2019 rather than only FY2020. No calculation, repair logic,
-mapping, threshold or coefficient changed during review.
-
-Read-only verification confirmed 229 unique current Beneish runs, all v2, and
-independent arithmetic matches every stored M. The changed-run matrix matches the
-finding. The golden API check read 188 scores with zero failures. Browser checks
-passed for CCJ FY2017/FY2018, QSR FY2019, the methodology and the architecture node.
-The story records final check counts and eleven restored mutations.
-
-Status remains `review`; T8 is untouched. Production was not deployed, rescored or
-written by review, and no financial-data provider was fetched. The final review
-reply records the pushed head and CI. Before merge, check each review commit as
-the resume instructions above require; after merge, retain T8's separate approvals.
+*Generated by /session-end — 2026-12-11 07:14*
