@@ -33,7 +33,7 @@ LOADENV := set -a && . $(ROOT)/.env && set +a
 DC := thesistrace-pg
 
 .DEFAULT_GOAL := help
-.PHONY: help check test test-one lint api web web-lint web-test web-build web-types \
+.PHONY: help check test test-one lint api web web-lint web-test web-build web-start web-types \
         migrate migration db-up db-down psql pipeline brands segments reverse-dcf rescore py fmt \
         prod-check prod-url prod-migrate prod-rescore prod-github-secret \
         worktree worktree-rm wait-up
@@ -288,3 +288,7 @@ web-types:  ## tsc --noEmit
 
 web-build:  ## Production build against API_PORT (default :8001)
 	@cd frontend && NEXT_PUBLIC_API_BASE_URL="http://localhost:$$API_PORT" npm run build
+
+# The data cache only behaves like production in a production build: `next dev` refetches.
+web-start:  ## Serve the last `make web-build` on WEB_PORT (cache behaves as in production)
+	@cd frontend && npx next start --port "$$WEB_PORT"

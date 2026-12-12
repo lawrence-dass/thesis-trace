@@ -41,6 +41,18 @@ fresh and stale reads. That is how CCJ contradicted itself.
   finding records what was ruled in and out, and the fix proceeds on the default.
 - **Read-only against production.** Warming is GETs only: the API and the public pages.
 
+## Decisions (Lawrence, 2026-12-12)
+
+1. **Mark stale, then warm.** Every API read carries one cache tag. A secret-protected
+   route calls `revalidateTag(tag, "max")`, which marks the reads stale without purging:
+   visitors keep the old copy while a background refresh replaces it, and a sleeping or
+   down API leaves the old copy serving. `make prod-warm` wakes the API, calls the route,
+   then loads every page until it agrees with the API. **Gate:** a local production build
+   must first show pages stay up with the API stopped after the route is called (the Ops 1
+   test). If they don't, fall back to waiting out the hour with no caching change.
+   Rejected: waiting out the hour (slow, and nightly pages unchecked); a shorter cache
+   window (12x the background refreshes, against a sleeping API).
+
 ## Acceptance criteria
 
 1. **The cause is recorded** in `engineering-findings.yaml`, confirmed or bounded by the
@@ -78,7 +90,18 @@ fresh and stale reads. That is how CCJ contradicted itself.
       - Unproven: a refresh failing against a sleeping API.
       - Ruled out: the CDN page cache.
       - Note: Next 16's `revalidateTag(tag, "max")` marks entries stale without purging.
-- [ ] T2 Design the agreement check (AC 3); decide anything blocking with Lawrence.
+- [x] T2 Decision 1 taken. **Gate passed, 2026-12-12**, on a local production build
+      (`make web-build`, then the new `make web-start`), reads counted in the API's request
+      log:
+      - Build, then three loads of /company/KO: 4 KO reads, all from the build. Loads inside
+        the hour never reached the API (T1's cause reproduced).
+      - Route with a wrong secret: 401. With the right secret: 200. The next load: 8 reads,
+        so every KO read refreshed.
+      - API stopped, route called, KO loaded twice and CPB once: all 200 at full size (KO
+        3,832,798 B as before, same `generation` 6b3b542d...), with no error text.
+      - API restarted: one load caused one refresh each of overview, citations,
+        explanation and changes. The stale mark survived the failed attempts. A further
+        load caused none.
 - [ ] T3 `make prod-warm` and its tests (AC 2, 3, 7).
 - [ ] T4 Production order and nightly pipeline (AC 4, 5).
 - [ ] T5 Production verification (AC 6); records.
