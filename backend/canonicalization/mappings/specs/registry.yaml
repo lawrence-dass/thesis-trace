@@ -232,7 +232,10 @@
 #                 v23 read SHOP FY2021 from the FY2024 10-K's split-restated equity
 #                 balance (1,258,971,590 against a pre-split price). Never shipped.
 
-mapping_version: concepts_v24
+#   concepts_v25  Same specs as v24. Ops 38 review fixes annual-close selection
+#                 in the engine. v24 was stamped in dev before review.
+
+mapping_version: concepts_v25
 
 taxonomies:
   us-gaap: us-gaap_v22

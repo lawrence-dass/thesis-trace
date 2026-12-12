@@ -72,10 +72,13 @@ from canonicalization.mappings import (
 )
 from canonicalization.taxonomies import (
     AMENDMENT_TO_ORIGINAL,
+    ANNUAL_FORM_TYPES,
     FINANCIAL_TAXONOMIES,
     ORIGINAL_ANNUAL_FORM_TYPES,
     is_amendment,
 )
+
+_COVER_SHARE_SOURCE = ("dei", "EntityCommonStockSharesOutstanding")
 
 # A 10-K's own accession routinely tags BOTH the true annual duration figure
 # AND quarterly sub-periods under the exact same (fy, fp="FY") label — e.g. a
@@ -461,6 +464,10 @@ async def canonicalize_issuer(
     # Group candidate raw_facts by (canonical_concept, fiscal_year).
     fye_day = _issuer_fye_day(filings)
     fye_dates = _issuer_fye_dates(filings)
+    statement_fye_dates = frozenset(
+        end for accession, end in period_ends.items()
+        if end is not None and filings[accession].form_type in ORIGINAL_ANNUAL_FORM_TYPES
+    )
     grouped: dict[tuple[str, int], list[RawFact]] = defaultdict(list)
     # Dimensioned facts are not discarded — rule 0 keeps them out of THIS
     # selection, and `_canonicalize_members` selects them into their own store.
@@ -522,17 +529,26 @@ async def canonicalize_issuer(
             own_report_only = constraint is not None and constraint.originally_filed_only
         if canonical is None or rf.period_end is None:
             continue
-        # The same test as `rank`'s originally-filed tier: the year the filing
-        # reports, never EDGAR's `fy` label (Ops 32).
-        if own_report_only and period_years[rf.accession_number] != rf.period_end.year:
+        source = (rf.taxonomy, rf.concept)
+        is_cover_count = source == _COVER_SHARE_SOURCE
+        is_share_count = (
+            canonical in {"shares_outstanding", "shares_issued", "treasury_shares"}
+            and rf.concept != "NumberOfSharesIssued"  # Preserve Suncor's existing source.
+        )
+        filing = filings[rf.accession_number]
+        if own_report_only or is_cover_count:
+            # A year bucket cannot distinguish an opening instant from the close
+            # or two reporting periods that end in one calendar year.
+            if filing.form_type not in ANNUAL_FORM_TYPES or period_ends[rf.accession_number] != rf.period_end:
+                continue
+        elif exact_fye or is_share_count:
+            if not _at_fiscal_year_end(rf.period_end, statement_fye_dates, fye_day):
+                continue
+        elif not _matches_fiscal_year_end(rf, fye_day):
             continue
-        if not _is_full_year_duration(rf):
+        if not _is_full_year_duration(rf) or (is_share_count and rf.period_start is not None):
             continue
-        if not _matches_fiscal_year_end(rf, fye_day):
-            continue
-        if exact_fye and not _at_fiscal_year_end(rf.period_end, fye_dates, fye_day):
-            continue
-        if only_forms and filings[rf.accession_number].form_type not in only_forms:
+        if only_forms and filing.form_type not in only_forms:
             continue
         if issuer_cik in SOURCE_EXCLUDED_ISSUERS.get((rf.taxonomy, rf.concept), frozenset()):
             continue

@@ -275,6 +275,42 @@ async def test_an_equity_member_one_day_off_the_year_end_is_out(db_session) -> N
 
 
 @requires_db
+@pytest.mark.parametrize("off_date_concept", [OUTSTANDING, "CommonStockSharesIssued", "TreasuryStockShares"])
+async def test_plain_share_counts_one_day_after_the_close_are_out(db_session, off_date_concept: str) -> None:
+    await _issuer(db_session, CPB, "CPB")
+    fye, accn = date(2025, 8, 3), "0000016732-25-000112"
+    await _filing(db_session, CPB, accn, fye)
+    db_session.add(_fact(accn, off_date_concept, date(2025, 8, 4), 25_000_000, "opening"))
+    if off_date_concept == "CommonStockSharesIssued":
+        db_session.add(_fact(accn, "TreasuryStockShares", fye, 1_000_000, "closing-treasury"))
+    elif off_date_concept == "TreasuryStockShares":
+        db_session.add(_fact(accn, "CommonStockSharesIssued", fye, 323_000_000, "closing-issued"))
+
+    assert await _canonical(db_session, CPB) == {}
+
+
+@requires_db
+async def test_cover_count_uses_the_year_end_of_its_own_report(db_session) -> None:
+    await _issuer(db_session, BCE, "BCE")
+    accn = "0001193125-20-050001"
+    close = date(2019, 12, 31)
+    await _filing(db_session, BCE, accn, date(2020, 2, 5), form_type="40-F")
+    duration = _fact(accn, "Assets", close, 1_000_000, "statement")
+    duration.period_start = date(2019, 1, 1)
+    duration.unit = "CAD"
+    duration.taxonomy = "ifrs-full"
+    db_session.add_all([
+        duration,
+        _fact(accn, "EntityCommonStockSharesOutstanding", close, 900_000_000, "closing", taxonomy="dei"),
+        _fact(accn, "EntityCommonStockSharesOutstanding", date(2018, 12, 31), 800_000_000, "old", taxonomy="dei"),
+    ])
+
+    rows = await _canonical(db_session, BCE)
+
+    assert {year: row.value for year, row in rows.items()} == {2019: Decimal("900000000")}
+
+
+@requires_db
 async def test_a_later_reports_split_restated_equity_balance_is_never_a_count(db_session) -> None:
     """Decision 8, from the dev run: SHOP's FY2024 10-K carries the 2021-12-31 equity
     balance restated for the June 2022 10-for-1 split, 1,258,971,590, while the
