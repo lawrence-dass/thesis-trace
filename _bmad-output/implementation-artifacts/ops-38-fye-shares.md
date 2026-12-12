@@ -127,6 +127,11 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
       FY2021 fail to pass. Reverse DCF: KO 0.4331872 to 0.4331238, SHOP FY2024
       0.5277620 to 0.5289514 (golden), BCE FY2023 0.1643311 to 0.1643433, NKE now
       "no shares outstanding"; others unchanged.
+      Decision-8 mutations (each restored; suite 1484 passed after the last edit):
+      selection filter disabled -> SHOP-restated, KO-operand and golden tests fail;
+      equity-component path not own-report -> SHOP-restated and golden fail; loader
+      ignores the declared flag -> KO-operand and live-spec pin fail; constraint not
+      passed to SOURCE_CONSTRAINTS -> KO-operand fails.
 - [ ] T6 Unavailable rendering for market value, Altman, reverse DCF (AC 4), browser on
       KO, SHOP, CPB, BCE (a missing year and a present one).
 - [ ] T7 Records: findings entry, sprint status, architecture note.
