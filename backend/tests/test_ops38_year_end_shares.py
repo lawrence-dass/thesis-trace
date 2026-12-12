@@ -311,6 +311,24 @@ async def test_cover_count_uses_the_year_end_of_its_own_report(db_session) -> No
 
 
 @requires_db
+@pytest.mark.parametrize("different_close", [False, True])
+async def test_share_derivation_requires_compatible_year_end_operands(db_session, different_close: bool) -> None:
+    await _issuer(db_session, KO, "KO")
+    accn, fye = "0000021344-26-000012", date(2025, 12, 31)
+    await _filing(db_session, KO, accn, fye)
+    treasury_accn, treasury_end = accn, fye
+    if different_close:
+        treasury_accn, treasury_end = "0000021344-25-000012", date(2025, 6, 30)
+        await _filing(db_session, KO, treasury_accn, treasury_end, form_type="40-F")
+    db_session.add_all([
+        _fact(accn, "CommonStockSharesIssued", fye, 100, "issued"),
+        _fact(treasury_accn, "TreasuryStockShares", treasury_end, 25 if different_close else 125, "treasury"),
+    ])
+
+    assert await _canonical(db_session, KO) == {}
+
+
+@requires_db
 async def test_a_later_reports_split_restated_equity_balance_is_never_a_count(db_session) -> None:
     """Decision 8, from the dev run: SHOP's FY2024 10-K carries the 2021-12-31 equity
     balance restated for the June 2022 10-for-1 split, 1,258,971,590, while the

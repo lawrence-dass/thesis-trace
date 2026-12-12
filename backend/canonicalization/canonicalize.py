@@ -79,6 +79,7 @@ from canonicalization.taxonomies import (
 )
 
 _COVER_SHARE_SOURCE = ("dei", "EntityCommonStockSharesOutstanding")
+_SHARE_DERIVATION = "shares_issued_minus_treasury"
 
 # A 10-K's own accession routinely tags BOTH the true annual duration figure
 # AND quarterly sub-periods under the exact same (fy, fp="FY") label — e.g. a
@@ -295,6 +296,14 @@ def _effective_value(canonical_concept: str, value) -> Decimal:
     problem, not two different bugs."""
     decimal_value = Decimal(str(value))
     return abs(decimal_value) if canonical_concept in NON_NEGATIVE_CONCEPTS else decimal_value
+
+
+def _compatible_share_operands(issued: CanonicalFact, treasury: CanonicalFact) -> bool:
+    return (
+        issued.period_end == treasury.period_end
+        and issued.unit == treasury.unit == "shares"
+        and issued.value >= treasury.value >= 0
+    )
 
 
 def _equity_component_source(rf: RawFact) -> tuple[str, int] | None:
@@ -802,7 +811,9 @@ async def _apply_derivations(
                     if counts is not None:
                         counts["canonical_facts_superseded"] += 1
                 continue
-            if not _sources_satisfy(rule, concepts, source_of):
+            if not _sources_satisfy(rule, concepts, source_of) or (
+                rule.rule == _SHARE_DERIVATION and not _compatible_share_operands(*operands)
+            ):
                 if target is not None:
                     # An amendment can deliberately move an operand from an
                     # allowed source tag to a disallowed one. The derivation
