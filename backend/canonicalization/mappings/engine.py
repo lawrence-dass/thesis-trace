@@ -111,6 +111,12 @@ class MappingRule:
     # period covered by the annual report", while a 10-K's is the count at the latest
     # practicable date before filing, which is a different date.
     only_forms: tuple[str, ...] = ()
+    # Only a fact from the annual report OF the fact's own year is a candidate, never
+    # a later report's comparative (Ops 38 decision 8). A later report restates a
+    # share count for any split since, while the price it is paired with is the
+    # unadjusted close of that year: SHOP FY2021 read 1,258,971,590 from the FY2024
+    # 10-K against a pre-split $1,377.39. Implied by `equity_component`.
+    originally_filed_only: bool = False
     # The spec whose chain this rule belongs to. Equal to source_taxonomy except for
     # a source that names another taxonomy (ifrs-full_v6's dei cover count), whose
     # priority is still its position in THIS spec's list.
@@ -140,6 +146,7 @@ class SourceConstraint:
 
     exact_fiscal_year_end: bool = False
     only_forms: frozenset[str] = frozenset()
+    originally_filed_only: bool = False
 
 
 @dataclass(frozen=True)
@@ -376,6 +383,7 @@ def _load_taxonomy_rules(spec_version: str) -> tuple[MappingRule, ...]:
                     equity_component=member,
                     exact_fiscal_year_end=member is not None or bool(source.get("exact_fiscal_year_end", False)),
                     only_forms=only_forms,
+                    originally_filed_only=member is not None or bool(source.get("originally_filed_only", False)),
                     spec_taxonomy=taxonomy,
                 )
             )
@@ -1166,10 +1174,12 @@ def load_mapping_spec() -> MappingSpec:
         },
         source_constraints={
             (r.source_taxonomy, r.source_concept): SourceConstraint(
-                exact_fiscal_year_end=r.exact_fiscal_year_end, only_forms=frozenset(r.only_forms)
+                exact_fiscal_year_end=r.exact_fiscal_year_end,
+                only_forms=frozenset(r.only_forms),
+                originally_filed_only=r.originally_filed_only,
             )
             for r in plain
-            if r.exact_fiscal_year_end or r.only_forms
+            if r.exact_fiscal_year_end or r.only_forms or r.originally_filed_only
         },
         equity_component_sources=equity_component_sources,
         # A concept-level fact, not a per-taxonomy one — the union across whichever

@@ -275,26 +275,66 @@ async def test_an_equity_member_one_day_off_the_year_end_is_out(db_session) -> N
 
 
 @requires_db
-async def test_an_earliest_comparative_year_admits_the_usual_year_end_day_only(db_session) -> None:
-    """No stored filing declares FY2023's year end, so it falls back to SHOP's usual
-    day, exactly: the comparative dated December 31 is in, one a day later is out."""
+async def test_a_later_reports_split_restated_equity_balance_is_never_a_count(db_session) -> None:
+    """Decision 8, from the dev run: SHOP's FY2024 10-K carries the 2021-12-31 equity
+    balance restated for the June 2022 10-for-1 split, 1,258,971,590, while the
+    FY2021 close it would be multiplied by is the pre-split $1,377.39. Only the
+    report OF a year gives that year's count, so FY2021 and FY2023 have none."""
     await _issuer(db_session, SHOP, "SHOP")
-    accn, fye = "0001594805-25-000012", date(2024, 12, 31)
-    await _filing(db_session, SHOP, accn, fye)
+    a2021, fy2021 = "0001594805-22-000006", date(2021, 12, 31)
+    a2024, fy2024 = "0001594805-25-000012", date(2024, 12, 31)
+    await _filing(db_session, SHOP, a2021, fy2021)  # its own report: no count tagged
+    await _filing(db_session, SHOP, a2024, fy2024)
     db_session.add_all(
         [
-            _fact(accn, OUTSTANDING, fye, 1_294_580_140, "y24", dimensions={EQUITY: COMMON}),
-            _fact(accn, OUTSTANDING, date(2023, 12, 31), 1_286_570_294, "y23", dimensions={EQUITY: COMMON}),
-            _fact(accn, OUTSTANDING, date(2023, 1, 1), 1_275_128_567, "y22-open", dimensions={EQUITY: COMMON}),
+            _fact(a2024, OUTSTANDING, fy2024, 1_294_580_140, "y24", dimensions={EQUITY: COMMON}),
+            _fact(a2024, OUTSTANDING, date(2023, 12, 31), 1_286_570_294, "y23", dimensions={EQUITY: COMMON}),
+            _fact(a2024, OUTSTANDING, fy2021, 1_258_971_590, "y21-restated", dimensions={EQUITY: COMMON}),
         ]
     )
 
     rows = await _canonical(db_session, SHOP)
 
-    assert {year: Decimal(str(r.value)) for year, r in rows.items()} == {
-        2024: Decimal("1294580140"),
-        2023: Decimal("1286570294"),
-    }
+    assert {year: Decimal(str(r.value)) for year, r in rows.items()} == {2024: Decimal("1294580140")}
+
+
+@requires_db
+async def test_issued_and_treasury_count_only_from_the_years_own_report(db_session) -> None:
+    """KO FY2008's issued and treasury counts are tagged only as the FY2009 10-K's
+    comparatives (FY2009 10-K, 0001047469-10-001476: 3,519,000,000 - 1,207,000,000),
+    so FY2008 derives nothing; FY2009 derives from its own report:
+    3,520,000,000 - 1,217,000,000 = 2,303,000,000."""
+    await _issuer(db_session, KO, "KO")
+    fy2008, fy2009, a2009 = date(2008, 12, 31), date(2009, 12, 31), "0001047469-10-001476"
+    await _filing(db_session, KO, a2009, fy2009)  # KO's FY2008 10-K predates its XBRL
+    db_session.add_all(
+        [
+            _fact(a2009, "CommonStockSharesIssued", fy2009, 3_520_000_000, "i09"),
+            _fact(a2009, "TreasuryStockShares", fy2009, 1_217_000_000, "t09"),
+            _fact(a2009, "CommonStockSharesIssued", fy2008, 3_519_000_000, "i08"),
+            _fact(a2009, "TreasuryStockShares", fy2008, 1_207_000_000, "t08"),
+        ]
+    )
+
+    rows = await _canonical(db_session, KO)
+
+    assert {year: Decimal(str(r.value)) for year, r in rows.items()} == {2009: Decimal("2303000000")}
+    assert rows[2009].derivation == "shares_issued_minus_treasury"
+
+
+@requires_db
+async def test_a_later_reports_plain_count_still_fills_a_year_without_its_own(db_session) -> None:
+    """Decision 8 is limited to the sources Ops 38 added: the plain tag, a source
+    since v1, keeps AD-3 rule 1's lower tier (MSFT FY2007-09 read from the FY2010
+    10-K). Widening it would remove counts no split touched; Ops 39a owns the basis."""
+    await _issuer(db_session, KO, "KO")
+    a2024 = "0000021344-25-000010"
+    await _filing(db_session, KO, a2024, date(2024, 12, 31))
+    db_session.add(_fact(a2024, OUTSTANDING, date(2023, 12, 31), 4_308_000_000, "plain-23"))
+
+    rows = await _canonical(db_session, KO)
+
+    assert Decimal(str(rows[2023].value)) == Decimal("4308000000")
 
 
 @requires_db
@@ -362,3 +402,23 @@ def _spec(tmp_path, monkeypatch, concepts: dict, taxonomy: str = "us-gaap") -> s
 def test_the_loader_rejects_any_wider_exception(tmp_path, monkeypatch, concepts, taxonomy, message) -> None:
     with pytest.raises(ValueError, match=message):
         _load_taxonomy_rules(_spec(tmp_path, monkeypatch, concepts, taxonomy))
+
+
+def test_every_share_count_source_ops38_added_reads_only_its_years_own_report() -> None:
+    """Decision 8, on the live spec: the equity-component sources imply it, the plain
+    issued and treasury sources declare it, and the plain outstanding tag (a source
+    since v1) does not carry it."""
+    rules = [
+        r for r in _load_taxonomy_rules("us-gaap_v22")
+        if r.canonical_concept in ("shares_outstanding", "shares_issued", "treasury_shares")
+    ]
+    own_only = {(r.source_concept, r.equity_component) for r in rules if r.originally_filed_only}
+    assert own_only == {
+        (OUTSTANDING, COMMON),
+        ("CommonStockSharesIssued", None),
+        ("TreasuryStockShares", None),
+        ("TreasuryStockCommonShares", None),
+        ("TreasuryStockShares", "us-gaap:TreasuryStockMember"),
+        ("TreasuryStockCommonShares", "us-gaap:TreasuryStockCommonMember"),
+    }
+    assert [r.originally_filed_only for r in rules if (r.source_concept, r.equity_component) == (OUTSTANDING, None)] == [False]

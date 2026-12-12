@@ -504,20 +504,27 @@ async def canonicalize_issuer(
         # own share count in the statement of equity, and for KO FY2016-25 and
         # SHOP FY2021-25 it is the only year-end count filed. It still goes to
         # `dimensioned` as before; it is ALSO a candidate here, ranked after the
-        # plain tag, and only when dated exactly at a fiscal year end.
+        # plain tag, only when dated exactly at a fiscal year end, and only from
+        # that year's own annual report (decision 8: a later report's statement of
+        # equity restates earlier balances for a split, SHOP FY2021).
         if rf.dimensions:
             dimensioned.append(rf)
             equity_source = _equity_component_source(rf)
             if equity_source is None:
                 continue
             canonical = equity_source[0]
-            exact_fye, only_forms = True, frozenset()
+            exact_fye, only_forms, own_report_only = True, frozenset(), True
         else:
             canonical = SOURCE_TO_CANONICAL.get((rf.taxonomy, rf.concept))
             constraint = SOURCE_CONSTRAINTS.get((rf.taxonomy, rf.concept))
             exact_fye = constraint is not None and constraint.exact_fiscal_year_end
             only_forms = constraint.only_forms if constraint is not None else frozenset()
+            own_report_only = constraint is not None and constraint.originally_filed_only
         if canonical is None or rf.period_end is None:
+            continue
+        # The same test as `rank`'s originally-filed tier: the year the filing
+        # reports, never EDGAR's `fy` label (Ops 32).
+        if own_report_only and period_years[rf.accession_number] != rf.period_end.year:
             continue
         if not _is_full_year_duration(rf):
             continue

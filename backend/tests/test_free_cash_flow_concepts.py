@@ -179,8 +179,10 @@ def test_mapping_version_bumped_for_a_real_mapping_change() -> None:
     # line. Changes NO figure, only which Suncor runs carry a caveat.
     # concepts_v23 (2026-12-11, Ops 38): shares_outstanding is the year-end count or
     # none; the weighted-average fallback leaves both taxonomies.
-    assert registry["mapping_version"] == "concepts_v23"
-    assert registry["taxonomies"]["us-gaap"] == "us-gaap_v21"
+    # concepts_v24 (same day, Ops 38 decision 8): the share-count sources v23 added
+    # count only from the year's own annual report (split-restated comparatives).
+    assert registry["mapping_version"] == "concepts_v24"
+    assert registry["taxonomies"]["us-gaap"] == "us-gaap_v22"
     assert registry["taxonomies"]["ifrs-full"] == "ifrs-full_v6"
     assert registry["derivations"] == "derivations_v7"
 
@@ -208,6 +210,7 @@ def test_mapping_version_bumped_for_a_real_mapping_change() -> None:
         "us-gaap_v18.yaml",
         "us-gaap_v19.yaml",
         "us-gaap_v20.yaml",
+        "us-gaap_v21.yaml",
         "ifrs-full_v1.yaml",
         "ifrs-full_v2.yaml",
         "ifrs-full_v3.yaml",

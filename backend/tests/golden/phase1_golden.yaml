@@ -65,7 +65,15 @@ companies:
       # only comparative — SHOP has no standalone FY2023 10-K at all). See
       # shop_real_company_facts.json.
       piotroski:
-        f_score: 6
+        # Ops 38 decision 8 (concepts_v24): FY2023's year-end count exists only as
+        # this FY2024 10-K's statement-of-equity comparative, which is no longer a
+        # source (a later report restates for splits; SHOP split 10:1 in 2022). The
+        # dilution signal, a fail at 6 before (the count grew), is unavailable, so
+        # 6 pass + 1 unavailable: 6-7, both Middle. The other eight are unchanged.
+        f_score: null
+        passed: 6
+        unavailable: 1
+        band: Middle
       sloan:
         accruals_ratio: 0.031955
         band: "Low accruals (higher quality)"

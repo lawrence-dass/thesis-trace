@@ -54,6 +54,17 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
 7. (T4, same day) **Piotroski's shares-not-diluted signal follows**: it compares year-end
    counts, and a year with none reads insufficient data. Added to AC 4; T5 lists every
    changed Piotroski year.
+8. (T5, 2026-12-11) **The added sources count only from the year's own annual report.**
+   T5's dev run found SHOP FY2021 at 1,258,971,590: the FY2024 10-K's opening equity
+   balance, restated for the June 2022 10-for-1 split, paired with the unadjusted
+   2021-12-31 close of $1,377.39 (market value ~$1.73T, Z 472.9). Stored split facts are
+   incomplete (NVDA's 2024 split is absent), so a split-date check would fail open. The
+   equity-component source and the issued/treasury operands are admitted only from a
+   filing whose fiscal year end is the fact's period end. SHOP FY2021-23 become
+   unavailable until Ops 39a (#243) can establish the basis.
+9. (T5, same day) **concepts_v24**, not an amended v23: v23 is stamped in the dev store
+   (Story 13.3 rule). A second version inside one story, kept whole because splitting
+   would merge a wrong figure.
 
 ## Acceptance criteria
 
@@ -98,7 +109,24 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
       `scripts/verify_ops38_golden.py`); the synthetic SHOP fixture gains a year-end
       count equal to its old weighted figures; OTEX tests re-aimed at the removed source.
       Backend suite 1481 passed, lint clean.
-- [ ] T5 Dev re-canonicalise, rescore, reverse DCF; before/after per filer-year (AC 6).
+- [x] T5 Dev re-canonicalise, rescore, reverse DCF; before/after per filer-year (AC 6).
+      `scripts/ops38_before_after.py` (save before migrate, diff after). The v23 run
+      found SHOP FY2021 split-restated (decision 8), so the dev store now runs
+      concepts_v24; v23 rows stay, frozen. Every issuer on concepts_v24, altman_v1,
+      piotroski_v2, reverse_dcf_v2. **Share count gone vs concepts_v22** (Altman and
+      the market value unavailable that year; Piotroski's dilution signal, and so
+      its score, unavailable the NEXT year): NKE every year (dev-only filer); SHOP
+      FY2019-23; CPB FY2008-19; KO FY2007-08; BCE FY2016, FY2024-25; QSR FY2012-13;
+      ZTS FY2011-12; AAPL FY2007; CP, NVDA, OTEX FY2008. Of these, decision 8 alone
+      removed SHOP FY2021-23, CPB FY2017-19, KO FY2008 and QSR FY2013. **Changed
+      counts** (year-end replaces the average): KO FY2009-25, SHOP FY2024-25, CPB
+      FY2020-25, BCE FY2017-23; no Altman band changes, the largest Z moves are SHOP
+      FY2025 74.998 to 75.277 and FY2024 36.292 to 36.421 (golden), the rest under
+      0.03. **Piotroski dilution flips**: KO
+      FY2018 pass to fail (score 7 to 6), BCE FY2018 fail to pass (4 to 5), CPB
+      FY2021 fail to pass. Reverse DCF: KO 0.4331872 to 0.4331238, SHOP FY2024
+      0.5277620 to 0.5289514 (golden), BCE FY2023 0.1643311 to 0.1643433, NKE now
+      "no shares outstanding"; others unchanged.
 - [ ] T6 Unavailable rendering for market value, Altman, reverse DCF (AC 4), browser on
       KO, SHOP, CPB, BCE (a missing year and a present one).
 - [ ] T7 Records: findings entry, sprint status, architecture note.
