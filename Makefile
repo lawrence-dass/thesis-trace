@@ -33,13 +33,18 @@ LOADENV := set -a && . $(ROOT)/.env && set +a
 DC := thesistrace-pg
 
 .DEFAULT_GOAL := help
-.PHONY: help test test-one lint api web web-lint web-test web-build web-types \
+.PHONY: help check test test-one lint api web web-lint web-test web-build web-types \
         migrate migration db-up db-down psql pipeline brands segments reverse-dcf rescore py fmt \
         prod-check prod-url prod-migrate prod-rescore prod-github-secret \
         worktree worktree-rm wait-up
 
 help:  ## List targets
 	@grep -hE '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
+
+# Before any review handoff, and as a reviewer's last step. All five, whatever changed:
+# a backend spec change broke two frontend tests in Ops 38. See scripts/check.sh.
+check:  ## All five pre-review checks (test, lint, web-test, web-lint, web-types): one summary
+	@bash scripts/check.sh
 
 # --- backend ---------------------------------------------------------------
 

@@ -191,7 +191,8 @@ that reslint stories are BOUNDED and ThesisTrace's were not.
    - **Re-run the full suite after the LAST edit**, not before it. Ops 10's new finding was
      missing from `CURATED_SECTIONS` because the suite ran before the edit that added it.
      "Full" means all five: `make test`, `make lint`, `make web-test`, `make web-lint`,
-     `make web-types`. Ops 39b ran four, and CI caught what the fifth would have.
+     `make web-types`. Ops 39b ran four, and CI caught what the fifth would have. **`make
+     check` runs all five** and prints one summary line each, ready for the PR body.
    - **Search by behaviour, not by name.** After removing a duplicate, grep for what it DID
      (`toFixed`, `.round(`, `Decimal(`), not what it was called. Ops 11 deleted
      `formatScore` and missed `WhatChanged` re-formatting scores under another name.

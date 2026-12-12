@@ -9,8 +9,8 @@ default.
 
 ## 1. Read in this order
 
-1. `CLAUDE.md`, then the story file in `_bmad-output/implementation-artifacts/`: acceptance criteria,
-   decisions, out of scope.
+1. `AGENTS.md` (commands, limits, where things are), then the story file in
+   `_bmad-output/implementation-artifacts/`: acceptance criteria, decisions, out of scope.
 2. The diff: `git diff origin/main...<branch>`. Form your own view of what could be wrong.
 3. Only then the story's "Review focus" and completion notes, and the PR description. These are the
    author's **claims to check**, not facts.
@@ -56,8 +56,9 @@ Every finding needs `file:line` and how you reproduced it. If you could not repr
 
 ## 6. Run after your last edit
 
-`make test`, `make lint`, every mutation audit the story names, and the frontend checks if the
-frontend changed. Earlier results do not count.
+`make check` (all five suites, whatever changed: in Ops 38 a backend spec change broke two frontend
+tests), then every mutation audit the story names. Earlier results do not count. Paste `make
+check`'s summary into the report.
 
 ## 7. Report, in this order
 
