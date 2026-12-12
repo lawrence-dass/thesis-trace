@@ -488,6 +488,19 @@
   separated the effects: deploy = version label only, rescore = Suncor's caveats plus
   same-value citations, reverse DCF = one message. A story WITH a migration may need the
   deploy first; check before reusing this order. [Source: Ops 43 T8, 2026-12-10]
+
+## Learnings — 2026-12-12 (Ops 47)
+
+- **Every production run ends with `make prod-warm`, after `make prod-reverse-dcf`.** It
+  supersedes "GET the overview, then load the page twice" above. Inside the data cache's
+  hour no visit refreshes an entry, and the frontend deploys on merge, BEFORE the data
+  steps, so its build refills every page from pre-run data. prod-warm marks every cached
+  read stale (Next 16 `revalidateTag("api", "max")`, which keeps serving the old copy and
+  never purges), reloads each page, and compares the page's read stamp (a digest of each
+  API response it rendered from) with the API. It fails naming the stale read. The nightly
+  pipeline runs it too, once the `REFRESH_SECRET` secret exists. **Never `expire: 0` or
+  the one-argument form:** those delete, and a delete while the API slept took every page
+  to a 500. [Source: Ops 47, #255]
 - **Render the pages a change reaches, not only the ones its tests cover.** Ops 37's tests
   checked the comparison's grouping key, the what-changed text and the verdict logic, but
   Codex found the comparison's visible cell, the methodology worked example and cached

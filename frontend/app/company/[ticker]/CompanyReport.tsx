@@ -35,6 +35,7 @@ import signalLabels from "../../lib/signalLabels.json";
 import { MODEL_LABEL } from "../../lib/modelLabels";
 import type { DataQualityItem } from "../../components/ui/dataQuality";
 import { DataQualityWarnings } from "../../components/DataQualityWarnings";
+import { ReadStamp } from "../../components/ReadStamp";
 import { apiGet, apiGetAtBuild, type ApiSnapshot } from "../../lib/api";
 import { CitationProvider } from "../../components/ui/CitationContext";
 import type { CitationMap } from "../../components/ui/citations";
@@ -438,6 +439,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
             {data.state === "not_available" ? "Not yet covered by ThesisTrace." : "No data for this company."}
           </p>
         </Card>
+        <ReadStamp />
       </main>
     );
   }
@@ -633,6 +635,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
           tracked ReportNav section — it applies to the whole report, not one
           question within it. */}
       <ProvenanceFooter footer={data.footer} cik={data.cik} />
+      <ReadStamp />
     </main>
     </CitationProvider>
   );

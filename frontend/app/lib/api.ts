@@ -19,6 +19,9 @@
 // `not_available` is not an error: it is a 200 the API returns for a ticker it
 // does not cover, and pages render it as before.
 
+import { createHash } from "node:crypto";
+import { cache } from "react";
+
 export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000";
 
 // How long a cached response counts as fresh. After that it is still served,
@@ -45,6 +48,19 @@ export class ApiUnavailableError extends Error {
   }
 }
 
+// Which response each read on this request was rendered from (Ops 47). The cache keeps
+// the API's bytes, so the digest of the bytes a page used equals the digest of what the
+// API serves now exactly when that read is current. `make prod-warm` compares the two
+// through the page's ReadStamp. React's cache() scopes the map to one server request;
+// outside a request (the build's generateStaticParams) it records nowhere.
+export const requestReads = cache((): Map<string, string> => new Map());
+
+/** First 16 hex characters of the SHA-256 of a response body; scripts/prod_warm.py
+ *  computes the same over the API's bytes. */
+export function readDigest(body: string): string {
+  return createHash("sha256").update(body, "utf8").digest("hex").slice(0, 16);
+}
+
 export async function apiGet<T>(path: string): Promise<T> {
   let res: Response;
   try {
@@ -55,7 +71,9 @@ export async function apiGet<T>(path: string): Promise<T> {
     throw new ApiUnavailableError(path, err instanceof Error ? err.message : String(err));
   }
   if (!res.ok) throw new ApiUnavailableError(path, `HTTP ${res.status}`);
-  return (await res.json()) as T;
+  const body = await res.text();
+  requestReads().set(path, readDigest(body));
+  return JSON.parse(body) as T;
 }
 
 // For data a page needs at BUILD time (the landing list, the tickers to

@@ -8192,7 +8192,7 @@ shares_outstanding_year_end_count_or_none:
     inside the own report; none exists in the universe today, recorded on #243.
 
 pages_lag_the_api_after_a_rescore:
-  status: open  # Ops 47, #255: cause found (T1); fix decided at T2
+  status: open  # Ops 47, #255: fixed on the branch (mark stale + prod-warm); production check after merge
   found: 2026-12-10
   found_by: >
     Ops 42 T8 production check (/company/CCJ), recurred in the Ops 21 deploy (2026-12-07)

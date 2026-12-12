@@ -1,6 +1,6 @@
 # Ops 47: pages show the current scores after a rescore
 
-Status: in-progress
+Status: review
 Date: 2026-12-12
 Issue: closes #255 (M3: v1.0 released, due 2027-01-15). Release blocker for #194.
 
@@ -102,11 +102,62 @@ fresh and stale reads. That is how CCJ contradicted itself.
       - API restarted: one load caused one refresh each of overview, citations,
         explanation and changes. The stale mark survived the failed attempts. A further
         load caused none.
-- [ ] T3 `make prod-warm` and its tests (AC 2, 3, 7).
-- [ ] T4 Production order and nightly pipeline (AC 4, 5).
-- [ ] T5 Production verification (AC 6); records.
-- [ ] T6 `make check`, mutations, PR closing #255 (AC 8).
+- [x] T3 `make prod-warm` (`scripts/prod_warm.py`) and its tests (AC 2, 3, 7).
+      - **Agreement is a stamp, not a reading of the page's text (AC 3).** `apiGet` records
+        a 16-hex SHA-256 of each response body per request (React `cache()`). The company
+        page renders `<div hidden id="tt-reads" data-reads="path=digest;...">`, listing all
+        8 reads: the 4 company reads and the 4 methodology bands. The script hashes the
+        API's current bytes for the same paths. The cache stores the API's bytes unchanged,
+        so the two are equal exactly when the read is current.
+      - `generation` alone could not serve: it fingerprints canonical facts, and a rescore
+        does not change it.
+      - The API was byte-stable on all four company reads, two fetches each.
+      - A non-ASCII literal (`501392197fe5addf`) is pinned in both languages' tests.
+      - **Local end to end, production build:**
+        - fresh build: 14 of 14 agree;
+        - `make rescore ARGS=0000021344` (KO, dev): KO DISAGREES, `overview: page
+          c54f2d33179097fb, API 2b6c554686076efe`, exit 1;
+        - after the route marked the reads stale: agrees in round 1.
+- [x] T4 Production order and nightly pipeline (AC 4, 5).
+      - project-context.md: an Ops 47 learning ends the order with prod-warm and supersedes
+        "load twice".
+      - `pipeline.yml` runs `python3 scripts/prod_warm.py` right after the pipeline, only
+        once the `REFRESH_SECRET` repository secret exists, and fails the job if a page
+        disagrees. Pinned by a test.
+      - Its old "deliberately NO refresh step" comment described the purging form, and is
+        replaced.
+- [ ] T5 Production verification (AC 6), after merge; records.
+      1. Lawrence makes one secret, without it ever appearing in a chat (`! openssl rand
+         -hex 32 | pbcopy`), and pastes it as `REFRESH_SECRET` in three places:
+         - Vercel (Production environment variables);
+         - the repo's `.env`;
+         - the GitHub repository secret.
+      2. Merge. Vercel deploys on merge, and env changes need that deploy.
+      3. `make prod-warm`: 13 of 13 agree, no purge.
+      4. Record the result here and in the finding.
+- [x] T6 `make check` after the last edit (test 1510 passed, lint clean, web-test 454, web-lint
+      clean, web-types clean). Each mutation was caught by a test, then restored:
+      - route `"max"` changed to `{ expire: 0 }`: `marks the api tag stale with the 'max'
+        profile, never a purge`;
+      - `tags` removed from apiGet: `tags every read so the route can mark it stale`;
+      - digest not recorded: `records the digest of the exact bytes each read returned`;
+      - the required company reads skipped:
+        `test_a_page_missing_a_read_or_its_stamp_disagrees`;
+      - digest cut to 15 characters: `test_the_digest_matches_the_frontends`, the only test
+        that can catch it, since the fake site shares the script's digest;
+      - `continue-on-error` added to the nightly step:
+        `test_the_nightly_pipeline_warms_after_it_writes_and_fails_if_a_page_disagrees`.
 
 ## Review focus
 
-(written at T6)
+- **Never-purge is the invariant.** `revalidateTag(tag, "max")` was proven on a local
+  production build to keep serving with the API stopped (T2). Vercel's cache layer is not
+  that build: production is verified only at T5.
+- **The stamp relies on the API being byte-stable for unchanged data.** That was checked
+  on dev, two fetches per read. Anything nondeterministic in a response (ordering, a
+  timestamp) would make that page never agree; prod-warm would then fail loudly, not pass
+  wrongly.
+- `requestReads` uses React `cache()` as per-request storage. It must stay a server-only
+  module (`node:crypto`), which today no client component imports.
+- The nightly step is skipped until the GitHub secret exists. The test pins its position,
+  its gate and that a failure fails the job.

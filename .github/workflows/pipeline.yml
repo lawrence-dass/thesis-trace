@@ -13,6 +13,8 @@ name: Nightly pipeline
 #                      prepared statements; not the direct host, which is IPv6-only)
 #   EDGAR_CONTACT      SEC fair-access identity, "ThesisTrace <email>" (AD-9)
 #   TIINGO_API_KEY     optional; without it Altman degrades to insufficient_data
+#   REFRESH_SECRET     optional; the frontend's /api/refresh secret (Ops 47). Without it
+#                      pages pick up a run's scores within the cache's hour instead.
 
 on:
   schedule:
@@ -36,6 +38,7 @@ jobs:
       DATABASE_URL: ${{ secrets.DATABASE_URL }}
       EDGAR_CONTACT: ${{ secrets.EDGAR_CONTACT }}
       TIINGO_API_KEY: ${{ secrets.TIINGO_API_KEY }}
+      REFRESH_SECRET: ${{ secrets.REFRESH_SECRET }}
 
     steps:
       - uses: actions/checkout@v4
@@ -61,8 +64,12 @@ jobs:
         working-directory: backend
         run: uv run python -m pipeline.run
 
-      # Deliberately NO "refresh the site's cache" step. Next.js on-demand
-      # revalidation PURGES cached API responses; if the free-tier API is asleep
-      # or down when the next visitor arrives, every page then fails (verified
-      # 2026-11-24: all company pages 500). The site picks up new scores through
-      # its hourly stale-while-revalidate window instead, which never purges.
+      # Pages show tonight's scores now, not up to an hour later (Ops 47, #255).
+      # The frontend's /api/refresh MARKS cached API reads stale; it never purges
+      # them, so a sleeping or down API leaves the last good page serving (a purge
+      # took every page to a 500 on 2026-11-24). The script then reloads every page
+      # and fails this job if any still disagrees with the API. Skipped until the
+      # REFRESH_SECRET repository secret exists (same value as Vercel's).
+      - name: Refresh and check the site
+        if: ${{ env.REFRESH_SECRET != '' }}
+        run: python3 scripts/prod_warm.py

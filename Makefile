@@ -35,7 +35,7 @@ DC := thesistrace-pg
 .DEFAULT_GOAL := help
 .PHONY: help check test test-one lint api web web-lint web-test web-build web-start web-types \
         migrate migration db-up db-down psql pipeline brands segments reverse-dcf rescore py fmt \
-        prod-check prod-url prod-migrate prod-rescore prod-github-secret \
+        prod-check prod-url prod-migrate prod-rescore prod-warm prod-github-secret \
         worktree worktree-rm wait-up
 
 help:  ## List targets
@@ -257,6 +257,11 @@ prod-brands:  ## PRODUCTION: re-materialize brand figures from stored facts, aft
 prod-segments:  ## PRODUCTION: re-materialize segment payloads and kinds, after a mapping bump (YES=1)
 	@$(REQUIRE_YES)
 	@$(PROD_DB) ARGS="segments --yes"
+
+# Last step of every production run (Ops 47, #255): without it, pages keep pre-run figures
+# for up to an hour. Needs REFRESH_SECRET in .env, equal to the one set in Vercel.
+prod-warm:  ## PRODUCTION pages: mark cached reads stale (no purge), reload, check all agree with the API
+	@$(MAKE) --no-print-directory py F=scripts/prod_warm.py
 
 prod-dq-dispositions:  ## PRODUCTION data-quality dispositions (13.8b): dry run; YES=1 writes
 	@$(PROD_DB) ARGS="dq-dispositions $(if $(filter 1,$(YES)),--yes)"
