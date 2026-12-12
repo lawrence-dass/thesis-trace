@@ -148,7 +148,9 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
       value 300.75B (4,302M x $69.91; was 300.82B). Pre-existing, not this story:
       TrajectoryChip's tooltip says "No immediately preceding fiscal year" on a year
       that itself has no score.
-- [ ] T7 Records: findings entry, sprint status, architecture note.
+- [x] T7 Records: findings entry (`shares_outstanding_year_end_count_or_none`, curated),
+      sprint status (`ops-38-fye-shares: review`), AD-3 rule 0's exception in the
+      architecture spine with its limits and the own-report requirement.
 - [ ] T8 Checks (AC 7); PR closing #242 with the production order.
 
 ## Review focus
