@@ -1,55 +1,58 @@
-# Handover — 2026-12-11 07:14 | Claude Code (Opus 5.5)
+# Handover — 2026-12-11 19:39 | Claude Code (Opus 5.5)
 
 ## Mode
 Mid-task
 
 ## Focus
 - **Task**: Ops 38 (#242) — market value uses the year-end share count, or none
-- **Branch**: claude/ops-38-fye-shares-2026-12-11 (worktree .worktrees/ops-38-fye-shares; 4 commits, NOT pushed, no PR)
+- **Branch**: claude/ops-38-fye-shares-2026-12-11 (worktree .worktrees/ops-38-fye-shares; 8 commits, NOT pushed, no PR)
 - **State**: mid-task
-- **Progress**: T1 of 8 done (design); T2-T8 open
+- **Progress**: T1-T3 done, T4 mostly done (golden re-verified; 11 older tests still red); T5-T8 open
 
 ## Resume Point
-T2 + T3 together, in .worktrees/ops-38-fye-shares. Read the story file's T1 "Found" note first:
-the AD-3 rule-0 exception goes at backend/canonicalization/canonicalize.py:455 (admit only a fact
-whose sole dimension is StatementEquityComponentsAxis with a declared member, ranked after the
-undimensioned source), which needs a new source field in the mapping schema loader
-(mappings/engine.py). Then us-gaap_v21 / ifrs-full_v6 / derivations_v7: remove both
-weighted-average fallbacks, add shares_issued + treasury_shares (sign-normalised; CPB files
-treasury negative) and the issued − treasury derivation, and BCE's dei cover count only when
-dated at fiscal year end.
+Finish T4: fix the 11 failing backend tests (last full run 1470 passed / 11 failed). They pin the
+removed weighted-average fallback or rely on the SYNTHETIC SHOP fixture (shop_company_facts.json),
+whose only share tag is WeightedAverageNumberOfSharesOutstandingBasic:
+test_altman (2), test_canonicalization::test_shares_outstanding_prefers_point_in_time_over_dei...,
+test_component_inputs, test_free_cash_flow_concepts (2: version-bump test, OTEX exclusion test),
+test_market_sources (2), test_otex_shares_outstanding_scale_fix, test_pipeline_market_years,
+test_scoring::test_piotroski_signals_and_tristate.
+Approach: where a test needs a share count, give its fixture/seed a year-end count
+(CommonStockSharesOutstanding) rather than restoring the fallback; delete or rewrite tests that
+pin the OTEX accession exclusion (it left with the fallback, see us-gaap_v21 note); update the
+version-bump test to concepts_v23. Then mark T2-T4 in the story file.
 
 ## Uncommitted Files
-- Ops 38 worktree: none, tree clean
-- Main checkout: this handover (CURRENT.md + archive copy), left uncommitted on purpose (see Next Action)
+None in the worktree. Main checkout: CURRENT.md + archive copies (stale; this file supersedes them).
 
 ## What Happened This Session
-- Ops 39b merged (#262), deployed and verified on production; #244 closed
-- Permission-friction PR #265 merged: command-shape hook (refuses VAR= prefixes, cd, loops and $(cat <<) in Bash AND Monitor), make worktree / worktree-rm / wait-up, audit fixes. Live now
-- Ops 45 merged (#267), deployed and verified on production; #250 closed. Backlog filed: #261, #263, #264, #266
-- Ops 38: coverage measured (scripts/ops38_closing_share_coverage.py); BCE company facts fetched with approval (scripts/ops38_bce_share_tags.py); story file written; T1 done
+- concepts_v23 = us-gaap_v21 + ifrs-full_v6 + derivations_v7 (commit f66778f): no weighted average;
+  AD-3 rule-0 exception for share counts on StatementEquityComponentsAxis (engine.py EQUITY_COMPONENTS_AXIS,
+  loader-checked); shares_issued/treasury_shares + shares_issued_minus_treasury; 40-F dei cover count
+- Migration f71b60d4393a: concept_mappings unique key gains axis (nulls not distinct)
+- Golden re-verified (da16544): SHOP Z 36.420608, growth 0.528951; CPB unchanged; BCE FY2024 Altman null,
+  Piotroski 4-5 Middle. scripts/verify_ops38_golden.py; fixtures/golden_year_end_shares.json
+- Exact-FYE rule: earliest comparative year (no stored original) accepts the usual year-end day exactly
 
 ## Decisions Made
-- Lawrence, 2026-12-11, all three as recommended:
-  (1) a narrow AD-3 exception for share counts on the statement-of-equity axis, plus issued − treasury;
-  (2) no year-end count means unavailable, with the reason; the weighted fallback is removed;
-  (3) BCE fetched: its 40-F cover count, dated Dec 31, is valid for FY2017-23
-- No split: one new version per artifact, so the second-version trigger doesn't fire
-- Split-basis issues (KO 2012 split, SHOP 2022 split) belong to Ops 39a; don't fix them here
+- Story file decisions 1-7 (4-7 added today, Lawrence): axis in the mapping key; cover count for ANY
+  40-F; extend golden fixtures and recompute; Piotroski shares_not_diluted follows (AC 4 amended)
 
 ## Context Needed
-- Production order after a mapping bump: prod-recanonicalize → prod-brands → prod-segments → deploy → prod-rescore → prod-reverse-dcf. Each step needs Lawrence's explicit yes
-- Dev-store queries: order mapping_version numerically; text max() returns stale versions (v9 > v22)
-- The hook blocks shell loops even in Monitor; make py only runs repo-relative scripts
+- Production order now STARTS with prod-migrate: prod-migrate → prod-recanonicalize → prod-brands →
+  prod-segments → deploy → prod-rescore → prod-reverse-dcf; each needs Lawrence's explicit yes
+- Dev DB not yet migrated or re-canonicalised (T5 does it: make migrate, then recanonicalize/rescore)
+- Machine was very slow this session (macOS background CPU); full suite ~2.5 min, use long timeouts
+- No Co-Authored-By / Claude-Session lines in commits (memory rule)
 
 ## Next Action
-In a new window: /session-start. Copy this handover into .worktrees/ops-38-fye-shares/.claude/handoff/ and commit it there (it rides the Ops 38 PR). Then start T2/T3 per the Resume Point.
+/session-start, then in .worktrees/ops-38-fye-shares: make test-one T=<each failing file>, fix per the
+Resume Point, make test until green, commit. Then T5.
 
 ## References
 - _bmad-output/implementation-artifacts/ops-38-fye-shares.md
-- docs/v1-release-accuracy-audit.md (line 34)
-- backend/canonicalization/canonicalize.py:420-470
-- backend/canonicalization/mappings/specs/us-gaap_v20.yaml:200-230, ifrs-full_v5.yaml:257-265
+- backend/tests/test_ops38_year_end_shares.py
+- backend/canonicalization/mappings/specs/registry.yaml (concepts_v23 entry)
 
 ---
-*Generated by /session-end — 2026-12-11 07:14*
+*Generated by /session-end — 2026-12-11 19:39*
