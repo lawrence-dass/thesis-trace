@@ -1,6 +1,6 @@
 # Ops 38: market value uses the year-end share count, or none
 
-Status: review
+Status: done
 Date: 2026-12-11
 Issue: closes #242 (M3: v1.0 released, due 2027-01-15). Release blocker for #194.
 
@@ -157,6 +157,30 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
       sprint status (`ops-38-fye-shares: review`), AD-3 rule 0's exception in the
       architecture spine with its limits and the own-report requirement.
 - [x] T8 Checks (AC 7); PR closing #242 with the production order.
+      **Production, 2026-12-12** (merged as #269, `60c1885`; run from a clean checkout of
+      `main`, each write on Lawrence's yes):
+      - prod-migrate: `e5b9a3c7d214` to `f71b60d4393a`; the old backend kept serving.
+      - prod-recanonicalize: 13 issuers on concepts_v25. The 162 member rows were identical
+        to v22, so brand and segment rows were unaffected.
+      - prod-brands and prod-segments: nothing removed or unresolved; every segment kind
+        unchanged.
+      - Backend deploy: dep-dcen9at9fdbs73fltoj0, live about 16:24Z.
+      - prod-rescore: 794 runs (the 801 of earlier runs included seven one-time Beneish
+        repairs).
+      - prod-reverse-dcf: 13 on reverse_dcf_v2.
+
+      Production API afterwards:
+      - BCE FY2025 market value: "No shares outstanding on file for this fiscal year";
+        Altman FY2024-25 unavailable.
+      - KO: 4,302,000,000 x $69.91 = 300,752,820,000, implied growth 0.4331238.
+      - SHOP: Altman 75.276743 / 36.420608; 1,294,580,140 x $106.33 = 137,652,706,286.20,
+        implied growth 0.5289514 (golden).
+      - CPB FY2025 DCF lists 323,000,000 issued and 25,000,000 treasury: 298,000,000 x
+        $32.33 = 9,634,340,000.
+
+      Between prod-rescore and prod-reverse-dcf, the DCF cards showed new share counts
+      beside stored old market caps, so run the two steps back to back. The live pages lagged
+      the API: KO for about two loads, CPB for several minutes. That is Ops 47 (#255).
       `make web-test` first failed 2 tests: the new rule shares_issued_minus_treasury and
       its operands had no frontend labels. Rendering CPB then showed the reverse DCF said
       "computed from shares issued and treasury shares" while listing neither:
