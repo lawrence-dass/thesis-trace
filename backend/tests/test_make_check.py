@@ -4,14 +4,19 @@ Run against a stub Makefile whose five targets print the real tools' output shap
 test pins what the summary says without running the real suites.
 """
 
+import os
 import shutil
 import subprocess
 from pathlib import Path
+
+import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
 # Each stub prints its tool's real success or failure shape and records that it ran.
 STUB_MAKEFILE = """\
+check:
+\t@bash scripts/check.sh
 test:
 \t@echo test >> ran
 \t@echo "1485 passed, 1 warning in 95.53s (0:01:35)"
@@ -33,17 +38,29 @@ web-types:
 """
 
 
-def run_check(tmp_path, makefile=STUB_MAKEFILE):
+def run_check(tmp_path, makefile=STUB_MAKEFILE, *, make_args=()):
     (tmp_path / "scripts").mkdir()
     shutil.copyfile(ROOT / "scripts/check.sh", tmp_path / "scripts/check.sh")
     (tmp_path / "Makefile").write_text(makefile)
+    # Standalone invocation even when pytest itself was launched by make test ARGS=...
+    inherited = {"ARGS", "PYTEST_ADDOPTS", "MAKEFLAGS", "MAKEOVERRIDES", "MFLAGS", "GNUMAKEFLAGS"}
+    env = {key: value for key, value in os.environ.items() if key not in inherited}
     return subprocess.run(
-        ["bash", "scripts/check.sh"], cwd=tmp_path, capture_output=True, text=True, timeout=30,
+        ["make", "check", *make_args], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=30,
     )
 
 
 def summary(stdout):
     return stdout.split("== make check ==\n", 1)[1].splitlines()[:5]
+
+
+@pytest.mark.parametrize("test_filter", ["ARGS=tests/test_one.py", "PYTEST_ADDOPTS=-k smoke"])
+def test_make_check_refuses_test_filters(tmp_path, test_filter):
+    result = run_check(tmp_path, make_args=(test_filter,))
+
+    assert result.returncode != 0
+    assert "Refusing filtered make check." in result.stderr
+    assert not (tmp_path / "ran").exists()
 
 
 def test_runs_all_five_in_order_and_keeps_going_past_a_failure(tmp_path):
@@ -52,7 +69,7 @@ def test_runs_all_five_in_order_and_keeps_going_past_a_failure(tmp_path):
     assert (tmp_path / "ran").read_text().splitlines() == [
         "test", "lint", "web-test", "web-lint", "web-types",
     ]
-    assert result.returncode == 1
+    assert result.returncode != 0
 
 
 def test_summary_reports_each_tools_own_count(tmp_path):

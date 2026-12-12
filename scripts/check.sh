@@ -10,6 +10,12 @@
 # Exit status is non-zero if any check failed.
 set -u
 
+# The regular test target accepts pytest filters. A pre-review check must run the full suite.
+if [[ -n "${ARGS:-}" || -n "${PYTEST_ADDOPTS:-}" ]]; then
+  echo "Refusing filtered make check. Run make check with ARGS and PYTEST_ADDOPTS unset." >&2
+  exit 1
+fi
+
 root="$(cd "$(dirname "$0")/.." && pwd)"
 logs="$(mktemp -d "${TMPDIR:-/tmp}/thesistrace-check.XXXXXX")"
 failed=0
