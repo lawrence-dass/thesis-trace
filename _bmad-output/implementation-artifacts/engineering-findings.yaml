@@ -8137,7 +8137,7 @@ reverse_dcf_cash_flow_proxy_disclosed:
     dev values.
 
 shares_outstanding_year_end_count_or_none:
-  status: resolved  # Ops 38, #242: concepts_v24 on the dev store; production pending merge
+  status: resolved  # Ops 38, #242 (#269): concepts_v25 in production 2026-12-12, deploy dep-dcen9at9fdbs73fltoj0
   found: 2026-12-08
   found_by: >
     v1.0 accuracy audit, line 34 (docs/v1-release-accuracy-audit.md): SHOP FY2025 used
