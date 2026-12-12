@@ -1,6 +1,6 @@
 # Ops 38: market value uses the year-end share count, or none
 
-Status: in-progress
+Status: review
 Date: 2026-12-11
 Issue: closes #242 (M3: v1.0 released, due 2027-01-15). Release blocker for #194.
 
@@ -138,7 +138,8 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
 - [x] T6 Unavailable rendering for market value, Altman, reverse DCF (AC 4), browser on
       KO, SHOP, CPB, BCE (a missing year and a present one).
       Rendered 2026-12-11 on concepts_v24 (make api / make web, worktree). No API or
-      frontend change in this story; the reasons already existed. BCE FY2025: market
+      frontend change for the reasons; they already existed (see T8 for the one change
+      the checks did force: labels and the read for a derived count). BCE FY2025: market
       value "No shares outstanding on file for this fiscal year"; Altman falls back to
       FY2023, year table FY2024-25 "Insufficient data: missing Market Value of
       Equity"; Piotroski "6-7, 1 test unavailable: No Share Dilution". NKE: reverse
@@ -151,11 +152,25 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
 - [x] T7 Records: findings entry (`shares_outstanding_year_end_count_or_none`, curated),
       sprint status (`ops-38-fye-shares: review`), AD-3 rule 0's exception in the
       architecture spine with its limits and the own-report requirement.
-- [ ] T8 Checks (AC 7); PR closing #242 with the production order.
+- [x] T8 Checks (AC 7); PR closing #242 with the production order.
+      `make web-test` first failed 2 tests: the new rule shares_issued_minus_treasury and
+      its operands had no frontend labels. Rendering CPB then showed the reverse DCF said
+      "computed from shares issued and treasury shares" while listing neither:
+      DCF_CONCEPTS did not read them. Fixed (871a591): labels, the read, and a test that
+      derives the required leaves from the spec. CPB renders 13 inputs, 323.0M - 25.0M =
+      298.0M, each part with its FY2025 chip. M5 (treasury_shares dropped from the read)
+      fails both DCF_CONCEPTS tests. After the last edit: `make test` 1485 passed, `make
+      lint` clean, `make web-test` 444 passed, `make web-lint` clean, `make web-types` clean.
 
 ## Review focus
 
 - The AD-3 exception's boundary: one axis, named members, share counts only.
-- Split basis: KO split 2:1 in 2012, SHOP 10:1 in 2022. As-originally-filed selection
-  must keep each year on its own filing's basis (Ops 39a's topic; do not fix here).
+- Split basis (decision 8): a share count reads only its year's own report. The
+  `own_report_only` filter compares calendar years of two dates, the filing's derived
+  period end (`_filing_period_ends`) and the count's own date. It drops a count only if
+  those differ in year. Checked on the dev store for the years decision 8 alone removed
+  (SHOP FY2021-23, CPB FY2017-19, KO FY2008, QSR FY2013): none has a complete count in its
+  own annual report. CPB's own 10-Ks carry shares issued (323M) but CPB first tags
+  treasury shares in its FY2020 10-K, so FY2017-19 treasury exists only as later
+  comparatives: a knowing cost of decision 8, recoverable under #268, not a filter error.
 - BCE's cover count: accepted only when its date equals the fiscal year end.
