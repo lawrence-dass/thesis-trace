@@ -151,7 +151,7 @@ async def test_an_amendments_fallback_does_not_displace_a_different_measurement(
     """Weighted-average shares in an amendment do not restate closing shares."""
     await _filer(db_session)
     await _filing(db_session, AAPL_10K, form="10-K", filed=date(2009, 10, 27),
-                  year_end=FY09, revenue={FY09: 36_537})
+                  year_end=FY09, revenue={FY08: 32_479, FY09: 36_537})
     await _filing(db_session, AAPL_10KA, form="10-K/A", filed=date(2010, 1, 25),
                   year_end=FY09, revenue={FY09: 42_905})
     for accession, concept, start, value in [

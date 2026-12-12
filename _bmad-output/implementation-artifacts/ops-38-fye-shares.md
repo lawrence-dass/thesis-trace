@@ -174,3 +174,18 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
   treasury shares in its FY2020 10-K, so FY2017-19 treasury exists only as later
   comparatives: a knowing cost of decision 8, recoverable under #268, not a filter error.
 - BCE's cover count: accepted only when its date equals the fiscal year end.
+
+### Independent review
+
+- `concepts_v25` corrects source selection and preserves the stamped v24 rows.
+  New share sources use the exact close of their report. A legacy comparative
+  can use the full-year statement period in its own filing when the original
+  filing is absent. This preserves AAPL FY2008 and NVDA FY2009.
+- Issued and treasury counts must have the same closing date and be compatible
+  quantities in shares. A valid subtraction takes precedence over the 40-F
+  cover count. A newly found plain count supersedes an equally valued
+  equity-component count so the citation reflects the preferred source.
+- The isolated replay used 2,416 stored filing facts across 14 issuers. All 171
+  v24 counts matched v25 on value, date and source, with no additional writes
+  on the second v25 pass. The production command order is unchanged and uses
+  v25. Dev still holds the v24 snapshot described in T5.

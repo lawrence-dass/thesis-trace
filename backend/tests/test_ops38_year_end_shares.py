@@ -434,6 +434,26 @@ async def test_a_later_reports_plain_count_still_fills_a_year_without_its_own(db
 
 
 @requires_db
+async def test_a_comparative_statement_identifies_the_actual_52_week_close(db_session) -> None:
+    await _issuer(db_session, KO, "KO")
+    accn = "0000021344-25-000010"
+    await _filing(db_session, KO, accn, date(2024, 9, 28))
+    comparative_end = date(2023, 9, 30)
+    duration = _fact(accn, "Revenues", comparative_end, 1_000_000, "annual-revenue")
+    duration.period_start = date(2022, 10, 2)
+    duration.unit = "USD"
+    db_session.add_all([
+        duration,
+        _fact(accn, OUTSTANDING, comparative_end, 4_308_000_000, "comparative-close"),
+        _fact(accn, OUTSTANDING, date(2023, 9, 28), 4_309_000_000, "off-date"),
+    ])
+
+    rows = await _canonical(db_session, KO)
+
+    assert {year: row.value for year, row in rows.items()} == {2023: Decimal("4308000000")}
+
+
+@requires_db
 async def test_the_audit_projection_holds_both_rows_for_one_tag(db_session) -> None:
     await seed_concept_mappings(db_session)
     rows = (

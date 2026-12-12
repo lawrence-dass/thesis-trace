@@ -324,19 +324,23 @@ def _equity_component_source(rf: RawFact) -> tuple[str, int] | None:
     return EQUITY_COMPONENT_SOURCES.get((rf.taxonomy, rf.concept, member))
 
 
-def _at_fiscal_year_end(period_end: date, fye_dates: frozenset[date], fye_day: int | None) -> bool:
+def _at_fiscal_year_end(
+    period_end: date, fye_dates: frozenset[date], fye_day: int | None, statement_ends: set[date]
+) -> bool:
     """True when an instant is dated exactly at a fiscal year end (Ops 38).
 
     A year with an original annual filing in the store has its declared date, and
     nothing else qualifies, so a 52/53-week filer's next-year opening balance (one
     day after the close) stays out. A year with NO stored original, typically the
-    earliest comparative, falls back to the issuer's usual year-end day, matched
-    exactly rather than within `_FYE_DAY_TOLERANCE`.
+    earliest comparative, can use a full-year statement period in the same filing.
+    When neither is available, require the issuer's usual year-end day exactly.
     """
     if period_end in fye_dates:
         return True
     if any(d.year == period_end.year for d in fye_dates):
         return False
+    if any(d.year == period_end.year for d in statement_ends):
+        return period_end in statement_ends
     return fye_day is not None and _day_of_year(period_end.month, period_end.day) == fye_day
 
 
@@ -478,6 +482,17 @@ async def canonicalize_issuer(
         end for accession, end in period_ends.items()
         if end is not None and filings[accession].form_type in ORIGINAL_ANNUAL_FORM_TYPES
     )
+    annual_statement_ends: dict[str, set[date]] = defaultdict(set)
+    for rf in raw_facts:
+        if (
+            rf.taxonomy in FINANCIAL_TAXONOMIES
+            and rf.period_start is not None
+            and rf.period_end is not None
+            and rf.period_end <= filings[rf.accession_number].filing_date
+            and _is_full_year_duration(rf)
+            and _matches_fiscal_year_end(rf, fye_day)
+        ):
+            annual_statement_ends[rf.accession_number].add(rf.period_end)
     grouped: dict[tuple[str, int], list[RawFact]] = defaultdict(list)
     # Dimensioned facts are not discarded — rule 0 keeps them out of THIS
     # selection, and `_canonicalize_members` selects them into their own store.
@@ -552,7 +567,9 @@ async def canonicalize_issuer(
             if filing.form_type not in ANNUAL_FORM_TYPES or period_ends[rf.accession_number] != rf.period_end:
                 continue
         elif exact_fye or is_share_count:
-            if not _at_fiscal_year_end(rf.period_end, statement_fye_dates, fye_day):
+            if not _at_fiscal_year_end(
+                rf.period_end, statement_fye_dates, fye_day, annual_statement_ends[rf.accession_number]
+            ):
                 continue
         elif not _matches_fiscal_year_end(rf, fye_day):
             continue
