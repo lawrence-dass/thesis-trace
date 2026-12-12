@@ -49,6 +49,10 @@ DCF_CONCEPTS: tuple[str, ...] = (
     "cash",
     "cash_equivalents",
     "shares_outstanding",
+    # Ops 38: shares_outstanding can be derived (shares_issued_minus_treasury, CPB
+    # FY2020-25), and its leaves are exposed the same way as debt's and cash's.
+    "shares_issued",
+    "treasury_shares",
     "revenue",
     "total_assets",
 )

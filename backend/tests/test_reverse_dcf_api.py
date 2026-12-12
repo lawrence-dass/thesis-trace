@@ -307,9 +307,33 @@ def test_the_dcf_reads_only_concepts_the_single_fact_query_can_widen_to() -> Non
         "cash",
         "cash_equivalents",
         "shares_outstanding",
+        "shares_issued",
+        "treasury_shares",
         "revenue",
         "total_assets",
     }
+
+
+def test_the_read_includes_every_leaf_of_every_derivable_operand() -> None:
+    """Read from the derivation spec, not listed by hand: Ops 38 made shares_outstanding
+    derivable (issued minus treasury) and the hand-kept list above did not notice, so
+    CPB's analyst section said "computed from shares issued and treasury shares" while
+    listing neither. A derived operand's leaves must be in the single read, or the
+    recursion in `_append_reverse_dcf_fact_operand` silently finds nothing."""
+    from canonicalization.mappings import DERIVATION_RULES
+
+    from valuation.overview import REQUIRED_DCF_CONCEPTS
+
+    pending, leaves = list(REQUIRED_DCF_CONCEPTS), set()
+    while pending:
+        concept = pending.pop()
+        for rule in DERIVATION_RULES:
+            if rule.canonical_concept == concept:
+                new = set(rule.operands) - leaves
+                leaves |= new
+                pending.extend(new)
+    assert {"shares_issued", "treasury_shares"} <= leaves  # the read must find the rule
+    assert leaves <= set(DCF_CONCEPTS)
 
 
 def test_every_universe_filer_has_a_readable_display_name() -> None:
