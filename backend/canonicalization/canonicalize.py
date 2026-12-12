@@ -80,6 +80,7 @@ from canonicalization.taxonomies import (
 
 _COVER_SHARE_SOURCE = ("dei", "EntityCommonStockSharesOutstanding")
 _SHARE_DERIVATION = "shares_issued_minus_treasury"
+_SHARE_OPERANDS = ("shares_issued", "treasury_shares")
 
 # A 10-K's own accession routinely tags BOTH the true annual duration figure
 # AND quarterly sub-periods under the exact same (fy, fp="FY") label — e.g. a
@@ -582,8 +583,19 @@ async def canonicalize_issuer(
         ).scalars()
     }
 
-    for (canonical, fiscal_year), candidates in grouped.items():
+    share_operands: dict[int, dict[str, CanonicalFact]] = defaultdict(dict)
+    share_derivation_years: set[int] = set()
+    share_cover_overrides: set[int] = set()
+    # Resolve the operands before shares_outstanding so the cover fallback can
+    # yield to the derivation without first writing a cover row on each rerun.
+    groups = sorted(grouped.items(), key=lambda group: group[0][0] == "shares_outstanding")
+    for (canonical, fiscal_year), candidates in groups:
         current = existing.get((issuer_cik, canonical, fiscal_year))
+        if canonical == "shares_outstanding" and fiscal_year in share_derivation_years:
+            candidates = [c for c in candidates if (c.taxonomy, c.concept) != _COVER_SHARE_SOURCE]
+            if not candidates:
+                share_cover_overrides.add(fiscal_year)
+                continue
         # D-33-1: an amendment replaces the filing it amends, for every year that
         # filing carries. Only an amendment that itself shows this figure displaces
         # anything, so a Part III amendment (no financial facts) leaves the original's
@@ -695,25 +707,28 @@ async def canonicalize_issuer(
             _resolve_ambiguity(issue, selected_value, filings[selected_accession])
             counts["ambiguities_resolved"] += 1
         if retain_current:
-            continue
-
-        replacement = CanonicalFact(
-            issuer_cik=issuer_cik,
-            accession_number=best.accession_number,
-            canonical_concept=canonical,
-            fiscal_year=fiscal_year,
-            period_end=best.period_end,
-            value=best_value,
-            unit=best.unit,
-            mapping_version=mapping_version,
-            selected_from_raw_fact_id=best.id,
-        )
-        if current is not None:
-            await _supersede(session, current, replacement)
-            counts["canonical_facts_superseded"] += 1
+            selected = current
         else:
-            session.add(replacement)
-        counts["canonical_facts_added"] += 1
+            selected = CanonicalFact(
+                issuer_cik=issuer_cik,
+                accession_number=best.accession_number,
+                canonical_concept=canonical,
+                fiscal_year=fiscal_year,
+                period_end=best.period_end,
+                value=best_value,
+                unit=best.unit,
+                mapping_version=mapping_version,
+                selected_from_raw_fact_id=best.id,
+            )
+            if current is not None:
+                await _supersede(session, current, selected)
+                counts["canonical_facts_superseded"] += 1
+            else:
+                session.add(selected)
+            counts["canonical_facts_added"] += 1
+        if canonical in _SHARE_OPERANDS:
+            share_operands[fiscal_year][canonical] = selected
+            _record_share_derivation_year(fiscal_year, share_operands[fiscal_year], share_derivation_years)
 
     await session.flush()
     # A filing metadata correction can make a previously selected raw-fact
@@ -740,22 +755,34 @@ async def canonicalize_issuer(
     )
 
     counts["derived_facts_added"] = await _apply_derivations(
-        session, issuer_cik, mapping_version=mapping_version, counts=counts
+        session, issuer_cik, mapping_version=mapping_version, counts=counts,
+        share_derivation_years=share_derivation_years, share_cover_overrides=share_cover_overrides,
     )
     await session.flush()
     return counts
 
 
+def _record_share_derivation_year(
+    year: int, operands: dict[str, CanonicalFact], eligible_years: set[int]
+) -> None:
+    issued, treasury = (operands.get(concept) for concept in _SHARE_OPERANDS)
+    if issued is not None and treasury is not None and _compatible_share_operands(issued, treasury):
+        eligible_years.add(year)
+
+
 async def _apply_derivations(
-    session: AsyncSession, issuer_cik: str, *, mapping_version: str, counts: dict[str, int] | None = None
+    session: AsyncSession, issuer_cik: str, *, mapping_version: str,
+    share_derivation_years: set[int], share_cover_overrides: set[int],
+    counts: dict[str, int] | None = None,
 ) -> int:
     """Compute canonical concepts a filer never tagged directly, per the rules
     declared in `canonicalization/mappings/specs/derivations_v1.yaml`. Returns the
     number of derived facts added.
 
     A rule fires only when its target concept is genuinely absent for that fiscal
-    year and every operand resolved — it never overrides a directly-tagged value
-    (AD-3). Each derived row records `derivation=<rule name>` rather than a bare
+    year and every operand resolved. A directly tagged value takes priority
+    (AD-3), with the 40-F cover share count reserved as the final fallback.
+    Each derived row records `derivation=<rule name>` rather than a bare
     flag, so the read API can say WHAT was computed and the UI never implies a
     filed line item. Its accession_number/period_end are anchored to the rule's
     `provenance_from` operand: the same balance-sheet date, a faithful provenance
@@ -798,8 +825,10 @@ async def _apply_derivations(
     for rule in DERIVATION_RULES:
         for fiscal_year, concepts in by_year.items():
             target = concepts.get(rule.canonical_concept)
-            if target is not None and target.derivation is None:
-                continue  # directly tagged — never override a filed value
+            is_share_derivation = rule.rule == _SHARE_DERIVATION
+            cover_yields = is_share_derivation and fiscal_year in share_cover_overrides
+            if target is not None and target.derivation is None and not cover_yields:
+                continue
             operands = [concepts.get(name) for name in rule.operands]
             if any(operand is None for operand in operands):
                 if target is not None:
@@ -812,7 +841,7 @@ async def _apply_derivations(
                         counts["canonical_facts_superseded"] += 1
                 continue
             if not _sources_satisfy(rule, concepts, source_of) or (
-                rule.rule == _SHARE_DERIVATION and not _compatible_share_operands(*operands)
+                is_share_derivation and fiscal_year not in share_derivation_years
             ):
                 if target is not None:
                     # An amendment can deliberately move an operand from an
@@ -836,8 +865,10 @@ async def _apply_derivations(
             anchor = concepts[rule.provenance_from]
             if (
                 target is not None
+                and target.derivation == rule.rule
                 and Decimal(str(target.value)) == value
                 and target.accession_number == anchor.accession_number
+                and target.period_end == anchor.period_end
             ):
                 continue  # operands unchanged since this row was derived
 

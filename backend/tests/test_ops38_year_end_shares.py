@@ -311,6 +311,31 @@ async def test_cover_count_uses_the_year_end_of_its_own_report(db_session) -> No
 
 
 @requires_db
+async def test_40f_cover_count_yields_to_issued_minus_treasury_on_a_rerun(db_session) -> None:
+    await _issuer(db_session, KO, "KO")
+    fye, accn = date(2025, 12, 31), "0000021344-26-000012"
+    await _filing(db_session, KO, accn, fye, form_type="40-F")
+    db_session.add(_fact(accn, "EntityCommonStockSharesOutstanding", fye, 4_290_000_000, "cover", taxonomy="dei"))
+    first = (await _canonical(db_session, KO))[2025]
+    assert first.value == Decimal("4290000000")
+
+    db_session.add_all([
+        _fact(accn, "CommonStockSharesIssued", fye, 7_040_000_000, "issued"),
+        _fact(accn, "TreasuryStockShares", fye, 2_738_000_000, "treasury"),
+    ])
+    second = (await _canonical(db_session, KO))[2025]
+    assert second.value == Decimal("4302000000")
+    assert second.derivation == "shares_issued_minus_treasury"
+    assert first.superseded
+    assert first.superseded_by == second.id
+
+    counts = await canonicalize_issuer(db_session, KO)
+    assert counts["canonical_facts_added"] == 0
+    assert counts["canonical_facts_superseded"] == 0
+    assert counts["derived_facts_added"] == 0
+
+
+@requires_db
 @pytest.mark.parametrize("different_close", [False, True])
 async def test_share_derivation_requires_compatible_year_end_operands(db_session, different_close: bool) -> None:
     await _issuer(db_session, KO, "KO")
