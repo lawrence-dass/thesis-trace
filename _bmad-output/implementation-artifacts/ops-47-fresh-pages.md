@@ -68,9 +68,16 @@ fresh and stale reads. That is how CCJ contradicted itself.
 
 ## Tasks
 
-- [ ] T0 Record Ops 38's production run (2026-12-12) in its story file, sprint status and
+- [x] T0 Record Ops 38's production run (2026-12-12) in its story file, sprint status and
       finding: all seven steps, the live figures checked, and the cache delay seen.
-- [ ] T1 Cause, time-boxed (AC 1).
+- [x] T1 Cause, time-boxed (AC 1). Finding `pages_lag_the_api_after_a_rescore`:
+      - Confirmed: the one-hour freshness window. The frontend build runs on merge, before
+        the data steps, and refills entries from pre-change data. Those then count as fresh
+        and no visit replaces them.
+      - Confirmed: per-read entries, so a page can mix fresh and stale reads.
+      - Unproven: a refresh failing against a sleeping API.
+      - Ruled out: the CDN page cache.
+      - Note: Next 16's `revalidateTag(tag, "max")` marks entries stale without purging.
 - [ ] T2 Design the agreement check (AC 3); decide anything blocking with Lawrence.
 - [ ] T3 `make prod-warm` and its tests (AC 2, 3, 7).
 - [ ] T4 Production order and nightly pipeline (AC 4, 5).

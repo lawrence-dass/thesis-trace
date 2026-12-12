@@ -8190,3 +8190,48 @@ shares_outstanding_year_end_count_or_none:
     correct, and recovering them once the split basis can be established is backlog #268.
     A split between a year end and that year's own filing date would restate counts
     inside the own report; none exists in the universe today, recorded on #243.
+
+pages_lag_the_api_after_a_rescore:
+  status: open  # Ops 47, #255: cause found (T1); fix decided at T2
+  found: 2026-12-10
+  found_by: >
+    Ops 42 T8 production check (/company/CCJ), recurred in the Ops 21 deploy (2026-12-07)
+    and the Ops 38 production run (2026-12-12).
+  finding: >
+    After a production data change, a company page keeps showing figures from before it
+    for up to an hour or more, though the API already serves the new ones.
+    `frontend/app/lib/api.ts` reads every API path through Next's data cache with
+    `revalidate: 3600`. Inside that hour an entry is FRESH: Next 16.5 serves it as-is and
+    starts no refresh, however many visits it gets (docs,
+    node_modules/next/dist/docs/app/guides/how-revalidation-works.md). Only after the hour
+    does a visit serve it stale and start ONE background refresh, and the copy is replaced
+    when that lands.
+  cause: >
+    Confirmed: the one-hour freshness window plus the order of a production run. Vercel
+    builds the frontend on merge, BEFORE the data steps. The build's
+    generateStaticParams renders every company page, so any read it refetches is filled
+    from pre-change data. Any visit or warm-up between the build and the end of the data
+    steps does the same. Those entries then count as fresh for an hour, and loading the page
+    cannot replace them.
+    2026-12-12, UTC timeline: Vercel deploy of 60c1885 at 16:16:54; backend live about
+    16:24; rescore and reverse DCF to about 16:36. At about 16:37 /company/KO showed the old
+    $300.82B and turned correct within two reloads. At about 16:38 /company/CPB still showed
+    the old share-count chips through three loads, with the API awake; it was fresh by
+    16:39:56. Each entry became replaceable at its own hour mark. When each was filled is
+    not observable from outside (no header exposes a data-cache entry's age).
+    Confirmed: each API read is a separate entry with its own clock, so one page can mix
+    fresh and stale reads. That is how CCJ's explanation read -2.35 beside a stale -1.781.
+    Unproven, outside the time-box: whether a background refresh that meets a sleeping API
+    (43 s cold start, 2026-12-10) can fail within Vercel's function limit and leave an
+    entry stale for a further hour. Waking the API first removes the case either way.
+  ruled_out: >
+    The CDN page cache: every page response is `cache-control: private, no-store` with
+    `x-vercel-cache: MISS`; staleness is in the data cache only.
+  note: >
+    On-demand revalidation was removed in Ops 1 (#160) because "it purges the cache, and
+    with the API down every company page went to 500". In Next 16, `revalidateTag(tag,
+    "max")` does not purge: it marks entries stale, keeps serving them, and refreshes in
+    the background on the next request (docs, api-reference/functions/revalidateTag.md).
+    The deleting behaviour is the deprecated one-argument form (`expire: 0`). Whether
+    "max" keeps a page up with the API stopped is checkable the way Ops 1 checked: a local
+    production build with the API down.

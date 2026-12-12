@@ -153,6 +153,7 @@ CURATED_SECTIONS = (
     "piotroski_adaptation_disclosed",
     "reverse_dcf_cash_flow_proxy_disclosed",
     "shares_outstanding_year_end_count_or_none",
+    "pages_lag_the_api_after_a_rescore",
     "story_13_5a_cpb_segment_concepts_mapped",
     "story_13_5b_segment_payloads_materialized",
     "story_13_5c_segment_kinds_recorded",
