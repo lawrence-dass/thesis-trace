@@ -697,6 +697,7 @@ async def canonicalize_issuer(
                 and current.period_end == best.period_end
                 and current_raw is not None
                 and (current_raw.taxonomy, current_raw.concept) == (best.taxonomy, best.concept)
+                and (current_raw.dimensions or {}) == (best.dimensions or {})
             )
         )
         selected_accession = current.accession_number if retain_current else best.accession_number

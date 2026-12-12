@@ -264,6 +264,23 @@ async def test_the_plain_tag_outranks_the_equity_member_without_ambiguity(db_ses
 
 
 @requires_db
+async def test_an_equal_plain_count_supersedes_equity_component_provenance(db_session) -> None:
+    await _issuer(db_session, KO, "KO")
+    fye, accn = date(2024, 12, 31), "0000021344-25-000010"
+    await _filing(db_session, KO, accn, fye)
+    component = _fact(accn, OUTSTANDING, fye, 4_310_000_000, "equity", dimensions={EQUITY: COMMON})
+    db_session.add(component)
+    first = (await _canonical(db_session, KO))[2024]
+    assert first.selected_from_raw_fact_id == component.id
+
+    plain = _fact(accn, OUTSTANDING, fye, 4_310_000_000, "plain")
+    db_session.add(plain)
+    second = (await _canonical(db_session, KO))[2024]
+    assert second.selected_from_raw_fact_id == plain.id
+    assert first.superseded_by == second.id
+
+
+@requires_db
 async def test_an_equity_member_one_day_off_the_year_end_is_out(db_session) -> None:
     """A 52/53-week filer's next-year opening balance sits one day after the close."""
     await _issuer(db_session, CPB, "CPB")
