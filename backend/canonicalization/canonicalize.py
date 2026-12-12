@@ -56,11 +56,14 @@ from app.models import (
 from canonicalization.mappings import (
     DERIVATION_RULES,
     DIMENSIONED_RULES,
+    EQUITY_COMPONENT_SOURCES,
+    EQUITY_COMPONENTS_AXIS,
     MAPPING_VERSION,
     MEMBER_PERIOD_POLICIES,
     MEMBER_RESOLUTION,
     MEMBER_SOURCE_PRIORITY,
     NON_NEGATIVE_CONCEPTS,
+    SOURCE_CONSTRAINTS,
     SOURCE_EXCLUDED_ACCESSIONS,
     SOURCE_EXCLUDED_ISSUERS,
     SOURCE_PRIORITY,
@@ -69,10 +72,15 @@ from canonicalization.mappings import (
 )
 from canonicalization.taxonomies import (
     AMENDMENT_TO_ORIGINAL,
+    ANNUAL_FORM_TYPES,
     FINANCIAL_TAXONOMIES,
     ORIGINAL_ANNUAL_FORM_TYPES,
     is_amendment,
 )
+
+_COVER_SHARE_SOURCE = ("dei", "EntityCommonStockSharesOutstanding")
+_SHARE_DERIVATION = "shares_issued_minus_treasury"
+_SHARE_OPERANDS = ("shares_issued", "treasury_shares")
 
 # A 10-K's own accession routinely tags BOTH the true annual duration figure
 # AND quarterly sub-periods under the exact same (fy, fp="FY") label — e.g. a
@@ -291,6 +299,60 @@ def _effective_value(canonical_concept: str, value) -> Decimal:
     return abs(decimal_value) if canonical_concept in NON_NEGATIVE_CONCEPTS else decimal_value
 
 
+def _compatible_share_operands(issued: CanonicalFact, treasury: CanonicalFact) -> bool:
+    return (
+        issued.period_end == treasury.period_end
+        and issued.unit == treasury.unit == "shares"
+        and issued.value >= treasury.value >= 0
+    )
+
+
+def _equity_component_source(rf: RawFact) -> tuple[str, int] | None:
+    """(canonical concept, priority) when this dimensioned fact falls under AD-3
+    rule 0's one exception, else None.
+
+    Admitted only when the fact's dimensions are EXACTLY one pair, the
+    equity-components axis with a member declared for this tag. A second axis
+    (NKE's per-class counts also carry StatementClassOfStockAxis) makes it a
+    part of the company, not the whole, and it stays out.
+    """
+    if not rf.dimensions or len(rf.dimensions) != 1:
+        return None
+    ((axis, member),) = rf.dimensions.items()
+    if axis != EQUITY_COMPONENTS_AXIS:
+        return None
+    return EQUITY_COMPONENT_SOURCES.get((rf.taxonomy, rf.concept, member))
+
+
+def _at_fiscal_year_end(
+    period_end: date, fye_dates: frozenset[date], fye_day: int | None, statement_ends: set[date]
+) -> bool:
+    """True when an instant is dated exactly at a fiscal year end (Ops 38).
+
+    A year with an original annual filing in the store has its declared date, and
+    nothing else qualifies, so a 52/53-week filer's next-year opening balance (one
+    day after the close) stays out. A year with NO stored original, typically the
+    earliest comparative, can use a full-year statement period in the same filing.
+    When neither is available, require the issuer's usual year-end day exactly.
+    """
+    if period_end in fye_dates:
+        return True
+    if any(d.year == period_end.year for d in fye_dates):
+        return False
+    if any(d.year == period_end.year for d in statement_ends):
+        return period_end in statement_ends
+    return fye_day is not None and _day_of_year(period_end.month, period_end.day) == fye_day
+
+
+def _source_priority(rf: RawFact) -> int:
+    """The fact's place in its concept's fallback chain (AD-3 rule 2)."""
+    if rf.dimensions:
+        equity_source = _equity_component_source(rf)
+        if equity_source is not None:
+            return equity_source[1]
+    return SOURCE_PRIORITY.get((rf.taxonomy, rf.concept), 0)
+
+
 def _dimension_identity(
     dimensions: dict | None, *, mapped_axis: str | None = None, member_key: str | None = None
 ) -> tuple[tuple[str, str], ...]:
@@ -416,6 +478,21 @@ async def canonicalize_issuer(
     # Group candidate raw_facts by (canonical_concept, fiscal_year).
     fye_day = _issuer_fye_day(filings)
     fye_dates = _issuer_fye_dates(filings)
+    statement_fye_dates = frozenset(
+        end for accession, end in period_ends.items()
+        if end is not None and filings[accession].form_type in ORIGINAL_ANNUAL_FORM_TYPES
+    )
+    annual_statement_ends: dict[str, set[date]] = defaultdict(set)
+    for rf in raw_facts:
+        if (
+            rf.taxonomy in FINANCIAL_TAXONOMIES
+            and rf.period_start is not None
+            and rf.period_end is not None
+            and rf.period_end <= filings[rf.accession_number].filing_date
+            and _is_full_year_duration(rf)
+            and _matches_fiscal_year_end(rf, fye_day)
+        ):
+            annual_statement_ends[rf.accession_number].add(rf.period_end)
     grouped: dict[tuple[str, int], list[RawFact]] = defaultdict(list)
     # Dimensioned facts are not discarded — rule 0 keeps them out of THIS
     # selection, and `_canonicalize_members` selects them into their own store.
@@ -452,15 +529,53 @@ async def canonicalize_issuer(
         # facts land in (moved there from 13.4 on 2026-09-11); this guard stays
         # exactly as it is either way, because a dimensioned fact is never a
         # candidate for an UNDIMENSIONED canonical concept.
+        #
+        # ONE exception (Ops 38, AD-3 as amended): a share count whose ONLY
+        # dimension is StatementEquityComponentsAxis with a member the spec
+        # declares as an `equity_component` source. That fact is the company's
+        # own share count in the statement of equity, and for KO FY2016-25 and
+        # SHOP FY2021-25 it is the only year-end count filed. It still goes to
+        # `dimensioned` as before; it is ALSO a candidate here, ranked after the
+        # plain tag, only when dated exactly at a fiscal year end, and only from
+        # that year's own annual report (decision 8: a later report's statement of
+        # equity restates earlier balances for a split, SHOP FY2021).
         if rf.dimensions:
             dimensioned.append(rf)
-            continue
-        canonical = SOURCE_TO_CANONICAL.get((rf.taxonomy, rf.concept))
+            equity_source = _equity_component_source(rf)
+            if equity_source is None:
+                continue
+            canonical = equity_source[0]
+            exact_fye, only_forms, own_report_only = True, frozenset(), True
+        else:
+            canonical = SOURCE_TO_CANONICAL.get((rf.taxonomy, rf.concept))
+            constraint = SOURCE_CONSTRAINTS.get((rf.taxonomy, rf.concept))
+            exact_fye = constraint is not None and constraint.exact_fiscal_year_end
+            only_forms = constraint.only_forms if constraint is not None else frozenset()
+            own_report_only = constraint is not None and constraint.originally_filed_only
         if canonical is None or rf.period_end is None:
             continue
-        if not _is_full_year_duration(rf):
+        source = (rf.taxonomy, rf.concept)
+        is_cover_count = source == _COVER_SHARE_SOURCE
+        is_share_count = (
+            canonical in {"shares_outstanding", "shares_issued", "treasury_shares"}
+            and rf.concept != "NumberOfSharesIssued"  # Preserve Suncor's existing source.
+        )
+        filing = filings[rf.accession_number]
+        if own_report_only or is_cover_count:
+            # A year bucket cannot distinguish an opening instant from the close
+            # or two reporting periods that end in one calendar year.
+            if filing.form_type not in ANNUAL_FORM_TYPES or period_ends[rf.accession_number] != rf.period_end:
+                continue
+        elif exact_fye or is_share_count:
+            if not _at_fiscal_year_end(
+                rf.period_end, statement_fye_dates, fye_day, annual_statement_ends[rf.accession_number]
+            ):
+                continue
+        elif not _matches_fiscal_year_end(rf, fye_day):
             continue
-        if not _matches_fiscal_year_end(rf, fye_day):
+        if not _is_full_year_duration(rf) or (is_share_count and rf.period_start is not None):
+            continue
+        if only_forms and filing.form_type not in only_forms:
             continue
         if issuer_cik in SOURCE_EXCLUDED_ISSUERS.get((rf.taxonomy, rf.concept), frozenset()):
             continue
@@ -485,8 +600,19 @@ async def canonicalize_issuer(
         ).scalars()
     }
 
-    for (canonical, fiscal_year), candidates in grouped.items():
+    share_operands: dict[int, dict[str, CanonicalFact]] = defaultdict(dict)
+    share_derivation_years: set[int] = set()
+    share_cover_overrides: set[int] = set()
+    # Resolve the operands before shares_outstanding so the cover fallback can
+    # yield to the derivation without first writing a cover row on each rerun.
+    groups = sorted(grouped.items(), key=lambda group: group[0][0] == "shares_outstanding")
+    for (canonical, fiscal_year), candidates in groups:
         current = existing.get((issuer_cik, canonical, fiscal_year))
+        if canonical == "shares_outstanding" and fiscal_year in share_derivation_years:
+            candidates = [c for c in candidates if (c.taxonomy, c.concept) != _COVER_SHARE_SOURCE]
+            if not candidates:
+                share_cover_overrides.add(fiscal_year)
+                continue
         # D-33-1: an amendment replaces the filing it amends, for every year that
         # filing carries. Only an amendment that itself shows this figure displaces
         # anything, so a Part III amendment (no financial facts) leaves the original's
@@ -523,7 +649,7 @@ async def canonicalize_issuer(
             # COMPARATIVE inside a later year's filing stays in the lower tier
             # (AD-3 rule 1) regardless of that filing's form type.
             amends_this_year = originally_filed and is_amendment(filing.form_type)
-            concept_priority = SOURCE_PRIORITY.get((rf.taxonomy, rf.concept), 0)
+            concept_priority = _source_priority(rf)
             return (
                 0 if originally_filed else 1,  # originally filed first
                 0 if amends_this_year else 1,  # ...and its amendment over the original
@@ -588,6 +714,7 @@ async def canonicalize_issuer(
                 and current.period_end == best.period_end
                 and current_raw is not None
                 and (current_raw.taxonomy, current_raw.concept) == (best.taxonomy, best.concept)
+                and (current_raw.dimensions or {}) == (best.dimensions or {})
             )
         )
         selected_accession = current.accession_number if retain_current else best.accession_number
@@ -598,25 +725,28 @@ async def canonicalize_issuer(
             _resolve_ambiguity(issue, selected_value, filings[selected_accession])
             counts["ambiguities_resolved"] += 1
         if retain_current:
-            continue
-
-        replacement = CanonicalFact(
-            issuer_cik=issuer_cik,
-            accession_number=best.accession_number,
-            canonical_concept=canonical,
-            fiscal_year=fiscal_year,
-            period_end=best.period_end,
-            value=best_value,
-            unit=best.unit,
-            mapping_version=mapping_version,
-            selected_from_raw_fact_id=best.id,
-        )
-        if current is not None:
-            await _supersede(session, current, replacement)
-            counts["canonical_facts_superseded"] += 1
+            selected = current
         else:
-            session.add(replacement)
-        counts["canonical_facts_added"] += 1
+            selected = CanonicalFact(
+                issuer_cik=issuer_cik,
+                accession_number=best.accession_number,
+                canonical_concept=canonical,
+                fiscal_year=fiscal_year,
+                period_end=best.period_end,
+                value=best_value,
+                unit=best.unit,
+                mapping_version=mapping_version,
+                selected_from_raw_fact_id=best.id,
+            )
+            if current is not None:
+                await _supersede(session, current, selected)
+                counts["canonical_facts_superseded"] += 1
+            else:
+                session.add(selected)
+            counts["canonical_facts_added"] += 1
+        if canonical in _SHARE_OPERANDS:
+            share_operands[fiscal_year][canonical] = selected
+            _record_share_derivation_year(fiscal_year, share_operands[fiscal_year], share_derivation_years)
 
     await session.flush()
     # A filing metadata correction can make a previously selected raw-fact
@@ -643,22 +773,34 @@ async def canonicalize_issuer(
     )
 
     counts["derived_facts_added"] = await _apply_derivations(
-        session, issuer_cik, mapping_version=mapping_version, counts=counts
+        session, issuer_cik, mapping_version=mapping_version, counts=counts,
+        share_derivation_years=share_derivation_years, share_cover_overrides=share_cover_overrides,
     )
     await session.flush()
     return counts
 
 
+def _record_share_derivation_year(
+    year: int, operands: dict[str, CanonicalFact], eligible_years: set[int]
+) -> None:
+    issued, treasury = (operands.get(concept) for concept in _SHARE_OPERANDS)
+    if issued is not None and treasury is not None and _compatible_share_operands(issued, treasury):
+        eligible_years.add(year)
+
+
 async def _apply_derivations(
-    session: AsyncSession, issuer_cik: str, *, mapping_version: str, counts: dict[str, int] | None = None
+    session: AsyncSession, issuer_cik: str, *, mapping_version: str,
+    share_derivation_years: set[int], share_cover_overrides: set[int],
+    counts: dict[str, int] | None = None,
 ) -> int:
     """Compute canonical concepts a filer never tagged directly, per the rules
     declared in `canonicalization/mappings/specs/derivations_v1.yaml`. Returns the
     number of derived facts added.
 
     A rule fires only when its target concept is genuinely absent for that fiscal
-    year and every operand resolved — it never overrides a directly-tagged value
-    (AD-3). Each derived row records `derivation=<rule name>` rather than a bare
+    year and every operand resolved. A directly tagged value takes priority
+    (AD-3), with the 40-F cover share count reserved as the final fallback.
+    Each derived row records `derivation=<rule name>` rather than a bare
     flag, so the read API can say WHAT was computed and the UI never implies a
     filed line item. Its accession_number/period_end are anchored to the rule's
     `provenance_from` operand: the same balance-sheet date, a faithful provenance
@@ -701,8 +843,10 @@ async def _apply_derivations(
     for rule in DERIVATION_RULES:
         for fiscal_year, concepts in by_year.items():
             target = concepts.get(rule.canonical_concept)
-            if target is not None and target.derivation is None:
-                continue  # directly tagged — never override a filed value
+            is_share_derivation = rule.rule == _SHARE_DERIVATION
+            cover_yields = is_share_derivation and fiscal_year in share_cover_overrides
+            if target is not None and target.derivation is None and not cover_yields:
+                continue
             operands = [concepts.get(name) for name in rule.operands]
             if any(operand is None for operand in operands):
                 if target is not None:
@@ -714,7 +858,9 @@ async def _apply_derivations(
                     if counts is not None:
                         counts["canonical_facts_superseded"] += 1
                 continue
-            if not _sources_satisfy(rule, concepts, source_of):
+            if not _sources_satisfy(rule, concepts, source_of) or (
+                is_share_derivation and fiscal_year not in share_derivation_years
+            ):
                 if target is not None:
                     # An amendment can deliberately move an operand from an
                     # allowed source tag to a disallowed one. The derivation
@@ -737,8 +883,10 @@ async def _apply_derivations(
             anchor = concepts[rule.provenance_from]
             if (
                 target is not None
+                and target.derivation == rule.rule
                 and Decimal(str(target.value)) == value
                 and target.accession_number == anchor.accession_number
+                and target.period_end == anchor.period_end
             ):
                 continue  # operands unchanged since this row was derived
 

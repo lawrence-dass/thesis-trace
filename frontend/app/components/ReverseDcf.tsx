@@ -126,6 +126,9 @@ const OPERAND_LABEL: Record<string, string> = {
   long_term_debt: "Long-term debt",
   cash: "Cash",
   cash_equivalents: "Cash equivalents",
+  // Ops 38: the leaves of a derived share count (CPB: issued minus treasury).
+  shares_issued: "Shares issued",
+  treasury_shares: "Treasury shares",
 };
 
 // Only the two operand names whose meaning genuinely isn't self-evident from

@@ -12,8 +12,10 @@ impact: the wrong FY2009 share count understated market value of equity by
 (Distress) — a live misclassification on the Overview page, not a latent
 data-layer risk.
 
-`excludes_accessions` (concepts_v13, us-gaap_v12.yaml) removes this one
-filing's contribution to shares_outstanding. Uses the real
+`excludes_accessions` (concepts_v13, us-gaap_v12.yaml) removed this one
+filing's contribution to shares_outstanding; since concepts_v23 (Ops 38) the
+weighted-average source is gone altogether, which closes the path for every
+filing. Uses the real
 otex_company_facts.json fixture — it already carries the bug's exact values
 (confirmed against live data.sec.gov). It does NOT carry
 us-gaap:CommonStockSharesOutstanding at FY2009 (the trimmed-fixture trap
@@ -107,10 +109,18 @@ async def test_otex_fy2009_shares_outstanding_falls_through_to_common_stock_tag(
 
 
 @requires_db
-async def test_otex_fy2010_onward_unaffected(db_session) -> None:
-    """The exclusion must not perturb years the bad filing never touches."""
+async def test_otex_resolves_only_its_filed_year_end_counts(db_session) -> None:
+    """Ops 38 (concepts_v23) removed the weighted-average source the bad filing
+    corrupted, so the 1000x values can reach no year, and the years whose own
+    10-K files a year-end count resolve to exactly that count. FY2010 used to
+    pin 56,280,000, a weighted average; this trimmed fixture carries year-end
+    counts only for FY2017-19, so FY2010 now has none."""
     payload = json.loads((FIXTURES / "otex_company_facts.json").read_text())
     await run_issuer(db_session, payload, ticker="OTEX")
 
     facts = await _shares_outstanding_facts(db_session)
-    assert facts[2010].value == Decimal("56280000")
+    assert {year: f.value for year, f in facts.items()} == {
+        2017: Decimal("264059567"),
+        2018: Decimal("267651084"),
+        2019: Decimal("269834442"),
+    }

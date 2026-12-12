@@ -166,6 +166,8 @@ describe("labelFor", () => {
       "long_term_debt",
       "cash",
       "cash_equivalents",
+      "shares_issued",
+      "treasury_shares",
     ];
     expect(new Set(OPERAND_LABEL_KEYS)).toEqual(new Set(emitted));
   });

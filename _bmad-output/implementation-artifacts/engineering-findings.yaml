@@ -8126,3 +8126,67 @@ reverse_dcf_cash_flow_proxy_disclosed:
     card under the figure, in the analyst section, and on the methodology page; both hover
     definitions reworded (termDefinitions v5). No spec, solver, mapping or stored run
     changed. The free-cash-flow-to-the-firm basis is backlog issue #266.
+  production: >
+    2026-12-11, after PR #267 merged as 07b83af. Vercel production deploy of 07b83af
+    succeeded; frontend-only, so no backend deploy or data step. thesis-trace.vercel.app:
+    QSR shows the note once, as the element directly after "... about 17.0% a year ...",
+    with "FY2025 · price 68.23 USD on 2025-12-31"; CCJ the same under 36.8%, price 125.40
+    CAD, with its interest-classification caveat; SU (no answer for FY2025) carries no
+    "Simplified estimate" text anywhere; /methodology/reverse_dcf shows it directly after
+    "free_cash_flow = cash_from_operations - capex". Figures unchanged from the pre-merge
+    dev values.
+
+shares_outstanding_year_end_count_or_none:
+  status: resolved  # Ops 38, #242: concepts_v24 on the dev store; production pending merge
+  found: 2026-12-08
+  found_by: >
+    v1.0 accuracy audit, line 34 (docs/v1-release-accuracy-audit.md): SHOP FY2025 used
+    1,298,955,860 where the balance sheet gives 1,303,904,301.
+  finding: >
+    shares_outstanding feeds market value, Altman's X4, the reverse DCF and Piotroski's
+    dilution signal, each of which pairs it with the fiscal-year-end close. Its last
+    sources were WeightedAverageNumberOfSharesOutstandingBasic (us-gaap) and
+    WeightedAverageShares (ifrs-full): the EPS denominator averaged over the year, not a
+    count at the price date. It was the ONLY source in every year for KO, CPB, SHOP, BCE
+    and NKE (scripts/ops38_closing_share_coverage.py, 2026-12-11). Their year-end counts
+    exist, but KO FY2016-25 and SHOP FY2021-25 tag them only on the statement of equity
+    (StatementEquityComponentsAxis = CommonStockMember), which AD-3 rule 0 kept out; KO
+    and CPB tag issued and treasury shares; BCE's 40-F cover count is dated December 31.
+  second_finding: >
+    The first fix (concepts_v23) admitted the statement-of-equity count from ANY report,
+    and the dev run selected SHOP FY2021 = 1,258,971,590 from the FY2024 10-K
+    (0001594805-25-000012): its opening equity balance, restated for the June 2022
+    10-for-1 split, against the unadjusted 2021-12-31 close of $1,377.39. Market value
+    ~$1.73T, Altman Z 472.9 (was 48.1). A lone later-report candidate, so no ambiguity
+    fired: the same blind spot as otex_capex_sign_error_fy2007_fy2009. Stored split facts
+    (StockholdersEquityNoteStockSplitConversionRatio1) are incomplete, NVDA's 2024 split
+    is absent, so a split-date check would fail open.
+  verification: >
+    Dev store, 2026-12-11, scripts/ops38_before_after.py (saved before the migration,
+    diffed after; includes null outcomes and the versions in force). Every issuer ends on
+    concepts_v24, altman_v1, piotroski_v2, reverse_dcf_v2. Literals pinned by tests:
+    SHOP FY2025 1,303,904,301; KO FY2025 4,302,000,000, FY2010 2,292,000,000; CPB FY2025
+    298,000,000; BCE FY2023 912,274,545. Golden SHOP FY2024 re-verified without importing
+    backend code (scripts/verify_ops38_golden.py): Z 36.420608, reverse DCF growth
+    0.528951. No Altman band changes; the largest Z moves are SHOP FY2025 74.998 to 75.277
+    and FY2024 36.292 to 36.421. Piotroski dilution flips: KO FY2018 pass to fail, BCE
+    FY2018 and CPB FY2021 fail to pass. No company's latest-year score loses its value
+    except BCE's (no year-end count for FY2024-25) and dev-only NKE's (none in any year). Browser (:8001/:3001): BCE, NKE, SHOP,
+    CPB and KO show the reason wherever the count is missing; KO market value 300.75B,
+    CPB 9.63B.
+  fix: >
+    us-gaap_v22 / ifrs-full_v6 / derivations_v7 (concepts_v24): the weighted average is
+    removed; sources are the plain year-end tag, the statement-of-equity CommonStockMember
+    count (AD-3's one rule-0 exception, loader-checked), issued minus treasury, and a
+    Form 40-F's cover count dated at the year end. The sources Ops 38 added count only
+    from the year's own annual report (`originally_filed_only`, implied by
+    `equity_component`). Migration f71b60d4393a adds axis to concept_mappings' unique
+    key. concepts_v23 stays frozen (stamped in the dev store before the fault was found).
+  cost: >
+    Unavailable where no year-end count exists: NKE every year (dev-only filer); SHOP
+    FY2019-23; CPB FY2008-19; KO FY2007-08; BCE FY2016, FY2024-25; QSR FY2012-13; ZTS
+    FY2011-12; AAPL FY2007; CP, NVDA and OTEX FY2008. The own-report rule alone removed
+    SHOP FY2021-23, CPB FY2017-19, KO FY2008 and QSR FY2013; all but SHOP FY2021 were
+    correct, and recovering them once the split basis can be established is backlog #268.
+    A split between a year end and that year's own filing date would restate counts
+    inside the own report; none exists in the universe today, recorded on #243.

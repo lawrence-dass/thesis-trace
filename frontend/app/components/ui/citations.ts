@@ -20,6 +20,9 @@ export const OPERAND_LABEL: Record<string, string> = {
   interest_expense: "Interest expense",
   cash: "Cash",
   cash_equivalents: "Cash equivalents",
+  // Ops 38: operands of shares_issued_minus_treasury, at the fiscal year end.
+  shares_issued: "Shares issued",
+  treasury_shares: "Treasury shares",
 };
 
 export const CONCEPT_LABEL: Record<string, string> = { ...OPERAND_LABEL, ...conceptLabels };
@@ -59,6 +62,7 @@ export const DERIVATION_LABEL: Record<string, string> = {
   ebit_pbt_plus_interest: "pre-tax profit + interest expense",
   revenue_minus_cost_of_sales: "revenue − cost of sales",
   cash_plus_cash_equivalents: "cash + cash equivalents",
+  shares_issued_minus_treasury: "shares issued − treasury shares",
   "fundamentals_v1.gross_profit_from_revenue_minus_cogs": "revenue − cost of revenue",
   "fundamentals_v1.other_from_gross_profit_minus_earnings": "gross profit − net income",
   "fundamentals_v1.other_from_revenue_minus_earnings": "revenue − net income",

@@ -419,6 +419,31 @@
           ]
         }
       },
+      "CommonStockSharesOutstanding": {
+        "label": "Common Stock, Shares, Outstanding",
+        "units": {
+          "shares": [
+            {
+              "end": "2023-12-31",
+              "val": 1270000000,
+              "accn": "0001594805-24-000010",
+              "fy": 2023,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2024-02-13"
+            },
+            {
+              "end": "2024-12-31",
+              "val": 1290000000,
+              "accn": "0001594805-25-000010",
+              "fy": 2024,
+              "fp": "FY",
+              "form": "10-K",
+              "filed": "2025-02-11"
+            }
+          ]
+        }
+      },
       "WeightedAverageNumberOfSharesOutstandingBasic": {
         "label": "Weighted Average Number of Shares Outstanding, Basic",
         "units": {

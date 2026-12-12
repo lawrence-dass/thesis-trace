@@ -168,8 +168,9 @@ async def test_shares_outstanding_prefers_point_in_time_over_dei_and_ignores_wro
             )
         ).scalars()
     }
-    # Fixture's WeightedAverageNumberOfSharesOutstandingBasic (FYE-dated) resolves for
-    # both fiscal years — not the dei fact, which is unmapped and correctly ignored.
+    # Fixture's year-end CommonStockSharesOutstanding resolves for both fiscal years —
+    # not the dei fact (a 10-K's cover count, never a source; only a 40-F's dated at
+    # year end is), and not the weighted average, which no longer maps (Ops 38).
     assert shares[2023] == 1270000000
     assert shares[2024] == 1290000000
 

@@ -214,10 +214,31 @@
 #                 reproduce every concepts_v21 row identically; only Suncor runs that
 #                 cited that flag lose the caveat on rescore.
 
-mapping_version: concepts_v22
+#
+#   concepts_v23  us-gaap_v21 + ifrs-full_v6 + derivations_v7. Ops 38. CHANGES
+#                 shares_outstanding: the count at the fiscal year end, or none. The
+#                 weighted-average fallback leaves both taxonomies; the statement of
+#                 equity's CommonStockMember count is admitted (AD-3 rule 0's one
+#                 exception, engine.py EQUITY_COMPONENTS_AXIS); issued - treasury is
+#                 derived (new operand concepts shares_issued and treasury_shares);
+#                 a Form 40-F's cover count dated at the year end is the last source.
+#                 Years with none of these lose their share count, so market value,
+#                 Altman and the reverse DCF become unavailable there.
+#
+#   concepts_v24  us-gaap_v22 + ifrs-full_v6 + derivations_v7. Ops 38 decision 8.
+#                 v23 was stamped in the dev store before its run showed the fault,
+#                 so it is frozen, not amended (Story 13.3 rule). The share-count
+#                 sources v23 added count only from the year's own annual report:
+#                 v23 read SHOP FY2021 from the FY2024 10-K's split-restated equity
+#                 balance (1,258,971,590 against a pre-split price). Never shipped.
+
+#   concepts_v25  Same specs as v24. Ops 38 review fixes annual-close selection
+#                 in the engine. v24 was stamped in dev before review.
+
+mapping_version: concepts_v25
 
 taxonomies:
-  us-gaap: us-gaap_v20
-  ifrs-full: ifrs-full_v5
+  us-gaap: us-gaap_v22
+  ifrs-full: ifrs-full_v6
 
-derivations: derivations_v6
+derivations: derivations_v7

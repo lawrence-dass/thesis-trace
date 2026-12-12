@@ -65,12 +65,24 @@ companies:
       # only comparative — SHOP has no standalone FY2023 10-K at all). See
       # shop_real_company_facts.json.
       piotroski:
-        f_score: 6
+        # Ops 38 decision 8 (concepts_v24): FY2023's year-end count exists only as
+        # this FY2024 10-K's statement-of-equity comparative, which is no longer a
+        # source (a later report restates for splits; SHOP split 10:1 in 2022). The
+        # dilution signal, a fail at 6 before (the count grew), is unavailable, so
+        # 6 pass + 1 unavailable: 6-7, both Middle. The other eight are unchanged.
+        f_score: null
+        passed: 6
+        unavailable: 1
+        band: Middle
       sloan:
         accruals_ratio: 0.031955
         band: "Low accruals (higher quality)"
       altman:
-        z_score: 36.292041
+        # RE-VERIFIED 2026-12-11 (Ops 38, scripts/verify_ops38_golden.py, which
+        # imports nothing from backend/ and first reproduced the old 36.292041 from
+        # the weighted average 1,289,812,124). X4 now uses the year-end count,
+        # 1,294,580,140, from the statement of equity (golden_year_end_shares.json).
+        z_score: 36.420608
         band: "Safe"
       beneish:
         # CORRECTED 2026-08-21. This block previously read "SHOP genuinely has no
@@ -139,11 +151,13 @@ companies:
           free_cash_flow: 1597000000
           total_debt: 918000000
           cash_and_equivalents: 1498000000
-          shares_outstanding: 1289812124
+          # Ops 38: the year-end count, not the weighted average (1,289,812,124,
+          # which gave 0.527762). Re-solved by scripts/verify_ops38_golden.py.
+          shares_outstanding: 1294580140
           market_price: 106.33
-          market_cap: 137145723144.92
-          enterprise_value: 136565723144.92
-        implied_growth: 0.527762
+          market_cap: 137652706286.20
+          enterprise_value: 137072706286.20
+        implied_growth: 0.528951
 
   - ticker: QSR
     status: active
@@ -511,13 +525,24 @@ companies:
       # before weighting) — BCE carries an accumulated deficit, which is real and
       # not a sign error. Nothing else in the golden set exercises that.
       piotroski:
-        f_score: 4
+        # Ops 38 (2026-12-11): shares_not_diluted is unavailable, because FY2024 has
+        # no year-end share count (see altman below). Was an exact 4 on weighted
+        # averages. 4 pass, 1 unavailable: 4-5, both Middle.
+        f_score: null
+        passed: 4
+        unavailable: 1
+        band: Middle
       sloan:
         accruals_ratio: -0.090947
         band: "Low accruals (higher quality)"
       altman:
-        z_score: 0.519600
-        band: "Distress"
+        # Ops 38 (2026-12-11): UNAVAILABLE. BCE files no year-end share count for
+        # FY2024 in any form: no NumberOfSharesOutstanding, and its 40-F cover count
+        # is dated December 31 only for FY2017-23 (live company facts, 2026-12-11).
+        # The 0.519600 pinned here before used the weighted average, an EPS
+        # denominator rather than a count at the price date, so X4 has no input.
+        z_score: null
+        band: null
       beneish:
         # No SG&A line at all (IAS 1 by-nature presentation), so SGAI and the
         # aggregate M are correctly insufficient_data — the same shape as CP's

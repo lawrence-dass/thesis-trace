@@ -11,13 +11,13 @@ from __future__ import annotations
 
 import json
 import warnings
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import ROUND_HALF_EVEN, Decimal
 from pathlib import Path
 
 import yaml
 
-from app.models import CanonicalFact, Model, ScoreResult, ScoreRun, SignalStatus
+from app.models import CanonicalFact, Model, RawFact, ScoreResult, ScoreRun, SignalStatus
 from canonicalization.canonicalize import canonicalize_issuer
 from canonicalization.mappings import MAPPING_VERSION, seed_concept_mappings
 from debt.engine import compute
@@ -58,10 +58,40 @@ def test_universe_fully_partitioned() -> None:
         warnings.warn(f"Golden coverage pending for: {', '.join(pending)} (need fixtures + OQ1 values).")
 
 
+YEAR_END_SHARES = json.loads((FIXTURES_DIR / "golden_year_end_shares.json").read_text())
+
+
+async def _persist_year_end_shares(db_session, ticker: str) -> None:
+    """Ops 38: the year-end share facts a company-facts fixture cannot carry.
+
+    Real rows from the dev store (see the file's `_about`), so a golden figure
+    built on them is still a figure the filings support, not a fixture artifact.
+    """
+    rows = YEAR_END_SHARES.get(ticker, [])
+    db_session.add_all(
+        RawFact(
+            accession_number=row["accession"],
+            taxonomy=row["taxonomy"],
+            concept=row["concept"],
+            unit="shares",
+            period_start=None,
+            period_end=date.fromisoformat(row["period_end"]),
+            value=row["value"],
+            dimensions=row["dimensions"],
+            source=row["source"],
+            content_hash=f"golden-shares-{ticker}-{index}",
+            fetched_at=datetime(2026, 12, 11, tzinfo=timezone.utc),
+        )
+        for index, row in enumerate(rows)
+    )
+    await db_session.flush()
+
+
 async def _run_pipeline(db_session, company: dict) -> str:
     fiscal_year = company["fiscal_year"]
     parsed = parse_company_facts(json.loads((FIXTURES_DIR / company["fixture"]).read_text()))
     await persist_company_facts(db_session, parsed, ticker=parsed.entity_name[:8])
+    await _persist_year_end_shares(db_session, company["ticker"])
     await seed_concept_mappings(db_session)
     await canonicalize_issuer(db_session, parsed.cik)
     await score_piotroski(db_session, parsed.cik, fiscal_year)
@@ -107,6 +137,7 @@ async def test_active_companies_match_golden(db_session) -> None:
     assert active, "expected at least one active golden company"
     # Collected, not asserted in the loop, so one run reports every company.
     piotroski_mismatches: list[str] = []
+    altman_mismatches: list[str] = []
 
     for company in active:
         cik = await _run_pipeline(db_session, company)
@@ -186,10 +217,15 @@ async def test_active_companies_match_golden(db_session) -> None:
                 )
             ).scalars().all()
             assert not no_band, f"{company['ticker']} Altman banded an unresolved Z"
-        else:
-            assert abs(float(altman_run.aggregate_value) - expected["altman"]["z_score"]) < 1e-3, (
-                f"{company['ticker']} Altman Z"
+        elif altman_run.aggregate_value is None or (
+            abs(float(altman_run.aggregate_value) - expected["altman"]["z_score"]) >= 1e-3
+        ):
+            # Collected like Piotroski's (Ops 38): a share-count change moves Z for
+            # several filers at once, and one run should name every one of them.
+            altman_mismatches.append(
+                f"{company['ticker']}: got {altman_run.aggregate_value}, golden {expected['altman']['z_score']}"
             )
+        else:
             altman_band_result = (
                 await db_session.execute(
                     select(ScoreResult).where(
@@ -247,6 +283,7 @@ async def test_active_companies_match_golden(db_session) -> None:
         await _assert_maturity_profile(db_session, cik, company)
         await _assert_reverse_dcf(db_session, cik, company)
 
+    assert not altman_mismatches, "Altman Z:\n" + "\n".join(altman_mismatches)
     assert not piotroski_mismatches, "Piotroski (passed, unavailable, stored aggregate):\n" + "\n".join(
         piotroski_mismatches
     )

@@ -68,11 +68,11 @@
 #   ways, so neither can change without the other.
 #
 # generated: 2026-07-21
-# last_updated: 2026-12-06
+# last_updated: 2026-12-11
 # project: ThesisTrace
 
 generated: 2026-07-21
-last_updated: 2026-12-06
+last_updated: 2026-12-11
 project: ThesisTrace
 project_key: NOKEY
 tracking_system: file-system
@@ -80,9 +80,10 @@ story_location: _bmad-output/implementation-artifacts
 
 
 development_status:
+  ops-38-fye-shares: review
   ops-37-piotroski-incomplete: done
   ops-39b-piotroski-wording: done
-  ops-45-reverse-dcf-proxy: review
+  ops-45-reverse-dcf-proxy: done
   ops-41-suncor-gross-profit: done
   ops-42-cameco-gmi: done
   ops-43-suncor-cash-flow: done
