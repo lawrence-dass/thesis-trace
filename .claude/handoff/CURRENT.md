@@ -1,58 +1,55 @@
-# Handover — 2026-12-11 19:39 | Claude Code (Opus 5.5)
+# Handover — 2026-12-11 19:46 | Claude Code (Opus 5.5)
 
 ## Mode
 Mid-task
 
 ## Focus
 - **Task**: Ops 38 (#242) — market value uses the year-end share count, or none
-- **Branch**: claude/ops-38-fye-shares-2026-12-11 (worktree .worktrees/ops-38-fye-shares; 8 commits, NOT pushed, no PR)
+- **Branch**: claude/ops-38-fye-shares-2026-12-11 (worktree .worktrees/ops-38-fye-shares; pushed, no PR yet)
 - **State**: mid-task
-- **Progress**: T1-T3 done, T4 mostly done (golden re-verified; 11 older tests still red); T5-T8 open
+- **Progress**: T1-T4 done (backend suite 1481 passed, lint clean); T5-T8 open
 
 ## Resume Point
-Finish T4: fix the 11 failing backend tests (last full run 1470 passed / 11 failed). They pin the
-removed weighted-average fallback or rely on the SYNTHETIC SHOP fixture (shop_company_facts.json),
-whose only share tag is WeightedAverageNumberOfSharesOutstandingBasic:
-test_altman (2), test_canonicalization::test_shares_outstanding_prefers_point_in_time_over_dei...,
-test_component_inputs, test_free_cash_flow_concepts (2: version-bump test, OTEX exclusion test),
-test_market_sources (2), test_otex_shares_outstanding_scale_fix, test_pipeline_market_years,
-test_scoring::test_piotroski_signals_and_tristate.
-Approach: where a test needs a share count, give its fixture/seed a year-end count
-(CommonStockSharesOutstanding) rather than restoring the fallback; delete or rewrite tests that
-pin the OTEX accession exclusion (it left with the fallback, see us-gaap_v21 note); update the
-version-bump test to concepts_v23. Then mark T2-T4 in the story file.
+T5 in .worktrees/ops-38-fye-shares: before/after per filer-year on the dev store (AC 6). No network.
+1. Snapshot first: save every current shares_outstanding canonical fact and every current Altman,
+   Piotroski and reverse-DCF result per issuer under concepts_v22 (a script in scripts/, run with
+   make py F=...), so the diff includes null outcomes (2026-12-09 learning).
+2. make migrate (adds axis to concept_mappings' unique key, migration f71b60d4393a).
+3. Re-canonicalize all issuers under concepts_v23, then make brands, make segments, make rescore,
+   and the reverse-DCF rebuild (check `make` with no target for the exact dev target names).
+4. Diff and list every changed filer-year for Lawrence: share count, market value, Altman Z/band,
+   Piotroski (shares_not_diluted), reverse DCF. Expect: SHOP FY2019-20, KO FY2007, BCE FY2016 and
+   FY2024-25 lose their count. Check that every current run is on the new version (Ops 42 learning).
 
 ## Uncommitted Files
-None in the worktree. Main checkout: CURRENT.md + archive copies (stale; this file supersedes them).
+None in the worktree. Main checkout: copies of this handover only.
 
 ## What Happened This Session
-- concepts_v23 = us-gaap_v21 + ifrs-full_v6 + derivations_v7 (commit f66778f): no weighted average;
-  AD-3 rule-0 exception for share counts on StatementEquityComponentsAxis (engine.py EQUITY_COMPONENTS_AXIS,
-  loader-checked); shares_issued/treasury_shares + shares_issued_minus_treasury; 40-F dei cover count
-- Migration f71b60d4393a: concept_mappings unique key gains axis (nulls not distinct)
-- Golden re-verified (da16544): SHOP Z 36.420608, growth 0.528951; CPB unchanged; BCE FY2024 Altman null,
-  Piotroski 4-5 Middle. scripts/verify_ops38_golden.py; fixtures/golden_year_end_shares.json
-- Exact-FYE rule: earliest comparative year (no stored original) accepts the usual year-end day exactly
+- concepts_v23 built (us-gaap_v21, ifrs-full_v6, derivations_v7) + migration f71b60d4393a
+- AD-3 rule-0 exception for share counts on StatementEquityComponentsAxis, loader-checked and tested
+- Golden re-verified: SHOP Z 36.420608 / growth 0.528951; CPB unchanged; BCE FY2024 Altman null
+- All 11 tests that pinned the weighted fallback fixed (f61bca7); branch pushed
 
 ## Decisions Made
-- Story file decisions 1-7 (4-7 added today, Lawrence): axis in the mapping key; cover count for ANY
-  40-F; extend golden fixtures and recompute; Piotroski shares_not_diluted follows (AC 4 amended)
+- Story file decisions 1-7 (Lawrence, 2026-12-11), incl. axis in the mapping key, cover count for
+  any 40-F, golden fixtures extended, Piotroski's dilution signal follows (AC 4 amended)
 
 ## Context Needed
 - Production order now STARTS with prod-migrate: prod-migrate → prod-recanonicalize → prod-brands →
   prod-segments → deploy → prod-rescore → prod-reverse-dcf; each needs Lawrence's explicit yes
-- Dev DB not yet migrated or re-canonicalised (T5 does it: make migrate, then recanonicalize/rescore)
-- Machine was very slow this session (macOS background CPU); full suite ~2.5 min, use long timeouts
+- Dev-store queries: order mapping_version numerically (text max() returns v9 > v22)
+- T6 still to do: render unavailable market value/Altman/reverse DCF/Piotroski in the browser on
+  KO, SHOP, CPB, BCE (a missing year and a present one)
+- Machine was slow this session; full suite ~2-2.5 min, use long timeouts
 - No Co-Authored-By / Claude-Session lines in commits (memory rule)
 
 ## Next Action
-/session-start, then in .worktrees/ops-38-fye-shares: make test-one T=<each failing file>, fix per the
-Resume Point, make test until green, commit. Then T5.
+/session-start, then write scripts/ops38_before_after.py (snapshot mode) and run it before
+`make migrate`.
 
 ## References
 - _bmad-output/implementation-artifacts/ops-38-fye-shares.md
-- backend/tests/test_ops38_year_end_shares.py
 - backend/canonicalization/mappings/specs/registry.yaml (concepts_v23 entry)
 
 ---
-*Generated by /session-end — 2026-12-11 19:39*
+*Generated by /session-end — 2026-12-11 19:46*
