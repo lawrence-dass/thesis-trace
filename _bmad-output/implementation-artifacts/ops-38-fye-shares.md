@@ -91,10 +91,13 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
       treasury negative), and a `derivations_v7`. One new version per artifact
       (us-gaap v21, ifrs-full v6, derivations v7), none a second version of the same
       artifact, so no split trigger fires.
-- [ ] T2 Mapping bump (us-gaap v21, ifrs-full v6, derivations if needed) with the sources
-      of AC 2; weighted fallback removed.
-- [ ] T3 The AD-3 exception, narrow and tested (AC 5).
-- [ ] T4 Literal tests (AC 3).
+- [x] T2 Mapping bump (us-gaap v21, ifrs-full v6, derivations if needed) with the sources
+      of AC 2; weighted fallback removed. Plus migration f71b60d4393a (decision 4).
+- [x] T3 The AD-3 exception, narrow and tested (AC 5). `test_ops38_year_end_shares.py`.
+- [x] T4 Literal tests (AC 3). Golden SHOP/BCE re-pinned (decision 6,
+      `scripts/verify_ops38_golden.py`); the synthetic SHOP fixture gains a year-end
+      count equal to its old weighted figures; OTEX tests re-aimed at the removed source.
+      Backend suite 1481 passed, lint clean.
 - [ ] T5 Dev re-canonicalise, rescore, reverse DCF; before/after per filer-year (AC 6).
 - [ ] T6 Unavailable rendering for market value, Altman, reverse DCF (AC 4), browser on
       KO, SHOP, CPB, BCE (a missing year and a present one).

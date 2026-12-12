@@ -177,10 +177,12 @@ def test_mapping_version_bumped_for_a_real_mapping_change() -> None:
     # concepts_v22 (2026-12-10, Ops 43): ifrs-full_v5 drops the like_for_like flag
     # from Suncor's operating-cash-flow fallback, verified as its final operating
     # line. Changes NO figure, only which Suncor runs carry a caveat.
-    assert registry["mapping_version"] == "concepts_v22"
-    assert registry["taxonomies"]["us-gaap"] == "us-gaap_v20"
-    assert registry["taxonomies"]["ifrs-full"] == "ifrs-full_v5"
-    assert registry["derivations"] == "derivations_v6"
+    # concepts_v23 (2026-12-11, Ops 38): shares_outstanding is the year-end count or
+    # none; the weighted-average fallback leaves both taxonomies.
+    assert registry["mapping_version"] == "concepts_v23"
+    assert registry["taxonomies"]["us-gaap"] == "us-gaap_v21"
+    assert registry["taxonomies"]["ifrs-full"] == "ifrs-full_v6"
+    assert registry["derivations"] == "derivations_v7"
 
     # Superseded specs must stay on disk: stored canonical_facts rows carry the
     # version they were written under, and resolving them means reading that
@@ -205,15 +207,18 @@ def test_mapping_version_bumped_for_a_real_mapping_change() -> None:
         "us-gaap_v17.yaml",
         "us-gaap_v18.yaml",
         "us-gaap_v19.yaml",
+        "us-gaap_v20.yaml",
         "ifrs-full_v1.yaml",
         "ifrs-full_v2.yaml",
         "ifrs-full_v3.yaml",
         "ifrs-full_v4.yaml",
+        "ifrs-full_v5.yaml",
         "derivations_v1.yaml",
         "derivations_v2.yaml",
         "derivations_v3.yaml",
         "derivations_v4.yaml",
         "derivations_v5.yaml",
+        "derivations_v6.yaml",
     ):
         assert (SPECS / superseded).exists(), (
             f"{superseded} was deleted — stored facts under earlier mapping versions "
@@ -265,23 +270,24 @@ def test_zts_no_longer_excluded_from_the_restricted_cash_fallback() -> None:
     assert "1,602,000,000 = 1,602,000,000" in note
 
 
-def test_otex_fy2009_10k_excluded_from_shares_outstanding_fallback() -> None:
+def test_otex_fy2009_10k_cannot_reach_shares_outstanding() -> None:
     """otex_shares_outstanding_scale_error_fy2007_fy2009: OTEX's FY2009 10-K
     (accession 0001193125-09-179839, its first-ever XBRL filing — the same
     filing behind otex_capex_sign_error_fy2007_fy2009) mis-scaled
     WeightedAverageNumberOfSharesOutstandingBasic by 1000x for FY2007 and
     FY2009. Live-verified impact: understated market value of equity by
     1000x, flipping the stored Altman Z-Score from 3.189 (Safe) to 0.927
-    (Distress). Pinned so a future spec edit cannot silently drop the
-    exclusion and reintroduce the misclassification."""
-    us_gaap = [
+    (Distress).
+
+    us-gaap_v12-v20 excluded that one accession from the weighted-average
+    fallback. Ops 38 (us-gaap_v21) removed the fallback itself, which closes the
+    path for every filing; this pins that no weighted-average source returns, and
+    that the superseded spec still records the evidence (AD-2)."""
+    assert not [
         r for r in MAPPING_RULES
         if r.canonical_concept == "shares_outstanding"
-        and r.source_taxonomy == "us-gaap"
         and r.source_concept == "WeightedAverageNumberOfSharesOutstandingBasic"
     ]
-    assert len(us_gaap) == 1
-    assert us_gaap[0].excludes_accessions == ("0001193125-09-179839",)
 
     spec = yaml.safe_load((SPECS / "us-gaap_v12.yaml").read_text())
     sources = spec["concepts"]["shares_outstanding"]["sources"]
