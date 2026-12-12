@@ -62,6 +62,9 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
    equity-component source and the issued/treasury operands are admitted only from a
    filing whose fiscal year end is the fact's period end. SHOP FY2021-23 become
    unavailable until Ops 39a (#243) can establish the basis.
+   Reconfirmed after T5 (Lawrence): the rule also removes CPB FY2017-19, KO FY2008
+   and QSR FY2013, all history (no latest year changes). Recovery goes to the
+   backlog as #268. The split-before-filing case was added to #243.
 9. (T5, same day) **concepts_v24**, not an amended v23: v23 is stamped in the dev store
    (Story 13.3 rule). A second version inside one story, kept whole because splitting
    would merge a wrong figure.
@@ -132,8 +135,19 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
       equity-component path not own-report -> SHOP-restated and golden fail; loader
       ignores the declared flag -> KO-operand and live-spec pin fail; constraint not
       passed to SOURCE_CONSTRAINTS -> KO-operand fails.
-- [ ] T6 Unavailable rendering for market value, Altman, reverse DCF (AC 4), browser on
+- [x] T6 Unavailable rendering for market value, Altman, reverse DCF (AC 4), browser on
       KO, SHOP, CPB, BCE (a missing year and a present one).
+      Rendered 2026-12-11 on concepts_v24 (make api / make web, worktree). No API or
+      frontend change in this story; the reasons already existed. BCE FY2025: market
+      value "No shares outstanding on file for this fiscal year"; Altman falls back to
+      FY2023, year table FY2024-25 "Insufficient data: missing Market Value of
+      Equity"; Piotroski "6-7, 1 test unavailable: No Share Dilution". NKE: reverse
+      DCF "no market capitalisation for this fiscal year; no shares outstanding".
+      SHOP: Altman 75.28 / 36.42 Safe, FY2019-23 gaps with the reason. CPB: market
+      value 9.63B (298M x $32.33, golden), FY2017-19 Altman reason shown. KO: market
+      value 300.75B (4,302M x $69.91; was 300.82B). Pre-existing, not this story:
+      TrajectoryChip's tooltip says "No immediately preceding fiscal year" on a year
+      that itself has no score.
 - [ ] T7 Records: findings entry, sprint status, architecture note.
 - [ ] T8 Checks (AC 7); PR closing #242 with the production order.
 
