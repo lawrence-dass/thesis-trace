@@ -117,17 +117,21 @@ AD-3 rule 0 keeps every dimensioned fact out of undimensioned concepts
       found SHOP FY2021 split-restated (decision 8), so the dev store now runs
       concepts_v24; v23 rows stay, frozen. Every issuer on concepts_v24, altman_v1,
       piotroski_v2, reverse_dcf_v2. **Share count gone vs concepts_v22** (Altman and
-      the market value unavailable that year; Piotroski's dilution signal, and so
-      its score, unavailable the NEXT year): NKE every year (dev-only filer); SHOP
+      the market value unavailable that year): NKE FY2009-26 (dev-only filer); SHOP
       FY2019-23; CPB FY2008-19; KO FY2007-08; BCE FY2016, FY2024-25; QSR FY2012-13;
       ZTS FY2011-12; AAPL FY2007; CP, NVDA, OTEX FY2008. Of these, decision 8 alone
       removed SHOP FY2021-23, CPB FY2017-19, KO FY2008 and QSR FY2013. **Changed
-      counts** (year-end replaces the average): KO FY2009-25, SHOP FY2024-25, CPB
-      FY2020-25, BCE FY2017-23; no Altman band changes, the largest Z moves are SHOP
+      counts**: KO FY2009-21 and FY2023-25, SHOP FY2024-25, CPB FY2021-23, BCE
+      FY2017-23. KO FY2022 and CPB FY2020 and FY2024-25 switched from the average
+      to the year-end source with the same numerical count.
+      No Altman band changes, the largest Z moves are SHOP
       FY2025 74.998 to 75.277 and FY2024 36.292 to 36.421 (golden), the rest under
       0.03. **Piotroski dilution flips**: KO
       FY2018 pass to fail (score 7 to 6), BCE FY2018 fail to pass (4 to 5), CPB
-      FY2021 fail to pass. Reverse DCF: KO 0.4331872 to 0.4331238, SHOP FY2024
+      FY2021 fail to pass. **Piotroski dilution pairs that became unavailable**:
+      AAPL FY2008, BCE FY2017 and FY2024-25, CP FY2009, CPB FY2009-20, KO FY2008-09,
+      NKE FY2010-26, NVDA and OTEX FY2009, QSR FY2013-14, SHOP FY2020-24, and ZTS
+      FY2012-13. Reverse DCF: KO 0.4331872 to 0.4331238, SHOP FY2024
       0.5277620 to 0.5289514 (golden), BCE FY2023 0.1643311 to 0.1643433, NKE now
       "no shares outstanding"; others unchanged.
       Decision-8 mutations (each restored; suite 1484 passed after the last edit):
